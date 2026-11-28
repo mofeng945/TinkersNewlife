@@ -295,8 +295,13 @@ public final class DragonWarScreen extends Screen {
             int color = id.equals(selected) ? PICKED
                     : allies.contains(id) || marker.entity == minecraft.player ? FRIEND : OTHER;
             int radius = id.equals(selected) ? 4 : 3;
-            gui.fill(x - radius - 1, y - radius - 1, x + radius + 2, y + radius + 2, 0xCD11151C);
-            gui.renderOutline(x - radius, y - radius, 2 * radius + 1, 2 * radius + 1, color);
+            var type = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(marker.entity.getType());
+            boolean dragonBody = type != null && type.getNamespace().equals("iceandfire")
+                    && type.getPath().endsWith("_dragon");
+            if (!dragonBody) {
+                gui.fill(x - radius - 1, y - radius - 1, x + radius + 2, y + radius + 2, 0xCD11151C);
+                gui.renderOutline(x - radius, y - radius, 2 * radius + 1, 2 * radius + 1, color);
+            }
             var name = marker.entity.getDisplayName();
             int labelWidth = font.width(name);
             int labelX = x - labelWidth / 2, labelY = y - radius - font.lineHeight - 3;
