@@ -88,15 +88,13 @@ public final class DragonWarScreen extends Screen {
         refreshButtons();
     }
 
-    private int side() { return Math.max(1, Math.min(width - 12, height - 76)); }
-    private int left() { return (width - side()) / 2; }
-    private int top() { return (height - side()) / 2; }
+    private double viewportHeight() { return Math.max(1, height); }
     private boolean inView(double x, double y) {
-        return x >= left() && x < left() + side() && y >= top() && y < top() + side();
+        return x >= 0 && x < width && y >= 0 && y < height;
     }
 
     Vec3 cameraPosition() {
-        double heightFactor = minecraft.getWindow().getHeight() / minecraft.getWindow().getGuiScale() / side();
+        double heightFactor = minecraft.getWindow().getHeight() / minecraft.getWindow().getGuiScale() / viewportHeight();
         double altitude = SIZE * heightFactor / (2 * Math.tan(Math.toRadians(DragonWarCamera.FOV / 2)));
         return new Vec3(center.getX() + .5 + panX, center.getY() + altitude, center.getZ() + .5 + panZ);
     }
@@ -113,7 +111,8 @@ public final class DragonWarScreen extends Screen {
 
     private void clampPan() {
         double limit = (SIZE - span) / 2;
-        panX = Mth.clamp(panX, -limit, limit);
+        double horizontal = Math.max(0, (SIZE - span * width / viewportHeight()) / 2);
+        panX = Mth.clamp(panX, -horizontal, horizontal);
         panZ = Mth.clamp(panZ, -limit, limit);
     }
 
@@ -150,8 +149,8 @@ public final class DragonWarScreen extends Screen {
                 dy = y - pressY;
             }
             if (dragged) {
-                panX -= dx * span / side();
-                panZ -= dy * span / side();
+                panX -= dx * span / viewportHeight();
+                panZ -= dy * span / viewportHeight();
                 clampPan();
             }
             return true;
@@ -171,8 +170,8 @@ public final class DragonWarScreen extends Screen {
     @Override public boolean mouseScrolled(double x, double y, double steps) {
         if (!inView(x, y)) return super.mouseScrolled(x, y, steps);
         double next = Mth.clamp(span * Math.pow(.82, steps), MIN_SPAN, SIZE);
-        panX += (x - left() - side() / 2.0) * (span - next) / side();
-        panZ += (y - top() - side() / 2.0) * (span - next) / side();
+        panX += (x - width / 2.0) * (span - next) / viewportHeight();
+        panZ += (y - height / 2.0) * (span - next) / viewportHeight();
         span = next;
         clampPan();
         return true;
@@ -280,14 +279,8 @@ public final class DragonWarScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
-        int l = left(), t = top(), r = l + side(), b = t + side();
-        if (frame == null) gui.fill(l, t, r, b, 0xFF161B23);
-        gui.fill(0, 0, width, t, 0xFF11151C);
-        gui.fill(0, b, width, height, 0xFF11151C);
-        gui.fill(0, t, l, b, 0xFF11151C);
-        gui.fill(r, t, width, b, 0xFF11151C);
-        gui.renderOutline(l - 1, t - 1, side() + 2, side() + 2, 0xFFAF9060);
-        gui.enableScissor(l, t, r, b);
+        int r = width, b = height;
+        if (frame == null) gui.fill(0, 0, r, b, 0xFF161B23);
         drawBoundary(gui);
         for (Marker marker : markers(partialTick)) {
             UUID id = marker.entity.getUUID();
@@ -308,16 +301,17 @@ public final class DragonWarScreen extends Screen {
             gui.fill(labelX - 2, labelY - 1, labelX + labelWidth + 2, labelY + font.lineHeight, 0xCD11151C);
             gui.drawString(font, name, labelX, labelY, color, false);
         }
-        gui.disableScissor();
+
         int blocks = span >= 96 ? 32 : span >= 48 ? 16 : span >= 24 ? 8 : 4;
-        int pixels = Math.max(1, (int)Math.round(side() * blocks / span));
-        int scaleX = r - pixels - 8, scaleY = b - 9;
+        int pixels = Math.max(1, (int)Math.round(viewportHeight() * blocks / span));
+        int scaleX = r - pixels - 8, scaleY = b - 33;
         var scale = text("scale", blocks);
         gui.fill(scaleX - 4, scaleY - font.lineHeight - 5, r - 4, scaleY + 5, 0xDD11151C);
         gui.drawCenteredString(font, scale, scaleX + pixels / 2, scaleY - font.lineHeight - 3, 0xFFE3E7EE);
         gui.fill(scaleX, scaleY, scaleX + pixels + 1, scaleY + 1, 0xFFE3E7EE);
         gui.fill(scaleX, scaleY - 2, scaleX + 1, scaleY + 3, 0xFFE3E7EE);
         gui.fill(scaleX + pixels, scaleY - 2, scaleX + pixels + 1, scaleY + 3, 0xFFE3E7EE);
+        gui.fill(0, 0, width, 34, 0xB511151C);
         gui.drawCenteredString(font, title, width / 2, 7, PICKED);
         gui.drawCenteredString(font, text(aimBreath ? "aim_breath" : "controls"), width / 2, 21, 0xFFE3E7EE);
         refreshButtons();
