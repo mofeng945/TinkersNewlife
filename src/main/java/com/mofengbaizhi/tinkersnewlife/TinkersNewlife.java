@@ -525,6 +525,10 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::encode,
                 com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::new,
                 com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::handle);
+        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction.class,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction::encode,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction::new,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 

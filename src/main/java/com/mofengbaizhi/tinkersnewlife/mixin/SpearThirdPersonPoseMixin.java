@@ -20,8 +20,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 与物品模型无关（所以平时手持正常 ✓）。
  *
  * <h2>做法</h2>
- * 用官方 1.21.11 的第三人称持矛姿势覆盖它：{@code SpearAnimations.thirdPersonHandUse}
- * （数学已搬到 {@link SpearChargeAnimation#thirdPersonArm} ✓ 逐行照抄 ✓）。
+ * 右键蓄力/收回时，让手臂沿头部的瞄准方向前伸；左键保留原来的刺击姿势
+ * （{@link SpearChargeAnimation#thirdPersonArm}）。
  * <ul>
  *   <li>注入点选 {@code setupAnim} 的 <b>TAIL</b> ✓ —— vanilla 先把 {@code THROW_TRIDENT} 摆好 ✓，
  *       我们在最后**改掉手臂三个旋转** ✓ ⇒ 一定生效 ✓（{@code RenderPlayerEvent.Pre} 那种太早的钩子会被覆盖 ✗
@@ -42,24 +42,36 @@ public abstract class SpearThirdPersonPoseMixin {
     private void tinkersnewlife$spearChargePose(LivingEntity entity, float limbSwing, float limbSwingAmount,
                                                 float ageInTicks, float netHeadYaw, float headPitch,
                                                 CallbackInfo ci) {
-        tinkersnewlife$applySpearPose(entity, ageInTicks - entity.tickCount);
+        tinkersnewlife$applySpearPose(entity, ageInTicks - entity.tickCount, ageInTicks != 0.0F);
     }
 
     @Inject(method = "m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", remap = false, at = @At("TAIL"))
     private void tinkersnewlife$spearChargePoseSrg(LivingEntity entity, float limbSwing, float limbSwingAmount,
                                                    float ageInTicks, float netHeadYaw, float headPitch,
                                                    CallbackInfo ci) {
-        tinkersnewlife$applySpearPose(entity, ageInTicks - entity.tickCount);
+        tinkersnewlife$applySpearPose(entity, ageInTicks - entity.tickCount, ageInTicks != 0.0F);
     }
 
-    /** 共用：正在蓄力 ⇒ 把主手那条手臂摆成"端矛"的样子 ✓（原版 thirdPersonHandUse ✓） */
-    private void tinkersnewlife$applySpearPose(LivingEntity entity, float partialTick) {
-        float time = SpearChargeAnimation.thirdPersonTime(entity, Mth.clamp(partialTick, 0.0F, 1.0F));
+    private void tinkersnewlife$applySpearPose(LivingEntity entity, float partialTick, boolean hasRenderAge) {
+        float partial = Mth.clamp(partialTick, 0.0F, 1.0F);
+        float chargeTime = SpearChargeAnimation.visualTime(entity, partial);
+        float time = chargeTime > 0.0F ? chargeTime : SpearChargeAnimation.ATTACK_END * SpearChargeAnimation.jab(entity, partial);
         if (time <= 0.0F) return;
 
         HumanoidModel<?> self = (HumanoidModel<?>) (Object) this;
         boolean rightArm = entity.getMainArm() == HumanoidArm.RIGHT;
         int invert = rightArm ? 1 : -1;
+        ModelPart arm = rightArm ? self.rightArm : self.leftArm;
+        float weight = SpearChargeAnimation.visualWeight(time);
+        // PlayerRenderer.renderHand calls setupAnim with age=0; keep its existing pose path.
+        if (hasRenderAge && chargeTime > 0.0F) {
+            // ModelPart applies Rz * Ry * Rx. The arm runs along local +Y, while the head
+            // looks along local -Z. Rx(-pi/2) maps +Y to -Z before applying head pitch/yaw.
+            arm.xRot = Mth.lerp(weight, arm.xRot, self.head.xRot - (float) Math.PI / 2.0F);
+            arm.yRot = Mth.lerp(weight, arm.yRot, self.head.yRot);
+            arm.zRot = Mth.lerp(weight, arm.zRot, 0.0F);
+            return;
+        }
 
         // ★ §923：**优先播动画文件里的 `arm` 轨道** ✓
         //   （用户口径：「**第三人称重画动画**」✓ —— 他在 Blockbench 里把手臂骨骼命名为 `arm` ✓
@@ -87,8 +99,6 @@ public abstract class SpearThirdPersonPoseMixin {
             }
         }
 
-        ModelPart arm = invert == 1 ? self.rightArm : self.leftArm;
-        float weight = SpearChargeAnimation.visualWeight(time);
         arm.xRot = Mth.lerp(weight, arm.xRot, xRot[0]);
         arm.yRot = Mth.lerp(weight, arm.yRot, yRot[0]);
         arm.zRot = Mth.lerp(weight, arm.zRot, zRot[0]);

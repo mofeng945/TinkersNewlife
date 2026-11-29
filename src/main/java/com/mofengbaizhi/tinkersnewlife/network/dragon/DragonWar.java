@@ -68,6 +68,13 @@ public final class DragonWar {
         }
     }
 
+    public static void refresh(ServerPlayer player) {
+        var session = SESSIONS.get(player);
+        if (session == null || player.level() != session.level || player.getMainHandItem() != session.staff) return;
+        var roster = DragonStaffHandler.warRoster(player);
+        if (roster != null) send(player, new View(session.token, session.center, deployable(roster), allies(player, session, roster), false));
+    }
+
     private static void execute(ServerPlayer player, Command cmd) {
         var session = SESSIONS.get(player);
         if (session == null || !session.token.equals(cmd.token) || !player.isAlive() || player.isSpectator()
@@ -126,7 +133,7 @@ public final class DragonWar {
             }
             return;
         }
-        DragonWarOrders.apply(player, dragon, cmd.action, aim, target);
+        if (DragonWarOrders.apply(player, dragon, cmd.action, aim, target)) DragonStaffHandler.staffStomp(player);
     }
 
     private static boolean inside(Session session, BlockPos pos) {

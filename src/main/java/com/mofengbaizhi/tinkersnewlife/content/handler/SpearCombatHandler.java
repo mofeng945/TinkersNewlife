@@ -296,12 +296,10 @@ public final class SpearCombatHandler {
         if (player.level().isClientSide) return;
         ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof SpearItem)) return;
-        if (player.getCooldowns().isOnCooldown(stack.getItem()) || player.isUsingItem()
-                || player.getAttackStrengthScale(0f) < 1f) {
+        if (!com.mofengbaizhi.tinkersnewlife.util.MeleeRecovery.begin(player)) {
             event.setCanceled(true);
             return;
         }
-        player.getCooldowns().addCooldown(stack.getItem(), Math.max(1, net.minecraft.util.Mth.ceil(player.getCurrentItemAttackStrengthDelay())));
         if (!(event.getTarget() instanceof LivingEntity clicked)) return;
 
         /*

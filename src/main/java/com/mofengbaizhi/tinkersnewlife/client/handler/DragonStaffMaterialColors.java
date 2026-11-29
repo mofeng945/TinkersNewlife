@@ -37,12 +37,22 @@ public final class DragonStaffMaterialColors {
         });
     }
 
+    private static final ResourceLocation FLAT = TinkersNewlife.prefix("item/dragon_staff_inventory");
+    private static final ResourceLocation FLAT_BROKEN = TinkersNewlife.prefix("item/tool/dragon_staff/broken");
+
     private record Geometry(List<BlockElement> elements) implements IUnbakedGeometry<Geometry> {
+        @Override
+        public void resolveParents(Function<ResourceLocation, UnbakedModel> models, IGeometryBakingContext context) {
+            models.apply(FLAT).resolveParents(models);
+            models.apply(FLAT_BROKEN).resolveParents(models);
+        }
         @Override
         public BakedModel bake(IGeometryBakingContext context, ModelBaker baker,
                 Function<Material, TextureAtlasSprite> sprites, ModelState state, ItemOverrides ignored, ResourceLocation location) {
             var base = context.getMaterial("staff");
             var particle = sprites.apply(base);
+            var flat = baker.bake(FLAT, BlockModelRotation.X0_Y0, sprites);
+            var broken = baker.bake(FLAT_BROKEN, BlockModelRotation.X0_Y0, sprites);
             class Variants extends ItemOverrides {
                 private final Map<List<MaterialVariantId>, BakedModel> cache = new LinkedHashMap<>(16, .75f, true) {
                     @Override protected boolean removeEldestEntry(Map.Entry<List<MaterialVariantId>, BakedModel> entry) {
@@ -69,7 +79,17 @@ public final class DragonStaffMaterialColors {
                     var tool = ToolHelper.getToolStack(stack);
                     if (tool == null || tool.getMaterials().size() < 3) return original;
                     var ids = List.of(tool.getMaterial(0).getVariant(), tool.getMaterial(1).getVariant(), tool.getMaterial(2).getVariant());
-                    return cache.computeIfAbsent(ids, id -> make(id, ItemOverrides.EMPTY));
+                    var flatBase = tool.isBroken() ? broken : flat;
+                    if (flatBase == null) return cache.computeIfAbsent(ids, id -> make(id, ItemOverrides.EMPTY));
+                    var icon = flatBase.getOverrides().resolve(flatBase, stack, level, entity, seed);
+                    return new net.minecraftforge.client.model.BakedModelWrapper<BakedModel>(original) {
+                        @Override public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext view,
+                                com.mojang.blaze3d.vertex.PoseStack pose, boolean left) {
+                            if (view == net.minecraft.world.item.ItemDisplayContext.GUI && icon != null)
+                                return icon.applyTransform(view, pose, left);
+                            return cache.computeIfAbsent(ids, id -> make(id, ItemOverrides.EMPTY)).applyTransform(view, pose, left);
+                        }
+                    };
                 }
             }
             var variants = new Variants();

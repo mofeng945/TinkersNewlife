@@ -248,8 +248,7 @@ public class DragonStaffHandler {
             return;
         }
         if (!pitLocked(tool) && target != null && checkCooldown(player.getMainHandItem(), player)) {
-            tryRecycle(player, tool, target);
-            tool.updateStack(player.getMainHandItem());
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) scheduleRecall(sp, tool, target);
         }
     }
 
@@ -277,7 +276,11 @@ public class DragonStaffHandler {
     @SubscribeEvent public static void onAttackDragon(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
         Player player = event.getEntity();
         Entity target = com.mofengbaizhi.tinkersnewlife.util.TruePierce.resolveVictim(event.getTarget());
-        if (!(target instanceof TamableAnimal dragon) || !isDragon(dragon) || !dragon.isOwnedBy(player)) return;
+        if (!(target instanceof TamableAnimal dragon) || !isDragon(dragon) || !dragon.isOwnedBy(player)) {
+            if (!player.level().isClientSide && player.getMainHandItem().getItem() instanceof com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem
+                    && !com.mofengbaizhi.tinkersnewlife.util.MeleeRecovery.begin(player)) event.setCanceled(true);
+            return;
+        }
         ToolStack tool = getTool(player);
         if (tool == null) return;
         event.setCanceled(true);
@@ -287,6 +290,7 @@ public class DragonStaffHandler {
             int next = Math.floorMod(current + 1, 3);
             dragon.getClass().getMethod("setCommand", int.class).invoke(dragon, next);
             player.displayClientMessage(Component.translatable("message.tinkersnewlife.dragon_command." + next), true);
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) staffStomp(sp);
         } catch (ReflectiveOperationException failure) {
             TinkersNewlife.LOGGER.debug("Cannot change Ice and Fire dragon command", failure);
         }
@@ -297,10 +301,79 @@ public class DragonStaffHandler {
         if (warRoster(player) == null || dragon.isVehicle() || dragon.isPassenger()) return;
         var tool = getTool(player);
         if (tool != null && checkCooldown(player.getMainHandItem(), player)) {
-            tryRecycle(player, tool, dragon);
-            tool.updateStack(player.getMainHandItem());
+            scheduleRecall(player, tool, dragon);
         }
     }
+
+    private static final int RECALL_TICKS = 35;
+    private record PendingRecall(ItemStack staff, ServerLevel level, UUID dragon, long finish) {}
+    private static final java.util.Map<UUID, PendingRecall> RECALLS = new java.util.HashMap<>();
+
+    private record Stomp(ServerLevel level, net.minecraft.world.phys.Vec3 ground, long time) {}
+    private static final java.util.Map<UUID, Stomp> STOMPS = new java.util.HashMap<>();
+
+    public static void staffStomp(net.minecraft.server.level.ServerPlayer player) {
+        var level = player.serverLevel();
+        if (STOMPS.containsKey(player.getUUID())) return;
+        var pos = player.position();
+        var floor = level.clip(new net.minecraft.world.level.ClipContext(pos.add(0, .25, 0), pos.add(0, -4, 0),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        var ground = floor.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? floor.getLocation() : pos;
+        com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction.send(player, 0, ground, 4f, 24, -1);
+        STOMPS.put(player.getUUID(), new Stomp(level, ground, level.getGameTime() + 5));
+    }
+
+    private static void scheduleRecall(net.minecraft.server.level.ServerPlayer player, ToolStack tool, Entity entity) {
+        if (!(entity instanceof TamableAnimal dragon) || !isDragon(dragon) || !isAliveDragon(dragon)
+                || !dragon.isOwnedBy(player) || dragon.isVehicle() || dragon.isPassenger() || RECALLS.containsKey(player.getUUID())) return;
+        var slots = getSlots(tool);
+        boolean registered = false;
+        for (int i = 0; i < slots.size(); i++) if (slots.getCompound(i).getString("uuid").equals(dragon.getStringUUID())) registered = true;
+        if (!registered && slots.size() >= DragonStaffTrait.getMaxSlots(ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID))) {
+            player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.slots_full"), true);
+            return;
+        }
+        var level = player.serverLevel();
+        RECALLS.put(player.getUUID(), new PendingRecall(player.getMainHandItem(), level, dragon.getUUID(), level.getGameTime() + RECALL_TICKS));
+        player.getCooldowns().addCooldown(player.getMainHandItem().getItem(), RECALL_TICKS);
+        com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction.send(player, 1, dragon.position(),
+                Math.max(1, dragon.getBbWidth() * .75f), RECALL_TICKS, dragon.getId());
+    }
+
+    @SubscribeEvent
+    public static void tickRecalls(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        STOMPS.values().removeIf(stomp -> {
+            if (stomp.level.getGameTime() < stomp.time) return false;
+            var ground = stomp.ground;
+            stomp.level.playSound(null, ground.x, ground.y, ground.z, net.minecraft.sounds.SoundEvents.BELL_BLOCK,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1f, .8f);
+            return true;
+        });
+        var iterator = RECALLS.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            var task = entry.getValue();
+            var player = event.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (player == null || player.serverLevel() != task.level || player.getMainHandItem() != task.staff || !player.isAlive()) {
+                iterator.remove();
+                continue;
+            }
+            if (task.level.getGameTime() < task.finish) continue;
+            iterator.remove();
+            var tool = getTool(player);
+            var entity = task.level.getEntity(task.dragon);
+            if (tool == null || !isOwner(tool, player) || pitLocked(tool) || TAMING_TASKS.containsKey(player.getUUID())
+                    || !(entity instanceof TamableAnimal dragon) || dragon.isVehicle() || dragon.isPassenger()
+                    || player.distanceToSqr(dragon) > 128 * 128) continue;
+            tryRecycle(player, tool, dragon);
+            tool.updateStack(task.staff);
+            com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.refresh(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRecallServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) { RECALLS.clear(); STOMPS.clear(); }
 
     private static void tryRecycle(Player player, ToolStack tool, Entity target) {
         if (!isDragon(target)) {
