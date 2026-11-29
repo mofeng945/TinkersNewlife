@@ -63,7 +63,8 @@ public class WizardArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
             for (EquipmentSlot slot : new EquipmentSlot[]{
                     EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET }) {
                 ItemStack stack = entity.getItemBySlot(slot);
-                if (stack.isEmpty() || !(stack.getItem() instanceof WizardArmorItem)) continue;
+                if (stack.isEmpty() || !(stack.getItem() instanceof WizardArmorItem)
+                        || com.mofengbaizhi.tinkersnewlife.content.modifier.VoidShelterModifier.hidesArmor(entity, slot)) continue;
                 model.renderMulti(poseStack, buffers, packedLight, OverlayTexture.NO_OVERLAY, stack, slot);
                 drew = true;
             }
