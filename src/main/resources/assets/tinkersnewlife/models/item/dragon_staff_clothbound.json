@@ -1,4 +1,5 @@
 {
+  "loader": "tinkersnewlife:dragon_staff_materials",
   "ambientocclusion": false,
   "gui_light": "front",
   "textures": {

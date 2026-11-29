@@ -1,0 +1,5 @@
+{
+  "sources": [
+    { "type": "minecraft:directory", "source": "item/tool/dragon_staff", "prefix": "item/tool/dragon_staff/" }
+  ]
+}
