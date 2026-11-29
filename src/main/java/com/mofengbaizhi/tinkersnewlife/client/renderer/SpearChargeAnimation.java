@@ -77,6 +77,18 @@ public final class SpearChargeAnimation {
 
     private SpearChargeAnimation() {}
 
+    /** Fast extension, brief extension peak, and a longer eased withdrawal. */
+    public static float jab(LivingEntity entity, float partial) {
+        if (!holdingSpear(entity) || entity.isUsingItem() || !entity.swinging) return 0;
+        float p = Mth.clamp(entity.getAttackAnim(partial), 0, 1);
+        return p < .30f ? Ease.outCubic(p / .30f) : 1 - Ease.outCubic((p - .30f) / .70f);
+    }
+
+    public static float thirdPersonTime(LivingEntity entity, float partial) {
+        float charge = visualTime(entity, partial);
+        return charge > 0 ? charge : ATTACK_END * jab(entity, partial);
+    }
+
     /** Render-only clock shared by the first-person item, third-person arm, and third-person item. */
     public static float visualTime(LivingEntity entity, float partialTick) {
         if (!holdingSpear(entity)) {

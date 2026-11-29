@@ -82,6 +82,7 @@ public class SpearItem extends ModifiableItem {
      * ⇒ 调大 ⇒ **冷却变长 ＋ 收回动画也按比例变慢** ✓（要"冷却长但收回快"就得把它拆成两个量 ✓
      * 目前用户没要求 ✓ 保持一个 ✓）。
      */
+    public static final int JAB_TICKS = 6;
     public static final int RETRACT_TICKS = 16;
 
     public SpearItem(Properties properties) {

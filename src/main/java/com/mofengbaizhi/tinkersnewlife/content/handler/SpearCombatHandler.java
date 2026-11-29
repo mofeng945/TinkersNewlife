@@ -200,17 +200,6 @@ public final class SpearCombatHandler {
         for (LivingEntity target : hits) {
             if (wasRecentlyStabbed(player, target)) continue;
 
-            /*
-             * ⭐⭐§842 **用户口径**：「**伤害应当随着目标与持有者的相对速度决定，相对速度越快伤害越高**」✓
-             *
-             * ⇒ 不再是"过门槛才有伤害"的开关式判定 ✗（§836~§841 那套 `relativeSpeed >= 2.0` ✗
-             *   会变成"慢一点就一点伤害都没有"✗），改成**连续**的：
-             *   ① 相对速度 = **（我的位移 − 目标的位移）在"我→目标"方向上的投影** ✓
-             *      （＝双方"正在接近"的速度 ✓ 迎面撞上最大 ✓ 同向追赶最小 ✓ 原版也是这个量 ✓）；
-             *   ② 伤害 = **攻击力 ＋ 相对速度 × 倍率** ✓ —— 越快越高 ✓ 慢也有基础伤害 ✓（不再是 0 ✗）；
-             *   ③ 击退强度也随相对速度递增 ✓；下马只在够快时触发 ✓；
-             *   ④ **不再有时间窗衰减** ✗（原版那三个"时间窗"是它自己的设计 ✓，与用户口径冲突 ⇒ 去掉 ✓）。
-             */
             Vec3 toTarget = target.getBoundingBox().getCenter().subtract(player.getEyePosition());
             double distance = toTarget.length();
             if (distance < 1.0E-4D) continue;
@@ -218,10 +207,7 @@ public final class SpearCombatHandler {
 
             Vec3 targetVelocity = velocityOf(target);
             double closing = velocity.subtract(targetVelocity).dot(direction) * SPEED_SCALE;   // ×20 ⇒ 与原版同量级 ✓
-            // ⭐⭐§843 用户口径：「**站着不动就应该是 0**」✓
-            //   ⇒ 相对速度 ≤ 0（没在接近 / 互相远离）**完全不打** ✗（不是"最低 0.1 倍"✗）；
-            //   0.1 倍那个下限只用于"**确实在接近但很慢**"的那一段 ✓（见下面 factor ✓）。
-            if (closing <= 0.0D) continue;
+            if (closing < 4.317D) continue;
             if (closing > bestClosing) bestClosing = closing;
 
             rememberStabbed(player, stabbed, target);        // 只在真打出去时才记 10 tick 冷却 ✓（§840 ✓）
@@ -231,7 +217,7 @@ public final class SpearCombatHandler {
             float factor = Math.max(MIN_DAMAGE_FACTOR, (float) (closing * DAMAGE_FACTOR_PER_SPEED));
             float dealt = base * factor;
             boolean dismount = closing >= DISMOUNT_MIN_SPEED;                                 // 够快才把人挑下马 ✓
-            boolean landed = stab(player, stack, target, dealt, true, true, dismount, look,
+            boolean landed = stab(player, stack, target, dealt, true, closing >= 8.0D, dismount && closing >= 8.0D, look,
                     closing * KNOCKBACK_PER_SPEED);
             if (landed) landedCount++;
             affected |= landed;
@@ -310,6 +296,17 @@ public final class SpearCombatHandler {
         if (player.level().isClientSide) return;
         ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof SpearItem)) return;
+        if (player.getCooldowns().isOnCooldown(stack.getItem()) || player.isUsingItem()) {
+            event.setCanceled(true);
+            return;
+        }
+        int swingTicks = SpearItem.JAB_TICKS;
+        if (net.minecraft.world.effect.MobEffectUtil.hasDigSpeed(player)) {
+            swingTicks -= 1 + net.minecraft.world.effect.MobEffectUtil.getDigSpeedAmplification(player);
+        } else if (player.hasEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN)) {
+            swingTicks += 1 + player.getEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN).getAmplifier();
+        }
+        player.getCooldowns().addCooldown(stack.getItem(), Math.max(1, swingTicks));
         if (!(event.getTarget() instanceof LivingEntity clicked)) return;
 
         /*
@@ -407,13 +404,27 @@ public final class SpearCombatHandler {
     /**
      * @param knockbackStrength 击退强度 ✓ —— §842：冲锋按**相对速度**给（越快撞得越狠 ✓）；戳刺用原版基础值 ✓
      */
+    private static final ThreadLocal<LivingEntity> NO_CHARGE_KNOCKBACK = new ThreadLocal<>();
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void suppressSlowChargeKnockback(net.minecraftforge.event.entity.living.LivingKnockBackEvent event) {
+        if (NO_CHARGE_KNOCKBACK.get() == event.getEntity()) event.setCanceled(true);
+    }
+
     private static boolean stab(ServerPlayer player, ItemStack stack, LivingEntity target,
                                 float damage, boolean dealsDamage, boolean dealsKnockback,
                                 boolean dismounts, Vec3 look, double knockbackStrength) {
         boolean affected = dealsKnockback;
         boolean dealtDamage = false;
         if (dealsDamage) {
-            dealtDamage = target.hurt(player.damageSources().playerAttack(player), damage);
+            LivingEntity previous = NO_CHARGE_KNOCKBACK.get();
+            if (!dealsKnockback) NO_CHARGE_KNOCKBACK.set(target);
+            try {
+                dealtDamage = target.hurt(player.damageSources().playerAttack(player), damage);
+            } finally {
+                if (previous == null) NO_CHARGE_KNOCKBACK.remove();
+                else NO_CHARGE_KNOCKBACK.set(previous);
+            }
             affected |= dealtDamage;
         }
         if (dealsKnockback) {

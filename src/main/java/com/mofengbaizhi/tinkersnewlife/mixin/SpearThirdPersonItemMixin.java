@@ -79,7 +79,7 @@ public abstract class SpearThirdPersonItemMixin {
         HumanoidArm arm = ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
                 ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
         if (arm != entity.getMainArm()) return;
-        float time = SpearChargeAnimation.visualTime(entity, Minecraft.getInstance().getFrameTime());
+        float time = SpearChargeAnimation.thirdPersonTime(entity, Minecraft.getInstance().getFrameTime());
         if (time <= 0.0F) return;
         tinkersnewlife$applyChargeTransform(pose, stack, entity, ctx, arm, time);
     }

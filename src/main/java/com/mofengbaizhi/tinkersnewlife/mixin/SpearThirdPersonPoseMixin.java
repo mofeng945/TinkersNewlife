@@ -54,7 +54,7 @@ public abstract class SpearThirdPersonPoseMixin {
 
     /** 共用：正在蓄力 ⇒ 把主手那条手臂摆成"端矛"的样子 ✓（原版 thirdPersonHandUse ✓） */
     private void tinkersnewlife$applySpearPose(LivingEntity entity, float partialTick) {
-        float time = SpearChargeAnimation.visualTime(entity, Mth.clamp(partialTick, 0.0F, 1.0F));
+        float time = SpearChargeAnimation.thirdPersonTime(entity, Mth.clamp(partialTick, 0.0F, 1.0F));
         if (time <= 0.0F) return;
 
         HumanoidModel<?> self = (HumanoidModel<?>) (Object) this;

@@ -29,7 +29,13 @@ public final class SpearFirstPersonHandler {
         if (player == null || event.getHand() != InteractionHand.MAIN_HAND) return;
         float time = SpearChargeAnimation.visualTime(player, event.getPartialTick());
         ItemStack stack = event.getItemStack();
-        if (time <= 0.0F || !(stack.getItem() instanceof SpearItem)) return;
+        if (!(stack.getItem() instanceof SpearItem)) return;
+        if (time <= 0.0F) {
+            float jab = SpearChargeAnimation.jab(player, event.getPartialTick());
+            event.getPoseStack().translate(0, .06 * jab, -.62 * jab);
+            return;
+        }
+        event.getPoseStack().translate(0, 0, -.20 * SpearChargeAnimation.visualWeight(time));
 
         HumanoidArm arm = player.getMainArm();
         AnimationClip clip = AnimationClip.spearFirstPerson();
