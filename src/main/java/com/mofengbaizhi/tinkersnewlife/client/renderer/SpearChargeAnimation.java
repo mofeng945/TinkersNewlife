@@ -81,7 +81,7 @@ public final class SpearChargeAnimation {
     private static final Map<LivingEntity, Jab> JABS = new WeakHashMap<>();
 
     /** Extend quickly, then retract over the same attack-speed interval as the indicator. */
-    public static float jab(LivingEntity entity, float partial) {
+    public static float jabProgress(LivingEntity entity, float partial) {
         if (!(entity instanceof net.minecraft.world.entity.player.Player player) || !holdingSpear(entity)
                 || entity.isUsingItem() || entity.getMainArm() == HumanoidArm.LEFT) {
             JABS.remove(entity);
@@ -96,7 +96,29 @@ public final class SpearChargeAnimation {
         float p = player instanceof net.minecraft.client.player.LocalPlayer && player.getAttackStrengthScale(0f) < 1f
                 ? player.getAttackStrengthScale(partial)
                 : Mth.clamp((entity.tickCount - jab.start() + partial) / jab.duration(), 0, 1);
+        return p;
+    }
+
+    public static float jab(LivingEntity entity, float partial) {
+        float p = jabProgress(entity, partial);
         return p < .30f ? Ease.outCubic(p / .30f) : 1 - Ease.outCubic((p - .30f) / .70f);
+    }
+
+    // 1.21.11 SpearAnimations.firstPersonAttack: evaluated after the hand anchor.
+    public static void nativeFirstPersonJab(PoseStack pose, float p, float equip) {
+        if (p <= 0 || p >= 1) return;
+        float draw = (float)((1 - Math.cos(Math.PI * progress(p, 0, .05f))) / 2);
+        float t = progress(p, .05f, .20f) - 1;
+        float thrust = 1 + 2.70158f * t * t * t + 1.70158f * t * t;
+        float r = progress(p, .40f, 1);
+        float back = r == 0 || r == 1 ? r : (float)(r < .5f ? Math.pow(2, 20 * r - 10) / 2
+                : (2 - Math.pow(2, -20 * r + 10)) / 2);
+        double y = -.52f - .6f * equip;
+        pose.translate(.56f, y, -.72);
+        pose.translate(.1f * (draw - thrust), -.075f * (draw - back), .65f * (draw - thrust));
+        pose.mulPose(Axis.XP.rotationDegrees(-70 * (draw - back)));
+        pose.translate(0, 0, -.25 * (back - thrust));
+        pose.translate(-.56f, -y, .72);
     }
 
     public static float thirdPersonTime(LivingEntity entity, float partial) {
