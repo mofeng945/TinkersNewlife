@@ -349,22 +349,21 @@ public class WizardArmorModel extends HumanoidModel<LivingEntity> {
                                 : WizardArmorColors.resolve(mat);
         net.minecraft.resources.ResourceLocation use =
                 tex != null ? tex : com.mofengbaizhi.tinkersnewlife.client.renderer.WizardArmorTextures.GREY;
-        float brightness = 1f;
-        if ("tinkersnewlife:etherium".equals(mat)) {
-            double phase = (net.minecraft.Util.getMillis() % 1600L) * (2 * Math.PI / 1600);
-            double pulse = .5 + .5 * Math.sin(phase + index * .65);
-            brightness = (float)(.77 + .23 * pulse);
-            light = net.minecraft.client.renderer.LightTexture.pack(
-                    Math.max(net.minecraft.client.renderer.LightTexture.block(light), 8 + (int)Math.round(7 * pulse)),
-                    net.minecraft.client.renderer.LightTexture.sky(light));
-        }
+        boolean etherium = "tinkersnewlife:etherium".equals(mat);
+        double phase = (net.minecraft.Util.getMillis() % 1600L) * (2 * Math.PI / 1600);
+        float glowAlpha = (float)(.64 + .31 * Math.sin(phase));
         VertexConsumer buffer = buffers.getBuffer(
                 net.minecraft.client.renderer.RenderType.armorCutoutNoCull(use));
         for (ModelPart part : parts) {
             if (part == null) continue;
             poseStack.pushPose();
             if (parent != null) parent.translateAndRotate(poseStack);
-            part.render(poseStack, buffer, light, overlay, c[0] * brightness, c[1] * brightness, c[2] * brightness, 1.0F);
+            part.render(poseStack, buffer, light, overlay, c[0], c[1], c[2], 1.0F);
+            if (etherium) {
+                part.render(poseStack, buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityTranslucentEmissive(use)),
+                        net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, overlay, c[0], c[1], c[2], glowAlpha);
+                buffer = buffers.getBuffer(net.minecraft.client.renderer.RenderType.armorCutoutNoCull(use));
+            }
             poseStack.popPose();
         }
     }
