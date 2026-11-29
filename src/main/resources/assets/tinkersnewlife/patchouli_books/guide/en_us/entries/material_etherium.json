@@ -11,7 +11,7 @@
     {
       "type": "patchouli:text",
       "title": "Tool and Ranged Parts",
-      "text": "Head: 1000 durability, 5 mining speed, 8 melee damage, Netherite harvest tier.$(br)Handle: +15% durability, +20% melee damage.$(br)Limb: 800 durability, +10% draw speed and velocity, +0.05 accuracy.$(br)Grip: +0.05 accuracy, +10% durability, +0.05 melee damage.$(br)Bindings have no stats of their own."
+      "text": "Head: 1000 durability, 8 mining speed, 5 melee damage, Netherite harvest tier.$(br)Handle: +15% durability, +20% melee damage.$(br)Limb: 800 durability, +10% draw speed and velocity, +0.05 accuracy.$(br)Grip: +0.05 accuracy, +10% durability, +5% melee damage.$(br)Bindings have no stats of their own."
     },
     {
       "type": "patchouli:text",

@@ -21,7 +21,13 @@ public final class EtherealModifier extends Modifier {
 
     @Override protected void registerHooks(ModuleHookMap.Builder builder) {
         builder.addHook((ToolStatsModifierHook) (tool, entry, stats) -> {
-            ToolStats.ATTACK_DAMAGE.multiply(stats, 1 + .07 * entry.getLevel());
+            var parts = slimeknights.tconstruct.library.tools.definition.module.material.ToolPartsHook.parts(tool.getDefinition());
+            int etheriumGrips = 0;
+            for (int i = 0; i < Math.min(parts.size(), tool.getMaterials().size()); i++) {
+                if (parts.get(i).getStatType().equals(slimeknights.tconstruct.tools.stats.GripMaterialStats.ID)
+                        && tool.getMaterial(i).getVariant().toString().equals("tinkersnewlife:etherium")) etheriumGrips++;
+            }
+            ToolStats.ATTACK_DAMAGE.multiply(stats, (1 + .07 * entry.getLevel()) * (1 + .05 * etheriumGrips));
             ToolStats.DURABILITY.multiply(stats, 1 + .15 * entry.getLevel());
         }, ModifierHooks.TOOL_STATS);
     }
