@@ -2,7 +2,6 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.model.geom.ModelPart;
@@ -92,8 +91,8 @@ public final class DragonStaffAnimation {
         // observers use the same attack-speed period measured from the accepted click/swing.
         float progress = elapsed / playback.duration();
         if (entity instanceof LocalPlayer player) progress = Math.min(progress, player.getAttackStrengthScale(partialTick));
-        return new Frame(ATTACK, ramp(progress, 0, .20F) - ramp(progress, .20F, .42F),
-                ramp(progress, .20F, .42F) - ramp(progress, .46F, 1), 0);
+        return new Frame(ATTACK, ramp(progress, 0, .24F) - ramp(progress, .24F, .42F),
+                ramp(progress, .24F, .42F) - ramp(progress, .43F, 1), 0);
     }
 
     private static float ramp(float time, float start, float end) {
@@ -114,10 +113,12 @@ public final class DragonStaffAnimation {
             pose.translate(side * (.56F - .35F * charge), -.52F - .6F * equip + .10F * charge, -.72F - .28F * charge);
             alignShaft(pose, player, stack, context, new Vector3f(-side, 0, 0), charge);
         } else {
-            pose.translate(side * (.56F + .15F * wind - .42F * hit),
-                    -.52F - .6F * equip + .14F * wind + .03F * hit, -.72F + .10F * wind - .27F * hit);
-            pose.mulPose(Axis.YP.rotationDegrees(side * (34 * wind - 68 * hit)));
-            pose.mulPose(Axis.ZP.rotationDegrees(side * (18 * wind - 35 * hit)));
+            pose.translate(side * (.56F + .12F * wind - .64F * hit),
+                    -.52F - .6F * equip + .30F * wind - .15F * hit, -.72F + .06F * wind - .22F * hit);
+            var shaft = new Vector3f(side * (.30F * wind - .88F * hit),
+                    .94F * wind - .45F * hit, -.32F * (wind + hit));
+            rollDuringSwing(pose, new Vector3f(shaft), side * wind, side * hit);
+            alignShaft(pose, player, stack, context, shaft, Math.min(1, wind + hit));
         }
     }
 
@@ -136,36 +137,62 @@ public final class DragonStaffAnimation {
             arm.yRot *= 1 - weight;
             arm.zRot *= 1 - weight;
         } else {
-            arm.xRot = -.12F - 1.00F * wind - .95F * hit;
-            arm.yRot = side * (-.88F * wind + .94F * hit);
-            arm.zRot = side * (.12F + .20F * wind - .14F * hit);
+            float weight = Math.min(1, wind + hit);
+            Vector3f angles = attackArm(side, wind, hit);
+            arm.xRot = Mth.lerp(weight, arm.xRot, angles.x);
+            arm.yRot = Mth.lerp(weight, arm.yRot, angles.y);
+            arm.zRot = Mth.lerp(weight, arm.zRot, angles.z);
         }
+    }
+
+    private static Vector3f attackArm(int side, float wind, float hit) {
+        float mix = hit / Math.max(.001f, wind + hit);
+        return new Vector3f(Mth.lerp(mix, -1.83F, -.95F),
+                side * Mth.lerp(mix, -.28F, -.8F), side * Mth.lerp(mix, .63F, -.62F));
     }
 
     public static void thirdPersonItem(PoseStack pose, LivingEntity entity, ItemStack stack,
                                        ItemDisplayContext context, Frame frame) {
         int side = entity.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
         if (frame.action() == RECALL) {
-            // The raised arm and vanilla hand grip both rotate about X: X remains horizontal.
-            alignShaft(pose, entity, stack, context, new Vector3f(side, 0, 0), frame.charge());
+            alignShaft(pose, entity, stack, context, new Vector3f(-side, 0, 0), frame.charge());
         } else if (frame.action() == COMMAND) {
-            // Undo the grip and planted arm's X rotation to hold the shaft upright at contact.
             float x = 1.5707964F - (-.55F - .80F * frame.windup() + .78F * frame.strike());
             alignShaft(pose, entity, stack, context, new Vector3f(0, -Mth.cos(x), Mth.sin(x)),
                     Math.max(frame.windup(), frame.strike()));
+        } else {
+            float wind = frame.windup(), hit = frame.strike();
+            float weight = Math.min(1, wind + hit);
+            Vector3f angles = attackArm(side, wind, hit);
+            // In player-model coordinates +X is the right-handed player's left, +Y is down.
+            // Map the desired skull direction back through the arm and vanilla hand attachment.
+            Quaternionf hand = new Quaternionf().rotationZYX(angles.z, angles.y, angles.x)
+                    .rotateX(-Mth.HALF_PI).rotateY(Mth.PI);
+            var shaft = new Vector3f(side * (-.38F * wind + .88F * hit), -.9F * wind + .45F * hit,
+                    -.18F * wind - .40F * hit);
+            hand.invert().transform(shaft);
+            rollDuringSwing(pose, new Vector3f(shaft), -side * wind, -side * hit);
+            alignShaft(pose, entity, stack, context, shaft, weight);
         }
     }
 
     /** Rotate the posed model's +Y shaft, preserving its existing display translation and scale. */
     private static void alignShaft(PoseStack pose, LivingEntity entity, ItemStack stack,
                                    ItemDisplayContext context, Vector3f direction, float weight) {
-        if (weight <= 0) return;
+        if (weight <= 0 || direction.lengthSquared() < 1e-6F) return;
         var model = Minecraft.getInstance().getItemRenderer().getModel(stack, entity.level(), entity, 0);
         PoseStack display = new PoseStack();
         model.getTransforms().getTransform(context).apply(entity.getMainArm() == HumanoidArm.LEFT, display);
         Vector3f shaft = display.last().pose().transformDirection(new Vector3f(0, 1, 0));
         if (shaft.lengthSquared() < 1.0E-6F) return;
-        Quaternionf adjustment = new Quaternionf().rotationTo(shaft.normalize(), direction);
+        Quaternionf adjustment = new Quaternionf().rotationTo(shaft.normalize(), direction.normalize());
         pose.mulPose(new Quaternionf().slerp(adjustment, weight));
+    }
+
+    private static void rollDuringSwing(PoseStack pose, Vector3f shaft, float wind, float hit) {
+        if (shaft.lengthSquared() < 1e-6F) return;
+        // Twist the grip as the staff crosses the body, then unwind during recovery.
+        pose.mulPose(new Quaternionf().fromAxisAngleRad(shaft.normalize(),
+                (-28F * wind + 58F * hit) * Mth.DEG_TO_RAD));
     }
 }
