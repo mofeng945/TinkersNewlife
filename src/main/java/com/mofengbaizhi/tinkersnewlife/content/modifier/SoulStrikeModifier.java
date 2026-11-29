@@ -74,6 +74,7 @@ public final class SoulStrikeModifier extends Modifier {
         // Direct health settlement does not emit LivingDamageEvent, so apply the final tool modifier here once.
         if (hit.getEntity() instanceof LivingEntity user) amount = StarRiftModifier.scale(amount, StarRiftModifier.weaponRank(hit, user));
         if (DimensionalHuntModifier.hasHunt(hit)) amount *= .9f;
+        amount = VoidShelterModifier.reduceDirect(target, hit.getEntity(), amount);
         if (SoulWardModifier.tryBlockDirect(target, hit, amount)) return;
         float before = target.getHealth();
         target.getCombatTracker().recordDamage(hit, amount);
