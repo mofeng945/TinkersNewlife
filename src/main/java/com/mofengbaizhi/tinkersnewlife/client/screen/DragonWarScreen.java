@@ -32,36 +32,42 @@ public final class DragonWarScreen extends Screen {
     private final DragonCardsScreen parent;
     private final UUID token;
     private final BlockPos center;
-    private final UUID deployment;
+    private List<DragonWar.DeployOption> deployment;
+    private BlockPos deployPoint;
+    private int menuX, menuY, scroll;
+    private boolean commandsOpen;
     private Set<UUID> allies;
     private UUID selected;
-    private boolean aimBreath;
+    private int aim = -1;
     private boolean pressed, dragged;
     private double pressX, pressY, panX, panZ, span = INITIAL_SPAN;
     private DragonWarCamera.Frame frame;
-    private Button breath, follow, cancel;
+    private final List<Button> commands = new ArrayList<>();
 
-    public DragonWarScreen(DragonCardsScreen parent, UUID token, BlockPos center, UUID deployment, Set<UUID> allies) {
+    public DragonWarScreen(DragonCardsScreen parent, UUID token, BlockPos center, List<DragonWar.DeployOption> deployment, Set<UUID> allies) {
         super(text("title"));
         this.parent = parent;
         this.token = token;
         this.center = center.immutable();
-        this.deployment = deployment;
+        this.deployment = List.copyOf(deployment);
         this.allies = Set.copyOf(allies);
     }
 
     /** Call from the server-open packet's main-thread client handler. */
-    public static void open(DragonCardsScreen parent, UUID token, BlockPos center, UUID deployment, Set<UUID> allies) {
+    public static void open(DragonCardsScreen parent, UUID token, BlockPos center, List<DragonWar.DeployOption> deployment, Set<UUID> allies) {
         Minecraft.getInstance().setScreen(new DragonWarScreen(parent, token, center, deployment, allies));
     }
 
     /** Replace the session's commandable dragons with the server's authoritative list. */
-    public static void updateAllies(UUID token, Set<UUID> allies) {
+    public static void updateRoster(UUID token, List<DragonWar.DeployOption> deployment, Set<UUID> allies) {
         if (Minecraft.getInstance().screen instanceof DragonWarScreen screen && screen.token.equals(token)) {
             screen.allies = Set.copyOf(allies);
+            screen.deployment = List.copyOf(deployment);
+            screen.scroll = Math.min(screen.scroll, screen.maxScroll());
+            screen.menuY = Math.min(screen.menuY, Math.max(4, screen.height - screen.menuHeight() - 4));
             if (screen.selected != null && !screen.allies.contains(screen.selected)) {
                 screen.selected = null;
-                screen.aimBreath = false;
+                screen.aim = -1;
             }
         }
     }
@@ -76,16 +82,28 @@ public final class DragonWarScreen extends Screen {
     @Override protected void init() {
         frame = null;
         pressed = dragged = false;
-        int w = Math.min(108, Math.max(24, (width - 20) / 3));
-        int x = (width - 3 * w - 8) / 2;
-        int y = height - 25;
-        breath = addRenderableWidget(Button.builder(text("breath"), button -> aimBreath = !aimBreath)
-                .bounds(x, y, w, 20).build());
-        follow = addRenderableWidget(Button.builder(text("follow"), button -> immediate(FOLLOW))
-                .bounds(x + w + 4, y, w, 20).build());
-        cancel = addRenderableWidget(Button.builder(text("cancel"), button -> immediate(CANCEL))
-                .bounds(x + (w + 4) * 2, y, w, 20).build());
+        deployPoint = null;
+        commands.clear();
+        int[] actions = {MOVE, ATTACK, BREATH, FOLLOW, CANCEL};
+        String[] labels = {"move", "attack", "breath", "follow", "cancel"};
+        for (int i = 0; i < actions.length; i++) {
+            int action = actions[i];
+            commands.add(addRenderableWidget(Button.builder(text(labels[i]), button -> {
+                commandsOpen = false;
+                if (action <= BREATH) aim = action;
+                else immediate(action);
+                refreshButtons();
+            }).bounds(9, height - 40 - (actions.length - i) * 21, 106, 20).build()));
+        }
         refreshButtons();
+    }
+
+    private int menuRows() { return Math.max(1, Math.min(8, (height - 24) / 18)); }
+    private int maxScroll() { return Math.max(0, deployment.size() - menuRows()); }
+    private int menuWidth() { return Math.min(168, Math.max(1, width - 8)); }
+    private int menuHeight() { return (1 + Math.max(1, Math.min(menuRows(), deployment.size()))) * 18; }
+    private boolean inMenu(double x, double y) {
+        return deployPoint != null && x >= menuX && x < menuX + menuWidth() && y >= menuY && y < menuY + menuHeight();
     }
 
     private double viewportHeight() { return Math.max(1, height); }
@@ -117,7 +135,26 @@ public final class DragonWarScreen extends Screen {
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (deployPoint != null) {
+            if (inMenu(x, y) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                int row = ((int)y - menuY) / 18 - 1;
+                if (row >= 0 && row + scroll < deployment.size()) {
+                    send(DEPLOY, deployment.get(row + scroll).id(), deployPoint, -1);
+                    deployPoint = null;
+                }
+                return true;
+            }
+            deployPoint = null;
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
+        }
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && Math.hypot(x - 24, y - (height - 22)) <= 15) {
+            commandsOpen = !commandsOpen;
+            refreshButtons();
+            return true;
+        }
         if (super.mouseClicked(x, y, button)) return true;
+        commandsOpen = false;
+        refreshButtons();
         if (!inView(x, y)) return false;
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             pressed = true;
@@ -133,8 +170,12 @@ public final class DragonWarScreen extends Screen {
                 return true;
             }
             BlockPos point = ground(x, y);
-            if (point != null && deployment != null && !allies.contains(deployment)) {
-                send(DEPLOY, deployment, point, -1);
+            if (point != null) {
+                send(8, new UUID(0, 0), center, -1);
+                deployPoint = point;
+                scroll = 0;
+                menuX = Mth.clamp((int)x, 4, Math.max(4, width - menuWidth() - 4));
+                menuY = Mth.clamp((int)y, 4, Math.max(4, height - menuHeight() - 4));
             }
             return true;
         }
@@ -168,6 +209,10 @@ public final class DragonWarScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double x, double y, double steps) {
+        if (inMenu(x, y)) {
+            scroll = Mth.clamp(scroll - (int)Math.signum(steps), 0, maxScroll());
+            return true;
+        }
         if (!inView(x, y)) return super.mouseScrolled(x, y, steps);
         double next = Mth.clamp(span * Math.pow(.82, steps), MIN_SPAN, SIZE);
         panX += (x - width / 2.0) * (span - next) / viewportHeight();
@@ -191,20 +236,21 @@ public final class DragonWarScreen extends Screen {
         Entity target = entityAt(x, y);
         if (target != null && allies.contains(target.getUUID())) {
             selected = target.getUUID();
-            aimBreath = false;
+            aim = -1;
             refreshButtons();
         } else if (selected != null) {
             BlockPos point = target == null ? ground(x, y) : target.blockPosition();
             if (point == null) return;
-            int action = aimBreath ? BREATH : target == null ? MOVE : ATTACK;
+            int action = aim >= 0 ? aim : target == null ? MOVE : ATTACK;
+            if (action == MOVE && target != null || action == ATTACK && target == null) return;
             send(action, selected, point, target == null ? -1 : target.getId());
-            aimBreath = false;
+            aim = -1;
         }
     }
 
     private void immediate(int action) {
         if (selected != null) send(action, selected, center, -1);
-        aimBreath = false;
+        aim = -1;
     }
 
     private void send(int action, UUID dragon, BlockPos position, int targetEntity) {
@@ -212,7 +258,7 @@ public final class DragonWarScreen extends Screen {
     }
 
     private void refreshButtons() {
-        if (breath != null) breath.active = follow.active = cancel.active = selected != null;
+        for (Button command : commands) { command.visible = commandsOpen; command.active = selected != null; }
     }
 
     private record Marker(Entity entity, Vec3 pixel) {}
@@ -313,9 +359,29 @@ public final class DragonWarScreen extends Screen {
         gui.fill(scaleX + pixels, scaleY - 2, scaleX + pixels + 1, scaleY + 3, 0xFFE3E7EE);
         gui.fill(0, 0, width, 34, 0xB511151C);
         gui.drawCenteredString(font, title, width / 2, 7, PICKED);
-        gui.drawCenteredString(font, text(aimBreath ? "aim_breath" : "controls"), width / 2, 21, 0xFFE3E7EE);
+        gui.drawCenteredString(font, text(aim == BREATH ? "aim_breath" : aim == MOVE ? "aim_move" : aim == ATTACK ? "aim_attack" : "controls"), width / 2, 21, 0xFFE3E7EE);
         refreshButtons();
+        for (int y = -15; y <= 15; y++) {
+            int dx = (int)Math.sqrt(225 - y * y);
+            gui.fill(24 - dx, height - 22 + y, 25 + dx, height - 21 + y, commandsOpen ? 0xFF846A43 : 0xED303B4B);
+        }
+        gui.drawCenteredString(font, commandsOpen ? "−" : "+", 24, height - 26, PICKED);
         super.render(gui, mouseX, mouseY, partialTick);
+        if (deployPoint != null) {
+            int w = menuWidth();
+            gui.fill(menuX, menuY, menuX + w, menuY + menuHeight(), 0xFB171E29);
+            gui.renderOutline(menuX, menuY, w, menuHeight(), PICKED);
+            gui.drawString(font, text("deploy_menu"), menuX + 5, menuY + 5, PICKED);
+            if (deployment.isEmpty()) gui.drawString(font, text("deploy_empty"), menuX + 5, menuY + 23, OTHER);
+            for (int row = 0; row < menuRows() && row + scroll < deployment.size(); row++) {
+                int y = menuY + (row + 1) * 18;
+                if (inMenu(mouseX, mouseY) && mouseY >= y && mouseY < y + 18) {
+                    gui.fill(menuX + 1, y, menuX + w - 1, y + 18, 0xFF3A4A61);
+                }
+                var name = deployment.get(row + scroll).name();
+                gui.drawString(font, font.plainSubstrByWidth(name.isBlank() ? "—" : name, w - 10), menuX + 5, y + 5, 0xFFE3E7EE);
+            }
+        }
     }
 
     private void drawBoundary(GuiGraphics gui) {

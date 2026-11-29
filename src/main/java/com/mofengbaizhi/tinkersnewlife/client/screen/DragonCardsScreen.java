@@ -73,8 +73,7 @@ public final class DragonCardsScreen extends Screen {
     @Override protected void init() {
         if (warAvailable() && !releaseLocked()) {
             addRenderableWidget(Button.builder(Component.translatable("screen.tinkersnewlife.dragon_war.open"), button -> {
-                UUID selected = UUID.fromString(cards.get(index).getString("uuid"));
-                TinkersNewlife.CHANNEL.sendToServer(new com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Begin(session, selected));
+                TinkersNewlife.CHANNEL.sendToServer(new com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Begin(session));
             }).bounds(width / 2 - 55, pitAvailable ? 43 : 21, 110, 20).build());
         }
         if (pitAvailable && !releaseLocked()) {
