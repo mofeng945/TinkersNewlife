@@ -73,6 +73,7 @@
     "MantleFluidShaderMixin",
     "SpearChargeSlowdownMixin",
     "VoidShelterArmorLayerMixin",
+    "SpearFirstPersonSwingMixin",
     "SpearThirdPersonPoseMixin",
     "SpearThirdPersonItemMixin",
     "GuiSmelteryTankSearchMixin",

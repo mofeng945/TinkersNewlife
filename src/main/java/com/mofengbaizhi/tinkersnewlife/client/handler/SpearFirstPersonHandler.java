@@ -43,7 +43,19 @@ public final class SpearFirstPersonHandler {
         if (!(stack.getItem() instanceof SpearItem)) return;
         if (time <= 0.0F) {
             float jab = SpearChargeAnimation.jab(player, event.getPartialTick());
-            event.getPoseStack().translate(0, .06 * jab, -.62 * jab);
+            if (jab <= 0) return;
+            var pose = event.getPoseStack();
+            pose.translate(0, .04 * jab, -.62 * jab);
+            Matrix4f base = baseTransform(stack, player, player.getMainArm(), event.getEquipProgress());
+            if (base != null) {
+                // Align the diagonal sprite shaft with camera depth without swinging the grip sideways.
+                var shaft = base.transformDirection(new org.joml.Vector3f(1, 1, 0)).normalize();
+                var turn = new org.joml.Quaternionf().rotationTo(shaft, new org.joml.Vector3f(.12f, .08f, -1).normalize());
+                var grip = base.getTranslation(new org.joml.Vector3f());
+                pose.translate(grip.x, grip.y, grip.z);
+                pose.mulPose(new org.joml.Quaternionf().slerp(turn, Math.min(1, jab * 1.4f)));
+                pose.translate(-grip.x, -grip.y, -grip.z);
+            }
             return;
         }
         if (player.getMainArm() == HumanoidArm.RIGHT) event.getPoseStack().translate(0, 0, -.20 * SpearChargeAnimation.visualWeight(time));
