@@ -1,0 +1,20 @@
+{
+  "type": "tconstruct:modifier",
+  "conditions": [
+    { "type": "forge:mod_loaded", "modid": "iceandfire" },
+    { "type": "forge:mod_loaded", "modid": "irons_spellbooks" }
+  ],
+  "allow_crystal": false,
+  "inputs": [
+    { "item": "iceandfire:manuscript" },
+    { "item": "iceandfire:fire_dragon_blood" },
+    { "item": "iceandfire:ice_dragon_blood" },
+    { "item": "iceandfire:lightning_dragon_blood" },
+    { "item": "irons_spellbooks:arcane_essence" },
+    { "item": "irons_spellbooks:arcane_ingot" }
+  ],
+  "level": 1,
+  "result": "tinkersnewlife:dragon_spell_magic",
+  "slots": { "abilities": 1 },
+  "tools": { "item": "tinkersnewlife:dragon_staff" }
+}

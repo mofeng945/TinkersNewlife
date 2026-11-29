@@ -49,10 +49,14 @@ public final class DragonWar {
         }
     }
 
-    public record Command(UUID token, int action, UUID dragon, BlockPos position, int targetEntity) {
-        public Command(FriendlyByteBuf buf) { this(buf.readUUID(), buf.readVarInt(), buf.readUUID(), buf.readBlockPos(), buf.readVarInt()); }
+    public record Command(UUID token, int action, UUID dragon, BlockPos position, int targetEntity, net.minecraft.resources.ResourceLocation spell) {
+        public Command(UUID token, int action, UUID dragon, BlockPos position, int targetEntity) {
+            this(token, action, dragon, position, targetEntity, null);
+        }
+        public Command(FriendlyByteBuf buf) { this(buf.readUUID(), buf.readVarInt(), buf.readUUID(), buf.readBlockPos(), buf.readVarInt(), buf.isReadable() ? buf.readResourceLocation() : null); }
         public void encode(FriendlyByteBuf buf) {
             buf.writeUUID(token); buf.writeVarInt(action); buf.writeUUID(dragon); buf.writeBlockPos(position); buf.writeVarInt(targetEntity);
+            if (spell != null) buf.writeResourceLocation(spell);
         }
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             var context = ctx.get();
@@ -69,7 +73,7 @@ public final class DragonWar {
         if (session == null || !session.token.equals(cmd.token) || !player.isAlive() || player.isSpectator()
                 || player.isPassenger() || player.level() != session.level || player.getMainHandItem() != session.staff
                 || player.level().getGameTime() > session.expires || !inside(session, player.blockPosition())) return;
-        if (cmd.action < 0 || cmd.action > 8) return;
+        if (cmd.action < 0 || cmd.action > 10) return;
         ListTag roster = DragonStaffHandler.warRoster(player);
         if (roster == null) return;
         var level = player.serverLevel();
@@ -99,8 +103,14 @@ public final class DragonWar {
             if (latest != null) send(player, new View(session.token, session.center, deployable(latest), allies(player, session, latest), false));
             return;
         }
+        if (cmd.action == 9) {
+            var choices = com.mofengbaizhi.tinkersnewlife.content.handler.DragonSpellMagic.choices(player, dragon).stream()
+                    .limit(64).map(c -> new SpellOption(c.id(), c.name(), c.level())).toList();
+            TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new SpellMenu(session.token, cmd.dragon, choices));
+            return;
+        }
         LivingEntity target = null;
-        if (cmd.action == 2 || cmd.action == 3 && cmd.targetEntity >= 0) {
+        if (cmd.action == 10 || cmd.action == 2 || cmd.action == 3 && cmd.targetEntity >= 0) {
             if (!(level.getEntity(cmd.targetEntity) instanceof LivingEntity living) || living == dragon || living == player
                     || !living.isAlive() || living.isSpectator() || dragon.isAlliedTo(living) || living.isAlliedTo(dragon)
                     || !inside(session, living.blockPosition()) || (living instanceof net.minecraft.world.entity.OwnableEntity own
@@ -109,6 +119,13 @@ public final class DragonWar {
         }
         BlockPos aim = target != null ? target.blockPosition() : cmd.position;
         if (cmd.action <= 3 && (!inside(session, aim) || !level.isLoaded(aim))) return;
+        if (cmd.action == 10) {
+            if (cmd.spell != null && target != null && level.isLoaded(aim)
+                    && !com.mofengbaizhi.tinkersnewlife.content.handler.DragonSpellMagic.cast(player, dragon, target, cmd.spell)) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("screen.tinkersnewlife.dragon_war.spell_failed"), true);
+            }
+            return;
+        }
         DragonWarOrders.apply(player, dragon, cmd.action, aim, target);
     }
 
@@ -175,7 +192,26 @@ public final class DragonWar {
             context.setPacketHandled(true);
         }
     }
+    public record SpellOption(net.minecraft.resources.ResourceLocation id, String name, int level) {
+        SpellOption(FriendlyByteBuf buf) { this(buf.readResourceLocation(), buf.readUtf(256), buf.readVarInt()); }
+        void encode(FriendlyByteBuf buf) { buf.writeResourceLocation(id); buf.writeUtf(name, 256); buf.writeVarInt(level); }
+    }
+    public record SpellMenu(UUID token, UUID dragon, java.util.List<SpellOption> choices) {
+        public SpellMenu(FriendlyByteBuf buf) { this(buf.readUUID(), buf.readUUID(), buf.readList(SpellOption::new)); }
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeUUID(token); buf.writeUUID(dragon); buf.writeCollection(choices, (b, c) -> c.encode(b));
+        }
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            var context = ctx.get();
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Client.showSpells(this)));
+            context.setPacketHandled(true);
+        }
+    }
+
     private static final class Client {
+        static void showSpells(SpellMenu menu) {
+            com.mofengbaizhi.tinkersnewlife.client.screen.DragonWarScreen.showSpells(menu.token, menu.dragon, menu.choices);
+        }
         static void show(View view) {
             if (view.open && net.minecraft.client.Minecraft.getInstance().screen instanceof
                     com.mofengbaizhi.tinkersnewlife.client.screen.DragonCardsScreen parent) {

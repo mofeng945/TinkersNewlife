@@ -521,6 +521,10 @@ public class TinkersNewlife {
         registerPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Command.class, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Command::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Command::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Command::handle);
         registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.View.class, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.View::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.View::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.View::handle);
 
+        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu.class,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::encode,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::new,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 

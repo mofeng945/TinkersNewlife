@@ -27,13 +27,15 @@ import java.util.UUID;
 public final class DragonWarScreen extends Screen {
     private static final String PREFIX = "screen.tinkersnewlife.dragon_war.";
     private static final double SIZE = 128, INITIAL_SPAN = 65, MIN_SPAN = 10;
-    private static final int DEPLOY = 0, MOVE = 1, ATTACK = 2, BREATH = 3, FOLLOW = 4, CANCEL = 5, RECALL = 6;
+    private static final int DEPLOY = 0, MOVE = 1, ATTACK = 2, BREATH = 3, FOLLOW = 4, CANCEL = 5, RECALL = 6, SPELL_MENU = 9, CAST_SPELL = 10;
     private static final int FRIEND = 0xFF69E8C3, OTHER = 0xFFFF826E, PICKED = 0xFFFFDE91;
     private final DragonCardsScreen parent;
     private final UUID token;
     private final BlockPos center;
     private List<DragonWar.DeployOption> deployment;
     private BlockPos deployPoint;
+    private List<DragonWar.SpellOption> spells;
+    private net.minecraft.resources.ResourceLocation chosenSpell;
     private int menuX, menuY, scroll;
     private boolean commandsOpen;
     private Set<UUID> allies;
@@ -72,6 +74,17 @@ public final class DragonWarScreen extends Screen {
         }
     }
 
+    public static void showSpells(UUID token, UUID dragon, List<DragonWar.SpellOption> choices) {
+        if (Minecraft.getInstance().screen instanceof DragonWarScreen screen && screen.token.equals(token)
+                && dragon.equals(screen.selected)) {
+            screen.deployPoint = null;
+            screen.spells = List.copyOf(choices);
+            screen.scroll = 0;
+            screen.menuX = 8;
+            screen.menuY = Math.max(4, screen.height - 42 - screen.menuHeight());
+        }
+    }
+
     private static Component text(String key, Object... args) { return Component.translatable(PREFIX + key, args); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void onClose() {
@@ -82,28 +95,31 @@ public final class DragonWarScreen extends Screen {
     @Override protected void init() {
         frame = null;
         pressed = dragged = false;
-        deployPoint = null;
+        deployPoint = null; spells = null;
         commands.clear();
-        int[] actions = {MOVE, ATTACK, BREATH, FOLLOW, CANCEL};
-        String[] labels = {"move", "attack", "breath", "follow", "cancel"};
+        int[] actions = {MOVE, ATTACK, BREATH, SPELL_MENU, FOLLOW, CANCEL};
+        String[] labels = {"move", "attack", "breath", "spell_magic", "follow", "cancel"};
         for (int i = 0; i < actions.length; i++) {
             int action = actions[i];
             commands.add(addRenderableWidget(Button.builder(text(labels[i]), button -> {
                 commandsOpen = false;
                 if (action <= BREATH) aim = action;
+                else if (action == SPELL_MENU && selected != null) send(SPELL_MENU, selected, center, -1);
                 else immediate(action);
                 refreshButtons();
-            }).bounds(9, height - 40 - (actions.length - i) * 21, 106, 20).build()));
+            }).bounds(9, Math.max(4, height - 40 - actions.length * 21) + i * 21, 106, 20).build()));
         }
         refreshButtons();
     }
 
+    private boolean menuOpen() { return deployPoint != null || spells != null; }
+    private int optionCount() { return spells == null ? deployment.size() : spells.size(); }
     private int menuRows() { return Math.max(1, Math.min(8, (height - 24) / 18)); }
-    private int maxScroll() { return Math.max(0, deployment.size() - menuRows()); }
+    private int maxScroll() { return Math.max(0, optionCount() - menuRows()); }
     private int menuWidth() { return Math.min(168, Math.max(1, width - 8)); }
-    private int menuHeight() { return (1 + Math.max(1, Math.min(menuRows(), deployment.size()))) * 18; }
+    private int menuHeight() { return (1 + Math.max(1, Math.min(menuRows(), optionCount()))) * 18; }
     private boolean inMenu(double x, double y) {
-        return deployPoint != null && x >= menuX && x < menuX + menuWidth() && y >= menuY && y < menuY + menuHeight();
+        return menuOpen() && x >= menuX && x < menuX + menuWidth() && y >= menuY && y < menuY + menuHeight();
     }
 
     private double viewportHeight() { return Math.max(1, height); }
@@ -135,16 +151,20 @@ public final class DragonWarScreen extends Screen {
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (deployPoint != null) {
+        if (menuOpen()) {
             if (inMenu(x, y) && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
                 int row = ((int)y - menuY) / 18 - 1;
-                if (row >= 0 && row + scroll < deployment.size()) {
-                    send(DEPLOY, deployment.get(row + scroll).id(), deployPoint, -1);
+                if (row >= 0 && row + scroll < optionCount()) {
+                    if (spells != null) {
+                        chosenSpell = spells.get(row + scroll).id();
+                        aim = CAST_SPELL;
+                    } else send(DEPLOY, deployment.get(row + scroll).id(), deployPoint, -1);
+                    spells = null;
                     deployPoint = null;
                 }
                 return true;
             }
-            deployPoint = null;
+            deployPoint = null; spells = null;
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
         }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && Math.hypot(x - 24, y - (height - 22)) <= 15) {
@@ -241,6 +261,13 @@ public final class DragonWarScreen extends Screen {
         } else if (selected != null) {
             BlockPos point = target == null ? ground(x, y) : target.blockPosition();
             if (point == null) return;
+            if (aim == CAST_SPELL) {
+                if (target != null && chosenSpell != null) {
+                    TinkersNewlife.CHANNEL.sendToServer(new DragonWar.Command(token, CAST_SPELL, selected, point, target.getId(), chosenSpell));
+                    aim = -1;
+                }
+                return;
+            }
             int action = aim >= 0 ? aim : target == null ? MOVE : ATTACK;
             if (action == MOVE && target != null || action == ATTACK && target == null) return;
             send(action, selected, point, target == null ? -1 : target.getId());
@@ -359,7 +386,7 @@ public final class DragonWarScreen extends Screen {
         gui.fill(scaleX + pixels, scaleY - 2, scaleX + pixels + 1, scaleY + 3, 0xFFE3E7EE);
         gui.fill(0, 0, width, 34, 0xB511151C);
         gui.drawCenteredString(font, title, width / 2, 7, PICKED);
-        gui.drawCenteredString(font, text(aim == BREATH ? "aim_breath" : aim == MOVE ? "aim_move" : aim == ATTACK ? "aim_attack" : "controls"), width / 2, 21, 0xFFE3E7EE);
+        gui.drawCenteredString(font, text(aim == CAST_SPELL ? "aim_spell" : aim == BREATH ? "aim_breath" : aim == MOVE ? "aim_move" : aim == ATTACK ? "aim_attack" : "controls"), width / 2, 21, 0xFFE3E7EE);
         refreshButtons();
         for (int y = -15; y <= 15; y++) {
             int dx = (int)Math.sqrt(225 - y * y);
@@ -367,18 +394,19 @@ public final class DragonWarScreen extends Screen {
         }
         gui.drawCenteredString(font, commandsOpen ? "−" : "+", 24, height - 26, PICKED);
         super.render(gui, mouseX, mouseY, partialTick);
-        if (deployPoint != null) {
+        if (menuOpen()) {
             int w = menuWidth();
             gui.fill(menuX, menuY, menuX + w, menuY + menuHeight(), 0xFB171E29);
             gui.renderOutline(menuX, menuY, w, menuHeight(), PICKED);
-            gui.drawString(font, text("deploy_menu"), menuX + 5, menuY + 5, PICKED);
-            if (deployment.isEmpty()) gui.drawString(font, text("deploy_empty"), menuX + 5, menuY + 23, OTHER);
-            for (int row = 0; row < menuRows() && row + scroll < deployment.size(); row++) {
+            gui.drawString(font, text(spells == null ? "deploy_menu" : "spell_magic"), menuX + 5, menuY + 5, PICKED);
+            if (optionCount() == 0) gui.drawString(font, text(spells == null ? "deploy_empty" : "spell_empty"), menuX + 5, menuY + 23, OTHER);
+            for (int row = 0; row < menuRows() && row + scroll < optionCount(); row++) {
                 int y = menuY + (row + 1) * 18;
                 if (inMenu(mouseX, mouseY) && mouseY >= y && mouseY < y + 18) {
                     gui.fill(menuX + 1, y, menuX + w - 1, y + 18, 0xFF3A4A61);
                 }
-                var name = deployment.get(row + scroll).name();
+                var name = spells == null ? deployment.get(row + scroll).name()
+                        : Component.translatable(spells.get(row + scroll).name()).getString() + " · " + spells.get(row + scroll).level();
                 gui.drawString(font, font.plainSubstrByWidth(name.isBlank() ? "—" : name, w - 10), menuX + 5, y + 5, 0xFFE3E7EE);
             }
         }

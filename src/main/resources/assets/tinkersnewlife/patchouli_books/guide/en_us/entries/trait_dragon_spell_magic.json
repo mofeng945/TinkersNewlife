@@ -1,0 +1,16 @@
+{
+  "flag": "\u0026mod:iceandfire,mod:irons_spellbooks",
+  "icon": "tinkersnewlife:dragon_staff",
+  "category": "tinkersnewlife:traits",
+  "name": "Dragon Spell Magic",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Dragon Staff only. This modifier has no levels, costs one ability slot, and cannot be applied with a modifier crystal. It requires one Manuscript, one bottle of each dragon blood, one Arcane Essence, and one Arcane Ingot.$(br2)Deployed dragons automatically cast eligible attack spells from their owner's equipped spellbook at the level recorded in the book."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Fire, Ice, and Lightning dragons deal double damage with spells of their matching school but cannot cast spells of the other two elemental schools. Eligible attack spells from other schools are unaffected.$(br2)To cast manually in This Is War, select your dragon, open Dragon Spell Magic, choose a spell, and then select an enemy. Each dragon shares one 12-second cooldown between automatic and manual casts."
+    }
+  ]
+}

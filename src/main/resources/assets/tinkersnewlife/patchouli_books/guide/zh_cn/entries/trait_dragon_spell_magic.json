@@ -1,0 +1,16 @@
+{
+  "flag": "\u0026mod:iceandfire,mod:irons_spellbooks",
+  "icon": "tinkersnewlife:dragon_staff",
+  "category": "tinkersnewlife:traits",
+  "name": "龙语魔法",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "仅限驯龙杖。无等级，占 1 个能力槽，不能用强化晶体施加。配方消耗手稿、火龙血、冰龙血、电龙血、奥术源质和奥术锭各一份。$(br2)出战龙会在战斗中自动施放主人已装备法术书中的可用攻击法术，并沿用书中记录的法术等级。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "火龙、冰龙和电龙可使用对应学派的攻击法术，伤害翻倍，但不能使用另外两种元素学派的法术。其他学派的可用攻击法术不受这项限制。$(br2)也可以在「此谓战争」战术界面选中己方龙，打开「龙语魔法」，先选法术，再选敌人。每条龙的自动与手动施法共用 12 秒冷却。"
+    }
+  ]
+}
