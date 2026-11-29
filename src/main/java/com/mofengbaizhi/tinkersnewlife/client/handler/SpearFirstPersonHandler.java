@@ -31,6 +31,8 @@ public final class SpearFirstPersonHandler {
                 || player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem())) {
             event.setSwingHand(false);
             event.setCanceled(true);
+        } else {
+            SpearChargeAnimation.beginLocalJab(player);
         }
     }
 

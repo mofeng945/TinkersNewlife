@@ -80,6 +80,12 @@ public final class SpearChargeAnimation {
     private record Jab(int start, float duration) {}
     private static final Map<LivingEntity, Jab> JABS = new WeakHashMap<>();
 
+    public static void beginLocalJab(net.minecraft.client.player.LocalPlayer player) {
+        if (player.getMainArm() == HumanoidArm.RIGHT) {
+            JABS.put(player, new Jab(player.tickCount, Math.max(1, player.getCurrentItemAttackStrengthDelay())));
+        }
+    }
+
     /** Extend quickly, then retract over the same attack-speed interval as the indicator. */
     public static float jabProgress(LivingEntity entity, float partial) {
         if (!(entity instanceof net.minecraft.world.entity.player.Player player) || !holdingSpear(entity)
@@ -88,15 +94,13 @@ public final class SpearChargeAnimation {
             return 0;
         }
         Jab jab = JABS.get(entity);
-        if (entity.swinging && entity.swingTime <= 1 && (jab == null || entity.tickCount - jab.start() > 2)) {
+        if (entity.swinging && entity.swingingArm == net.minecraft.world.InteractionHand.MAIN_HAND
+                && entity.swingTime <= 1 && (jab == null || entity.tickCount - jab.start() >= jab.duration())) {
             jab = new Jab(entity.tickCount - Math.max(0, entity.swingTime), Math.max(1, player.getCurrentItemAttackStrengthDelay()));
             JABS.put(entity, jab);
         }
         if (jab == null) return 0;
-        float p = player instanceof net.minecraft.client.player.LocalPlayer && player.getAttackStrengthScale(0f) < 1f
-                ? player.getAttackStrengthScale(partial)
-                : Mth.clamp((entity.tickCount - jab.start() + partial) / jab.duration(), 0, 1);
-        return p;
+        return Mth.clamp((entity.tickCount - jab.start() + partial) / jab.duration(), 0, 1);
     }
 
     public static float jab(LivingEntity entity, float partial) {
