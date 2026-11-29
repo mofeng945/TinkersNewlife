@@ -105,8 +105,9 @@ public class ModFluids {
                     1500, 6000, 300, 0xFF399AD6,
                     FluidRegistrar.waterProps(MapColor.COLOR_LIGHT_BLUE));
 
+    public static final FluidRegistrar ENIGMATIC_FLUIDS = new FluidRegistrar(TinkersNewlife.MOD_ID);
     public static final FluidRegistrar.FluidEntry LIQUID_EVIL =
-            LINKED_REGISTRAR.entry("liquid_evil",
+            ENIGMATIC_FLUIDS.entry("liquid_evil",
                     1600, 7000, 1200, 0xFF220069,
                     FluidRegistrar.waterProps(MapColor.COLOR_PURPLE));
 
@@ -115,7 +116,6 @@ public class ModFluids {
                     1500, 6000, 1800, 0xFF1C0030,
                     FluidRegistrar.waterProps(MapColor.COLOR_BLACK));
 
-    public static final FluidRegistrar ENIGMATIC_FLUIDS = new FluidRegistrar(TinkersNewlife.MOD_ID);
     // Preserve the original registry IDs used by the Etherium casting and Sinister Glow alloy recipes.
     public static final FluidRegistrar.FluidEntry MOLTEN_ETHERIUM = ENIGMATIC_FLUIDS.entry("molten_etherium",
             2000, 10000, 1300, 0xFFABFFFF, FluidRegistrar.lavaProps(MapColor.COLOR_LIGHT_BLUE));
