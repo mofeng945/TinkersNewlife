@@ -36,7 +36,7 @@ public final class SpearFirstPersonHandler {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void onRenderHand(RenderHandEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || event.getHand() != InteractionHand.MAIN_HAND) return;
@@ -44,8 +44,23 @@ public final class SpearFirstPersonHandler {
         ItemStack stack = event.getItemStack();
         if (!(stack.getItem() instanceof SpearItem)) return;
         if (time <= 0.0F) {
-            SpearChargeAnimation.nativeFirstPersonJab(event.getPoseStack(),
-                    SpearChargeAnimation.jabProgress(player, event.getPartialTick()), event.getEquipProgress());
+            if (player.getMainArm() != HumanoidArm.RIGHT || player.isUsingItem()) return;
+            float progress = SpearChargeAnimation.jabProgress(player, event.getPartialTick());
+            if (!(progress > 0 && progress < 1) && !player.swinging) return;
+            // Replace the entire held-item pass: no vanilla attack transform can follow the jab.
+            event.setCanceled(true);
+            PoseStack pose = event.getPoseStack();
+            pose.pushPose();
+            try {
+                SpearChargeAnimation.nativeFirstPersonJab(pose, progress, 0);
+                pose.translate(.56f, -.52f, -.72);
+                Minecraft.getInstance().getItemRenderer().renderStatic(player, stack,
+                        ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, false, pose, event.getMultiBufferSource(),
+                        player.level(), event.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                        player.getId() + ItemDisplayContext.FIRST_PERSON_RIGHT_HAND.ordinal());
+            } finally {
+                pose.popPose();
+            }
             return;
         }
         if (player.getMainArm() == HumanoidArm.RIGHT) event.getPoseStack().translate(0, 0, -.20 * SpearChargeAnimation.visualWeight(time));
