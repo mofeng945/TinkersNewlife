@@ -1,0 +1,9 @@
+{
+  "type": "tconstruct:material_melting",
+  "input": "tinkersnewlife:etherium",
+  "result": { "fluid": "tinkersnewlife:molten_etherium_still", "amount": 90 },
+  "temperature": 1300,
+  "conditions": [
+    { "type": "forge:mod_loaded", "modid": "enigmaticlegacy" }
+  ]
+}

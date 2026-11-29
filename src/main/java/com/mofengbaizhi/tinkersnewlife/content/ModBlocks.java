@@ -4,6 +4,7 @@ import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.block.BloodRedstoneBlock;
 import com.mofengbaizhi.tinkersnewlife.content.block.DomainBarrierBlock;
 import com.mofengbaizhi.tinkersnewlife.content.block.CurseVaultVisualBlock;
+import com.mofengbaizhi.tinkersnewlife.content.block.EtherealLightBlock;
 import com.mofengbaizhi.tinkersnewlife.content.block.GourdJailVisualBlock;
 
 import net.minecraft.core.BlockPos;
@@ -42,6 +43,10 @@ public class ModBlocks {
     /** 领域阻挡方块（隐形物理墙，仅由领域系统生成/移除，无物品形态） */
     public static final RegistryObject<Block> DOMAIN_BARRIER = BLOCKS.register("domain_barrier",
             () -> new DomainBarrierBlock());
+
+    /** 临时手持光源：仅由虚灵特性生成，无物品形态。 */
+    public static final RegistryObject<Block> ETHEREAL_LIGHT = BLOCKS.register("ethereal_light",
+            EtherealLightBlock::new);
 
     /** 血液（红石粉外观）：伏魔御厨子斩击留下的血泊，无战利品表 → 挖掉无掉落，无物品形态 */
     public static final RegistryObject<Block> BLOOD_REDSTONE = BLOCKS.register("blood_redstone",

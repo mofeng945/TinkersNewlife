@@ -1,0 +1,10 @@
+{
+  "type": "tconstruct:melting",
+  "ingredient": { "item": "enigmaticlegacy:etherium_nugget" },
+  "result": { "fluid": "tinkersnewlife:molten_etherium_still", "amount": 10 },
+  "temperature": 1300,
+  "time": 20,
+  "conditions": [
+    { "type": "forge:mod_loaded", "modid": "enigmaticlegacy" }
+  ]
+}

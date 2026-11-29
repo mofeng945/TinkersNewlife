@@ -1,12 +1,10 @@
 {
   "type": "tconstruct:damagable_melting",
   "ingredient": { "item": "enigmaticlegacy:etherium_leggings" },
-  "result": { "fluid": "tinkersnewlife:molten_etherium_still", "amount": 630,
-      "unit_size": 10 },
-  "temperature": 1950,
+  "result": { "fluid": "tinkersnewlife:molten_etherium_still", "amount": 630, "unit_size": 10 },
+  "temperature": 1300,
   "time": 60,
   "conditions": [
-    { "type": "forge:mod_loaded", "modid": "goety" },
     { "type": "forge:mod_loaded", "modid": "enigmaticlegacy" }
   ]
 }

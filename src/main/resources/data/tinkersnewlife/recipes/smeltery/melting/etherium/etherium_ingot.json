@@ -2,10 +2,9 @@
   "type": "tconstruct:melting",
   "ingredient": { "item": "enigmaticlegacy:etherium_ingot" },
   "result": { "fluid": "tinkersnewlife:molten_etherium_still", "amount": 90 },
-  "temperature": 1950,
+  "temperature": 1300,
   "time": 60,
   "conditions": [
-    { "type": "forge:mod_loaded", "modid": "goety" },
     { "type": "forge:mod_loaded", "modid": "enigmaticlegacy" }
   ]
 }

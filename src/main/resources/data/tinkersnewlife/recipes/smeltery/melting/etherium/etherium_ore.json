@@ -1,0 +1,10 @@
+{
+  "type": "tconstruct:melting",
+  "ingredient": { "item": "enigmaticlegacy:etherium_ore" },
+  "result": { "fluid": "tinkersnewlife:molten_etherium_still", "amount": 180 },
+  "temperature": 1800,
+  "time": 80,
+  "conditions": [
+    { "type": "forge:mod_loaded", "modid": "enigmaticlegacy" }
+  ]
+}

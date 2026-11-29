@@ -654,7 +654,7 @@ public final class TruePierce {
         LivingEntity outerPierceTarget = WARD_MULTI_HIT.get();
         WARD_MULTI_HIT.set(target);
         try {
-            applyInner(attacker, target, damage);
+            applyInner(attacker, target, com.mofengbaizhi.tinkersnewlife.content.modifier.VoidShelterModifier.reduceDirect(target, attacker, damage));
         } finally {
             if (outerPierceTarget == null) WARD_MULTI_HIT.remove(); else WARD_MULTI_HIT.set(outerPierceTarget);
             if (transcend) AbsoluteDefense.end(attacker);

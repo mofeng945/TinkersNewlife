@@ -1,0 +1,11 @@
+{
+  "type": "tconstruct:melting_fuel",
+  "duration": 400,
+  "fluid": { "fluid": "tinkersnewlife:liquid_evil_still", "amount": 125 },
+  "rate": 20,
+  "temperature": 1950,
+  "conditions": [
+    { "type": "forge:mod_loaded", "modid": "goety" },
+    { "type": "forge:mod_loaded", "modid": "enigmaticlegacy" }
+  ]
+}

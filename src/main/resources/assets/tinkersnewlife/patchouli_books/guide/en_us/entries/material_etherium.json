@@ -1,0 +1,32 @@
+{
+  "name": "Etherium",
+  "category": "tinkersnewlife:materials",
+  "icon": "enigmaticlegacy:etherium_ingot",
+  "flag": "mod:enigmaticlegacy",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A tier 4 metal for general, ranged, armor, and shield parts. An Etherium Ingot from Enigmatic Legacy melts into 90 mB of Molten Etherium at 1300°C and can be cast back into an ingot. Etherium ore melts at 1800°C."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Tool and Ranged Parts",
+      "text": "Head: 1000 durability, 5 mining speed, 8 melee damage, Netherite harvest tier.$(br)Handle: +15% durability, +20% melee damage.$(br)Limb: 800 durability, +10% draw speed and velocity, +0.05 accuracy.$(br)Grip: +0.05 accuracy, +10% durability, +0.05 melee damage.$(br)Bindings have no stats of their own."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Armor and Shield Parts",
+      "text": "Plating armor / toughness / durability:$(br)Helmet 4 / 3 / 1361;$(br)Chestplate 9 / 6 / 2723;$(br)Leggings 8 / 5 / 2269;$(br)Boots 3 / 2 / 907.$(br)Shield plating: 1200 durability, 3 toughness.$(br)All plating grants 2% knockback resistance. Maille and shield cores have no stats of their own."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Material Traits",
+      "text": "Expanded increases a tool's area of effect. Ethereal emits light level 8 while held, protects dropped tools from lava, fire, and cacti, and adds 7% attack damage and 15% durability per level."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Blood Spirit and Void Shelter",
+      "text": "Blood Spirit makes targets damaged by ranged attacks glow for 5 seconds. It spends 5% of your maximum health to add damage, leaving at least 1 health.$(br)Void Shelter protects at total level 3 while at 40% health or less. At total level 6, it hides Etherium armor, lets you walk at the bottom of the world, and reduces gravity by 5% per level (up to 40%)."
+    }
+  ]
+}
