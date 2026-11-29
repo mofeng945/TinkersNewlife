@@ -90,6 +90,15 @@ public class SpearItem extends ModifiableItem {
     }
 
     @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        if (slotChanged || !oldStack.is(this) || !newStack.is(this)) return true;
+        // A landed jab updates durability NBT. Do not lower and raise the same held spear.
+        ItemStack previous = oldStack.copy();
+        previous.setDamageValue(newStack.getDamageValue());
+        return !ItemStack.isSameItemSameTags(previous, newStack);
+    }
+
+    @Override
     public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
         Multimap<Attribute, AttributeModifier> map = ArrayListMultimap.create(super.getAttributeModifiers(slot, stack));
         if (slot == EquipmentSlot.MAINHAND) {
