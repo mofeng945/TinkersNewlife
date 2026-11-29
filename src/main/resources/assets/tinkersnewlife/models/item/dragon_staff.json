@@ -1,14 +1,3 @@
 {
-  "loader": "tconstruct:tool",
-  "parent": "tconstruct:item/base/staff",
-  "textures": {
-    "head": "tinkersnewlife:item/tool/dragon_staff/head",
-    "handle": "tinkersnewlife:item/tool/dragon_staff/handle",
-    "handle2": "tinkersnewlife:item/tool/dragon_staff/handle2"
-  },
-  "parts": [
-    { "name": "head", "index": 0 },
-    { "name": "handle", "index": 1 },
-    { "name": "handle2", "index": 2 }
-  ]
+  "parent": "tinkersnewlife:item/dragon_staff_clothbound"
 }
