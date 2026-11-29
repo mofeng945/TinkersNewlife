@@ -77,10 +77,25 @@ public final class SpearChargeAnimation {
 
     private SpearChargeAnimation() {}
 
-    /** Fast extension, brief extension peak, and a longer eased withdrawal. */
+    private record Jab(int start, float duration) {}
+    private static final Map<LivingEntity, Jab> JABS = new WeakHashMap<>();
+
+    /** Extend quickly, then retract over the same attack-speed interval as the indicator. */
     public static float jab(LivingEntity entity, float partial) {
-        if (!holdingSpear(entity) || entity.isUsingItem() || !entity.swinging) return 0;
-        float p = Mth.clamp(entity.getAttackAnim(partial), 0, 1);
+        if (!(entity instanceof net.minecraft.world.entity.player.Player player) || !holdingSpear(entity)
+                || entity.isUsingItem() || entity.getMainArm() == HumanoidArm.LEFT) {
+            JABS.remove(entity);
+            return 0;
+        }
+        Jab jab = JABS.get(entity);
+        if (entity.swinging && entity.swingTime <= 1 && (jab == null || entity.tickCount - jab.start() > 2)) {
+            jab = new Jab(entity.tickCount - Math.max(0, entity.swingTime), Math.max(1, player.getCurrentItemAttackStrengthDelay()));
+            JABS.put(entity, jab);
+        }
+        if (jab == null) return 0;
+        float p = player instanceof net.minecraft.client.player.LocalPlayer && player.getAttackStrengthScale(0f) < 1f
+                ? player.getAttackStrengthScale(partial)
+                : Mth.clamp((entity.tickCount - jab.start() + partial) / jab.duration(), 0, 1);
         return p < .30f ? Ease.outCubic(p / .30f) : 1 - Ease.outCubic((p - .30f) / .70f);
     }
 

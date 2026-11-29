@@ -23,6 +23,17 @@ import org.joml.Matrix4f;
 public final class SpearFirstPersonHandler {
     private SpearFirstPersonHandler() {}
 
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+    public static void onAttackInput(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!event.isAttack() || player == null || !(player.getMainHandItem().getItem() instanceof SpearItem)) return;
+        if (player.isUsingItem() || player.getAttackStrengthScale(0f) < 1f
+                || player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem())) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -35,7 +46,7 @@ public final class SpearFirstPersonHandler {
             event.getPoseStack().translate(0, .06 * jab, -.62 * jab);
             return;
         }
-        event.getPoseStack().translate(0, 0, -.20 * SpearChargeAnimation.visualWeight(time));
+        if (player.getMainArm() == HumanoidArm.RIGHT) event.getPoseStack().translate(0, 0, -.20 * SpearChargeAnimation.visualWeight(time));
 
         HumanoidArm arm = player.getMainArm();
         AnimationClip clip = AnimationClip.spearFirstPerson();

@@ -296,17 +296,12 @@ public final class SpearCombatHandler {
         if (player.level().isClientSide) return;
         ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof SpearItem)) return;
-        if (player.getCooldowns().isOnCooldown(stack.getItem()) || player.isUsingItem()) {
+        if (player.getCooldowns().isOnCooldown(stack.getItem()) || player.isUsingItem()
+                || player.getAttackStrengthScale(0f) < 1f) {
             event.setCanceled(true);
             return;
         }
-        int swingTicks = SpearItem.JAB_TICKS;
-        if (net.minecraft.world.effect.MobEffectUtil.hasDigSpeed(player)) {
-            swingTicks -= 1 + net.minecraft.world.effect.MobEffectUtil.getDigSpeedAmplification(player);
-        } else if (player.hasEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN)) {
-            swingTicks += 1 + player.getEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN).getAmplifier();
-        }
-        player.getCooldowns().addCooldown(stack.getItem(), Math.max(1, swingTicks));
+        player.getCooldowns().addCooldown(stack.getItem(), Math.max(1, net.minecraft.util.Mth.ceil(player.getCurrentItemAttackStrengthDelay())));
         if (!(event.getTarget() instanceof LivingEntity clicked)) return;
 
         /*
