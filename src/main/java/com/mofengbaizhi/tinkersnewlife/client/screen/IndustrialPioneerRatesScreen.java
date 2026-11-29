@@ -8,7 +8,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -16,11 +18,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 「工业开拓之证」的产率界面（§742 建 · §743 四列 · §746 加<b>搜索框 ＋ 流体页 ＋ 能量页</b> ✓）
@@ -79,6 +84,43 @@ public class IndustrialPioneerRatesScreen extends AbstractRowListScreen<PacketOp
     private Button energyTab;
     private int refreshTicker;
 
+    // Packet rows are immutable. Only filtered or drawn rows need presentation data.
+    private final Map<PacketOpenPioneerRates.Row, RowPresentation> presentation = new IdentityHashMap<>();
+    private Language presentationLanguage = Language.getInstance();
+
+    private static final class RowPresentation {
+        final ResourceLocation id;
+        final FluidStack fluid;
+        final Item item;
+        final String searchId;
+        final String name;
+        final String searchName;
+        ItemStack icon;
+        FluidIcon fluidIcon;
+        boolean fluidIconResolved;
+        String shownName;
+        Component total;
+        Component rate;
+        int totalWidth;
+        int rateWidth;
+
+        RowPresentation(PacketOpenPioneerRates.Row row) {
+            id = ResourceLocation.tryParse(row.id());
+            boolean isFluid = row.kind() == PacketOpenPioneerRates.KIND_FLUID;
+            Fluid type = isFluid && id != null ? ForgeRegistries.FLUIDS.getValue(id) : null;
+            fluid = type == null ? FluidStack.EMPTY : new FluidStack(type, 1);
+            item = row.kind() == PacketOpenPioneerRates.KIND_ITEM && id != null
+                    ? ForgeRegistries.ITEMS.getValue(id) : null;
+            Component display = !fluid.isEmpty() ? fluid.getDisplayName()
+                    : item != null ? item.getDescription() : null;
+            name = display == null ? row.id() : display.getString();
+            searchId = row.id().toLowerCase(Locale.ROOT);
+            searchName = name.toLowerCase(Locale.ROOT);
+        }
+    }
+
+    private record FluidIcon(TextureAtlasSprite sprite, float red, float green, float blue, float alpha) {}
+
     public IndustrialPioneerRatesScreen(String dimensionKey, int totalKinds,
                                         List<PacketOpenPioneerRates.Row> serverRows) {
         super(Component.translatable("screen.tinkersnewlife.pioneer_rates.title",
@@ -95,6 +137,8 @@ public class IndustrialPioneerRatesScreen extends AbstractRowListScreen<PacketOp
 
     @Override
     protected void init() {
+        presentation.clear(); // Recompute measurements after resize or reinitialization.
+        presentationLanguage = Language.getInstance();
         super.init();                                  // 先把列表几何算好 ✓
         int x = (width - LIST_WIDTH) / 2;
         int tabWidth = 72;
@@ -159,13 +203,22 @@ public class IndustrialPioneerRatesScreen extends AbstractRowListScreen<PacketOp
     /** 匹配：**显示名**（已翻译 ✓）或**注册名**包含搜索词即可 ✓（大小写不敏感 ✓） */
     private boolean matches(PacketOpenPioneerRates.Row row, String query) {
         if (row.kind() == PacketOpenPioneerRates.KIND_ENERGY) return true;
-        if (row.id().toLowerCase(Locale.ROOT).contains(query)) return true;
-        Component name = displayName(row);
-        if (name == null) return false;
-        String nm = name.getString();
+        RowPresentation cached = presentation.computeIfAbsent(row, RowPresentation::new);
         // §1118b 拼音：装了「通用拼音搜索」时 ✓（全限定名调用 ⇒ 免 import ✓）
-        return nm.toLowerCase(Locale.ROOT).contains(query)
-                || com.mofengbaizhi.tinkersnewlife.client.search.PinyinHelper.matches(nm, query);
+        return cached.searchId.contains(query) || cached.searchName.contains(query)
+                || com.mofengbaizhi.tinkersnewlife.client.search.PinyinHelper.matches(cached.name, query);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // Minecraft installs a fresh Language on resource reload, including same-language reloads.
+        Language language = Language.getInstance();
+        if (presentationLanguage != language) {
+            presentationLanguage = language;
+            presentation.clear();
+            applyFilter();
+        }
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     // ============================================================
@@ -196,6 +249,7 @@ public class IndustrialPioneerRatesScreen extends AbstractRowListScreen<PacketOp
 
     private void replaceRows(int totalKinds, List<PacketOpenPioneerRates.Row> newRows) {
         this.totalKinds = totalKinds;
+        presentation.clear();
         allRows.clear();
         if (newRows != null) allRows.addAll(newRows);
         applyFilter();                 // ★ 搜索词与页签**保留** ✓（刷新不该把玩家搜的东西清掉 ✗）
@@ -236,39 +290,43 @@ public class IndustrialPioneerRatesScreen extends AbstractRowListScreen<PacketOp
                            int x, int y, int w, int h, boolean hover, double mouseX, double mouseY) {
         graphics.fill(x, y, x + w, y + h, hover ? 0xFF4A4A6A : 0xFF33334A);
 
-        if (row.kind() == PacketOpenPioneerRates.KIND_ENERGY) {
-            // 能量页：整维度一行，分两句更好读 ✓
-            graphics.drawString(font,
-                    Component.translatable("screen.tinkersnewlife.pioneer_rates.energy.stored",
-                            formatAmount(row.total())), x + NAME_X, y + 6, 0xC8C8E0);
-            drawRight(graphics,
-                    Component.translatable("screen.tinkersnewlife.pioneer_rates.energy.rate",
-                            formatRate(row.perHour())),
-                    x + w - RATE_RIGHT_PAD, y + 6, row.perHour() >= 0.0D ? 0x7CFF7C : 0xE05555);
-            return;
+        RowPresentation cached = presentation.computeIfAbsent(row, RowPresentation::new);
+        boolean energy = row.kind() == PacketOpenPioneerRates.KIND_ENERGY;
+        if (cached.total == null) {
+            String total = formatAmount(row.total());
+            String rate = formatRate(row.perHour());
+            cached.total = energy ? Component.translatable("screen.tinkersnewlife.pioneer_rates.energy.stored", total)
+                    : Component.literal(total);
+            cached.rate = energy ? Component.translatable("screen.tinkersnewlife.pioneer_rates.energy.rate", rate)
+                    : Component.literal(rate);
+            cached.totalWidth = font.width(cached.total);
+            cached.rateWidth = font.width(cached.rate);
         }
-
-        // §792 图标：物品用物品图标 ✓；**流体直接画流体材质** ✓（用户口径「不要显示桶」✗）
-        boolean hasIcon;
-        if (row.kind() == PacketOpenPioneerRates.KIND_FLUID) {
-            hasIcon = drawFluidIcon(graphics, row, x + ICON_X, y + ICON_Y);
+        int rateColor = row.perHour() >= 0.0D ? 0x7CFF7C : 0xE05555;
+        if (energy) {
+            graphics.drawString(font, cached.total, x + NAME_X, y + 6, 0xC8C8E0);
         } else {
-            ItemStack icon = iconOf(row);
-            hasIcon = !icon.isEmpty();
-            if (hasIcon) {
-                graphics.renderFakeItem(icon, x + ICON_X, y + ICON_Y);
+            // §792: fluids use the atlas sprite directly, never a bucket.
+            boolean hasIcon;
+            if (row.kind() == PacketOpenPioneerRates.KIND_FLUID) {
+                if (!cached.fluidIconResolved) {
+                    cached.fluidIcon = resolveFluidIcon(cached.fluid);
+                    cached.fluidIconResolved = true;
+                }
+                hasIcon = drawFluidIcon(graphics, cached.fluidIcon, x + ICON_X, y + ICON_Y);
+            } else {
+                if (cached.icon == null) cached.icon = cached.item == null ? ItemStack.EMPTY : new ItemStack(cached.item);
+                hasIcon = !cached.icon.isEmpty();
+                if (hasIcon) graphics.renderFakeItem(cached.icon, x + ICON_X, y + ICON_Y);
             }
+            if (cached.shownName == null) {
+                String shown = font.plainSubstrByWidth(cached.name, Math.max(8, w - TOTAL_RIGHT_PAD - NAME_X - 8));
+                cached.shownName = shown.length() < cached.name.length() ? shown + "…" : shown;
+            }
+            graphics.drawString(font, cached.shownName, x + NAME_X, y + 6, hasIcon ? 0xFFFFFF : 0x9A9A9A);
+            graphics.drawString(font, cached.total, x + w - TOTAL_RIGHT_PAD - cached.totalWidth, y + 6, 0xC8C8E0);
         }
-        Component name = displayName(row);
-        String text = name == null ? row.id() : name.getString();
-        String shown = font.plainSubstrByWidth(text, Math.max(8, w - TOTAL_RIGHT_PAD - NAME_X - 8));
-        if (shown.length() < text.length()) shown = shown + "…";
-        graphics.drawString(font, shown, x + NAME_X, y + 6, hasIcon ? 0xFFFFFF : 0x9A9A9A);
-
-        drawRight(graphics, Component.literal(formatAmount(row.total())),
-                x + w - TOTAL_RIGHT_PAD, y + 6, 0xC8C8E0);
-        drawRight(graphics, Component.literal(formatRate(row.perHour())),
-                x + w - RATE_RIGHT_PAD, y + 6, row.perHour() >= 0.0D ? 0x7CFF7C : 0xE05555);
+        graphics.drawString(font, cached.rate, x + w - RATE_RIGHT_PAD - cached.rateWidth, y + 6, rateColor);
     }
 
     @Override
@@ -298,73 +356,36 @@ public class IndustrialPioneerRatesScreen extends AbstractRowListScreen<PacketOp
     //  小工具：图标 / 名字 / 单位 / 数字格式
     // ============================================================
 
-    /**
-     * <b>§792 画流体材质</b>（用户口径：「流体显示直接显示流体材质，**不要显示桶**」✓）
-     *
-     * <p>做法（全是 Forge/原版公开 API ✓）：
-     * <ol>
-     *   <li>{@code IClientFluidTypeExtensions#of(fluid).getStillTexture(stack)} ⇒ 静止材质 id ✓</li>
-     *   <li>从<b>方块图集</b>（{@code InventoryMenu.BLOCK_ATLAS} ✓ 流体材质就注册在这里 ✓）取 sprite ✓</li>
-     *   <li>用 {@code getTintColor(stack)} 着色 ✓（水才是蓝的、岩浆才是橙的 ✓ 否则只有灰度底图 ✗）</li>
-     *   <li>{@code GuiGraphics#blit(x, y, 0, 16, 16, sprite)} ✓（1.20.1 原生就有这个重载 ✓ 源码实核 ✓）</li>
-     * </ol>
-     * ⚠ 拿不到材质/图集里没有这张图 ⇒ <b>直接不画</b> ✗（**不退回桶** ✗ —— 用户明确不要桶 ✓）；
-     * 全程 try/catch ✓ 画错也不许影响界面 ✓。
-     *
-     * @return 是否真的画上了（用来决定名字的颜色 ✓）
-     */
-    private static boolean drawFluidIcon(GuiGraphics graphics, PacketOpenPioneerRates.Row row, int x, int y) {
+    private static FluidIcon resolveFluidIcon(FluidStack probe) {
+        if (probe.isEmpty()) return null;
         try {
-            ResourceLocation id = ResourceLocation.tryParse(row.id());
-            if (id == null) return false;
-            Fluid fluid = ForgeRegistries.FLUIDS.getValue(id);
-            if (fluid == null) return false;
-            net.minecraftforge.fluids.FluidStack probe = new net.minecraftforge.fluids.FluidStack(fluid, 1);
-            IClientFluidTypeExtensions ext = IClientFluidTypeExtensions.of(fluid);
-            if (ext == null) return false;
+            IClientFluidTypeExtensions ext = IClientFluidTypeExtensions.of(probe.getFluid());
+            if (ext == null) return null;
             ResourceLocation still = ext.getStillTexture(probe);
-            if (still == null) return false;
+            if (still == null) return null;
             TextureAtlasSprite sprite = Minecraft.getInstance()
                     .getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(still);
-            if (sprite == null) return false;                       // ⚠ 不退回桶 ✓
+            if (sprite == null || MissingTextureAtlasSprite.getLocation().equals(sprite.contents().name())) return null;
             int tint = ext.getTintColor(probe);
-            float alpha = ((tint >> 24) & 0xFF) / 255.0F;
-            float red = ((tint >> 16) & 0xFF) / 255.0F;
-            float green = ((tint >> 8) & 0xFF) / 255.0F;
-            float blue = (tint & 0xFF) / 255.0F;
-            RenderSystem.enableBlend();
-            try {
-                RenderSystem.setShaderColor(red, green, blue, alpha);
-                graphics.blit(x, y, 0, ICON_SIZE, ICON_SIZE, sprite);
-            } finally {
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                RenderSystem.disableBlend();
-            }
+            return new FluidIcon(sprite, ((tint >> 16) & 0xFF) / 255.0F, ((tint >> 8) & 0xFF) / 255.0F,
+                    (tint & 0xFF) / 255.0F, ((tint >> 24) & 0xFF) / 255.0F);
+        } catch (RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private static boolean drawFluidIcon(GuiGraphics graphics, FluidIcon icon, int x, int y) {
+        if (icon == null) return false;
+        try {
+            // The tinted overload puts RGBA on the vertices, without changing global shader color.
+            graphics.blit(x, y, 0, ICON_SIZE, ICON_SIZE, icon.sprite(),
+                    icon.red(), icon.green(), icon.blue(), icon.alpha());
             return true;
-        } catch (Throwable ignored) {
+        } catch (RuntimeException | LinkageError ignored) {
+            // The vanilla tinted blit disables blending on success, but not on failure.
+            RenderSystem.disableBlend();
             return false;
         }
-    }
-
-    /** 物品页的图标 ✓（流体页**不用**它 ✗ —— 流体直接画材质 ✓ 见 {@link #drawFluidIcon} ✓） */
-    private static ItemStack iconOf(PacketOpenPioneerRates.Row row) {
-        if (row.kind() != PacketOpenPioneerRates.KIND_ITEM) return ItemStack.EMPTY;
-        ResourceLocation id = ResourceLocation.tryParse(row.id());
-        if (id == null) return ItemStack.EMPTY;
-        Item item = ForgeRegistries.ITEMS.getValue(id);
-        return item == null ? ItemStack.EMPTY : new ItemStack(item);
-    }
-
-    private static Component displayName(PacketOpenPioneerRates.Row row) {
-        ResourceLocation id = ResourceLocation.tryParse(row.id());
-        if (id == null) return null;
-        if (row.kind() == PacketOpenPioneerRates.KIND_FLUID) {
-            Fluid fluid = ForgeRegistries.FLUIDS.getValue(id);
-            // ⚠ Fluid 本身没有 getDisplayName() ✗（我第一版写错了 ✓）⇒ 用 1 mB 的 FluidStack 取名字 ✓
-            return fluid == null ? null : new net.minecraftforge.fluids.FluidStack(fluid, 1).getDisplayName();
-        }
-        Item item = ForgeRegistries.ITEMS.getValue(id);
-        return item == null ? null : item.getDescription();
     }
 
     private static Component unitLabel(int kind) {

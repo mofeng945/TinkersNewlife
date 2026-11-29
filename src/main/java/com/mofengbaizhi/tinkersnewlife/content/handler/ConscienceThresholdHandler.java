@@ -336,7 +336,7 @@ public final class ConscienceThresholdHandler {
             int luckBefore = 0;
             int luckDelta = 0;
             try {
-                var tcon = slimeknights.tconstruct.library.tools.nbt.ToolStack.from(tool);
+                var tcon = com.mofengbaizhi.tinkersnewlife.util.ToolHelper.getToolStack(tool);
                 if (tcon != null) {
                     fortuneBefore = tcon.getModifiers().getLevel(TCON_FORTUNE);
                     luckBefore = tcon.getModifiers().getLevel(TCON_LUCK);
@@ -378,7 +378,7 @@ public final class ConscienceThresholdHandler {
         } catch (Throwable ignored) {
         }
         try {
-            var tcon = slimeknights.tconstruct.library.tools.nbt.ToolStack.from(p.stack());
+            var tcon = com.mofengbaizhi.tinkersnewlife.util.ToolHelper.getToolStack(p.stack());
             if (tcon == null) return;
             int nowFortune = tcon.getModifiers().getLevel(TCON_FORTUNE);
             int nowLuck = tcon.getModifiers().getLevel(TCON_LUCK);

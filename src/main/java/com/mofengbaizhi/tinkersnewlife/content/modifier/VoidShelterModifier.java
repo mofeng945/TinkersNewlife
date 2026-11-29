@@ -21,11 +21,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeMod;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -35,10 +39,9 @@ import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
 
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
-import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = "tinkersnewlife")
 public final class VoidShelterModifier extends Modifier {
@@ -49,7 +52,12 @@ public final class VoidShelterModifier extends Modifier {
     private static final UUID GRAVITY_ID = UUID.fromString("26ea0919-0402-4947-93cf-48a751bf8671");
     private static final String REFLECTOR = "tinkersnewlife:void_shelter_reflector";
     private static final String REFLECT_TIME = "tinkersnewlife:void_shelter_reflect_time";
-    private static final Set<LivingEntity> ACTIVE = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final EquipmentSlot[] SLOTS = EquipmentSlot.values();
+    private static final int RECHECK_TICKS = 20;
+    // Server-thread only. Keep eligibility separate from the current low-health presentation state.
+    private static final Set<LivingEntity> DIRTY = new HashSet<>();
+    private static final Set<LivingEntity> EQUIPPED = new HashSet<>();
+    private static final Set<LivingEntity> ACTIVE = new HashSet<>();
 
     public interface ReflectedHomingProjectile {
         void tnl$voidShelterRetarget(Entity target, Vec3 velocity);
@@ -60,12 +68,17 @@ public final class VoidShelterModifier extends Modifier {
                 && LivingEntity.getEquipmentSlotForItem(stack) == slot;
     }
 
+    private static boolean eligibleStack(ItemStack stack, EquipmentSlot slot) {
+        return slot.getType() == EquipmentSlot.Type.HAND ? stack.is(TinkerTags.Items.SHIELDS) : wornArmor(stack, slot);
+    }
+
+    /** Gameplay and client render queries deliberately read live equipment, not the tick index. */
     public static int total(LivingEntity wearer) {
         if (!wearer.isAlive() || wearer.isSpectator()) return 0;
         int levels = 0;
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
+        for (EquipmentSlot slot : SLOTS) {
             ItemStack stack = wearer.getItemBySlot(slot);
-            if (slot.getType() == EquipmentSlot.Type.HAND ? stack.is(TinkerTags.Items.SHIELDS) : wornArmor(stack, slot)) {
+            if (eligibleStack(stack, slot)) {
                 levels += ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(stack), ID);
             }
         }
@@ -105,11 +118,43 @@ public final class VoidShelterModifier extends Modifier {
         return effect.getEffect().getCategory() == MobEffectCategory.HARMFUL;
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof LivingEntity living) {
+            DIRTY.add(living);
+        }
+    }
+
     @SubscribeEvent
-    public static void tick(LivingEvent.LivingTickEvent event) {
+    public static void onEquipmentChange(LivingEquipmentChangeEvent event) {
         LivingEntity wearer = event.getEntity();
-        if (!(wearer.level() instanceof ServerLevel level)) return;
+        if (!(wearer.level() instanceof ServerLevel)) return;
+        if (EQUIPPED.contains(wearer) || eligibleStack(event.getFrom(), event.getSlot())
+                || eligibleStack(event.getTo(), event.getSlot())) {
+            DIRTY.add(wearer);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLeave(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof LivingEntity living) {
+            DIRTY.remove(living);
+            EQUIPPED.remove(living);
+            ACTIVE.remove(living);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        DIRTY.clear();
+        EQUIPPED.clear();
+        ACTIVE.clear();
+    }
+
+    private static void refreshEquipment(LivingEntity wearer) {
         int levels = total(wearer);
+        if (levels >= DEFENSE_LEVEL) EQUIPPED.add(wearer);
+        else EQUIPPED.remove(wearer);
         var gravity = wearer.getAttribute(ForgeMod.ENTITY_GRAVITY.get());
         if (gravity != null) {
             double factor = levels >= PASSIVE_LEVEL ? -0.05D * Math.min(8, levels) : 0D;
@@ -120,7 +165,18 @@ public final class VoidShelterModifier extends Modifier {
                         AttributeModifier.Operation.MULTIPLY_TOTAL));
             }
         }
-        if (levels < DEFENSE_LEVEL || !lowHealth(wearer)) {
+    }
+
+    @SubscribeEvent
+    public static void tick(LivingEvent.LivingTickEvent event) {
+        LivingEntity wearer = event.getEntity();
+        if (!(wearer.level() instanceof ServerLevel level)) return;
+        // Stagger recovery from silent modifier/tag changes, including edits to inactive gear.
+        if (DIRTY.remove(wearer) || (level.getGameTime() + wearer.getId()) % RECHECK_TICKS == 0
+                || (EQUIPPED.contains(wearer) && (!wearer.isAlive() || wearer.isSpectator()))) {
+            refreshEquipment(wearer);
+        }
+        if (!EQUIPPED.contains(wearer) || !lowHealth(wearer)) {
             ACTIVE.remove(wearer);
             return;
         }

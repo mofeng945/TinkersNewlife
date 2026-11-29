@@ -16,6 +16,28 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class ArmorModifierHelper {
 
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
+
+    public record PieceCounts(int first, int second, boolean hasModifiableArmor) {}
+
+    /** Count pieces, not levels, for two traits while resolving each equipped tool only once. */
+    public static PieceCounts countPieces(LivingEntity entity, ModifierId first, ModifierId second) {
+        int firstCount = 0;
+        int secondCount = 0;
+        boolean hasModifiableArmor = false;
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            ToolStack tool = ToolHelper.getToolStack(entity.getItemBySlot(slot));
+            if (tool == null) continue;
+            hasModifiableArmor = true;
+            if (tool.isBroken()) continue;
+            if (tool.getModifierLevel(first) > 0) firstCount++;
+            if (tool.getModifierLevel(second) > 0) secondCount++;
+        }
+        return new PieceCounts(firstCount, secondCount, hasModifiableArmor);
+    }
+
     /** 缓存已解析的 ModifierId，避免每次调用都 new 一个 ResourceLocation */
     private static final Map<String, ModifierId> ID_CACHE = new ConcurrentHashMap<>();
 

@@ -2697,8 +2697,7 @@ public final class ConstructTechnique extends BaseTechnique {
             // 拟造方块原位校验（每 tick、全维度；拟造方块通常只有几颗，开销可忽略）
             validatePlacedTempsAll(event.getServer());
             if (PLACED_TEMPS.isEmpty() && PLACED_TEMP_PARTS.isEmpty() && SWEEP_QUEUE.isEmpty()) {
-                tickContainerSweep(event.getServer());
-            tickGlobalSweep(event.getServer());
+                tickChunkSweeps(event.getServer());
                 return;
             }
             // ⭐ 待确认的部件放置：右键后 2 tick 对比"新增面"，精确锁定拟造部件所在的那一面
@@ -2752,8 +2751,7 @@ public final class ConstructTechnique extends BaseTechnique {
                     pit.remove();
                 }
             }
-            tickContainerSweep(event.getServer());
-            tickGlobalSweep(event.getServer());
+            tickChunkSweeps(event.getServer());
             if (PLACED_TEMPS.isEmpty()) return;
             Iterator<PlacedTempBlock> it = PLACED_TEMPS.iterator();
             while (it.hasNext()) {
@@ -2928,11 +2926,10 @@ public final class ConstructTechnique extends BaseTechnique {
 
         // ---- 全局轮询（覆盖"离玩家很远"的容器/机器）----
         /** 各维度已加载区块（由 ChunkEvent.Load/Unload 维护，避免反射拿 ChunkMap） */
-        private static final java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>,
-                java.util.Set<Long>> LOADED_CHUNKS = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final java.util.Map<ServerLevel, java.util.Set<Long>> LOADED_CHUNKS =
+                new java.util.concurrent.ConcurrentHashMap<>();
         /** 各维度待扫区块（用 ConcurrentLinkedDeque，新加载的区块 addFirst 优先扫） */
-        private static final java.util.Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>,
-                java.util.concurrent.ConcurrentLinkedDeque<Long>> GLOBAL_QUEUES =
+        private static final java.util.Map<ServerLevel, java.util.concurrent.ConcurrentLinkedDeque<Long>> GLOBAL_QUEUES =
                 new java.util.concurrent.ConcurrentHashMap<>();
 
         /** 服务器启动：生成一次"拟造蓝本兼容报告"（用户要的"检测"结果，落在 config 目录） */
@@ -2962,9 +2959,9 @@ public final class ConstructTechnique extends BaseTechnique {
         public static void onChunkLoad(net.minecraftforge.event.level.ChunkEvent.Load event) {
             if (!(event.getLevel() instanceof ServerLevel level)) return;
             long key = event.getChunk().getPos().toLong();
-            LOADED_CHUNKS.computeIfAbsent(level.dimension(),
+            LOADED_CHUNKS.computeIfAbsent(level,
                     k -> java.util.concurrent.ConcurrentHashMap.newKeySet()).add(key);
-            GLOBAL_QUEUES.computeIfAbsent(level.dimension(),
+            GLOBAL_QUEUES.computeIfAbsent(level,
                     k -> new java.util.concurrent.ConcurrentLinkedDeque<>()).addFirst(key);
         }
 
@@ -2972,7 +2969,7 @@ public final class ConstructTechnique extends BaseTechnique {
         @net.minecraftforge.eventbus.api.SubscribeEvent
         public static void onChunkUnload(net.minecraftforge.event.level.ChunkEvent.Unload event) {
             if (!(event.getLevel() instanceof ServerLevel level)) return;
-            java.util.Set<Long> set = LOADED_CHUNKS.get(level.dimension());
+            java.util.Set<Long> set = LOADED_CHUNKS.get(level);
             if (set != null) set.remove(event.getChunk().getPos().toLong());
         }
 
@@ -2983,7 +2980,7 @@ public final class ConstructTechnique extends BaseTechnique {
          * 而<b>玩家下线/别的基地/别的维度</b>里的容器永远扫不到。这里补上全局覆盖，
          * 让"被管道送进远处机器"的拟造物也能在 1~2 秒内被清掉。
          */
-        private static void tickGlobalSweep(MinecraftServer server) {
+        private static void tickGlobalSweep(MinecraftServer server, java.util.Set<SweepChunkKey> visited) {
             int budget = globalSweepChunks();
             if (budget <= 0 || server == null) return;
             int scanned = 0;
@@ -2995,10 +2992,7 @@ public final class ConstructTechnique extends BaseTechnique {
                     if (key == null) continue;
                     any = true;
                     scanned++;
-                    net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource()
-                            .getChunkNow(net.minecraft.world.level.ChunkPos.getX(key),
-                                    net.minecraft.world.level.ChunkPos.getZ(key));
-                    if (chunk != null) sweepChunk(level, chunk, level.getGameTime());
+                    sweepChunkOnce(level, key, visited);
                 }
                 if (!any) break;
             }
@@ -3006,11 +3000,11 @@ public final class ConstructTechnique extends BaseTechnique {
 
         /** 取该维度下一个待扫区块；队列空了就从"已加载集合"重新装满一轮 */
         private static Long nextGlobalChunk(ServerLevel level) {
-            var queue = GLOBAL_QUEUES.computeIfAbsent(level.dimension(),
+            var queue = GLOBAL_QUEUES.computeIfAbsent(level,
                     k -> new java.util.concurrent.ConcurrentLinkedDeque<>());
             Long key = queue.pollFirst();
             if (key != null) return key;
-            java.util.Set<Long> set = LOADED_CHUNKS.get(level.dimension());
+            java.util.Set<Long> set = LOADED_CHUNKS.get(level);
             if (set == null || set.isEmpty()) return null;
             for (Long k : set) queue.addLast(k);
             return queue.pollFirst();
@@ -3019,6 +3013,24 @@ public final class ConstructTechnique extends BaseTechnique {
         private static final java.util.ArrayDeque<net.minecraft.world.level.ChunkPos> SWEEP_QUEUE =
                 new java.util.ArrayDeque<>();
         private static java.util.UUID sweepPlayerId;
+        private static ServerLevel sweepLevel;
+
+        private record SweepChunkKey(ServerLevel level, long chunkPos) {}
+
+        private static void tickChunkSweeps(MinecraftServer server) {
+            // The near-player pass and the global fallback share this tick's deduplication only.
+            java.util.Set<SweepChunkKey> visited = new java.util.HashSet<>();
+            tickContainerSweep(server, visited);
+            tickGlobalSweep(server, visited);
+        }
+
+        private static void sweepChunkOnce(ServerLevel level, long key, java.util.Set<SweepChunkKey> visited) {
+            if (!visited.add(new SweepChunkKey(level, key))) return;
+            net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource()
+                    .getChunkNow(net.minecraft.world.level.ChunkPos.getX(key),
+                            net.minecraft.world.level.ChunkPos.getZ(key));
+            if (chunk != null) sweepChunk(level, chunk, level.getGameTime());
+        }
 
         /**
          * 漏斗/管道/机器把拟造物吸进容器后，原来那套清理（玩家背包 + 正打开的容器 + 掉落物）就够不着了，
@@ -3026,21 +3038,40 @@ public final class ConstructTechnique extends BaseTechnique {
          * {@link #SWEEP_CHUNKS_PER_TICK} 个区块，围着在线玩家轮流推进，
          * 把到期拟造物从中抽出来。扫不完也不会卡服。
          */
-        private static void tickContainerSweep(MinecraftServer server) {
+        private static void tickContainerSweep(MinecraftServer server, java.util.Set<SweepChunkKey> visited) {
             if (server == null) return;
             for (int n = 0; n < SWEEP_CHUNKS_PER_TICK; n++) {
                 if (SWEEP_QUEUE.isEmpty() && !buildSweepQueue(server)) return;
                 net.minecraft.world.level.ChunkPos cp = SWEEP_QUEUE.poll();
                 ServerPlayer owner = sweepPlayerId == null ? null
                         : server.getPlayerList().getPlayer(sweepPlayerId);
-                if (owner == null) {
-                    SWEEP_QUEUE.clear();
+                if (owner == null || owner.serverLevel() != sweepLevel) {
+                    clearNearSweep();
                     return;
                 }
-                ServerLevel level = owner.serverLevel();
-                net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(cp.x, cp.z);
-                if (chunk != null) sweepChunk(level, chunk, level.getGameTime());
+                sweepChunkOnce(sweepLevel, cp.toLong(), visited);
             }
+        }
+
+        private static void clearNearSweep() {
+            SWEEP_QUEUE.clear();
+            sweepPlayerId = null;
+            sweepLevel = null;
+        }
+
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onSweepLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+            if (!(event.getLevel() instanceof ServerLevel level)) return;
+            LOADED_CHUNKS.remove(level);
+            GLOBAL_QUEUES.remove(level);
+            if (sweepLevel == level) clearNearSweep();
+        }
+
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void onSweepServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+            LOADED_CHUNKS.clear();
+            GLOBAL_QUEUES.clear();
+            clearNearSweep();
         }
 
         /** 挑一个在线玩家，把它周围的已加载区块排进队列 */
@@ -3050,6 +3081,7 @@ public final class ConstructTechnique extends BaseTechnique {
             ServerPlayer sp = players.get(RANDOM.nextInt(players.size()));
             sweepPlayerId = sp.getUUID();
             ServerLevel level = sp.serverLevel();
+            sweepLevel = level;
             net.minecraft.world.level.ChunkPos center = new net.minecraft.world.level.ChunkPos(sp.blockPosition());
             for (int dx = -SWEEP_RADIUS_CHUNKS; dx <= SWEEP_RADIUS_CHUNKS; dx++) {
                 for (int dz = -SWEEP_RADIUS_CHUNKS; dz <= SWEEP_RADIUS_CHUNKS; dz++) {

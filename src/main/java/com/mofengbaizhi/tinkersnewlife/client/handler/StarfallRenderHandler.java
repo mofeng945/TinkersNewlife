@@ -6,10 +6,17 @@ import com.mofengbaizhi.tinkersnewlife.client.StarfallRenderTypes;
 import com.mofengbaizhi.tinkersnewlife.content.entity.StarfallArrow;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
@@ -17,6 +24,7 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +50,52 @@ public class StarfallRenderHandler {
     private static final float[] COL_TAIL_RED = {0.45F, 0.04F, 0.04F};
     /** ★本次渲染的箭是不是"强化箭"（★用红色尾痕 ✓） */
     private static boolean ENHANCED_ARROW;
+    private static final Map<ClientLevel, Map<Integer, StarfallArrow>> ARROWS = new IdentityHashMap<>();
     private static final Map<UUID, FadeData> FADING = new HashMap<>();
+    private static ClientLevel renderLevel;
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onArrowJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ClientLevel level && event.getEntity() instanceof StarfallArrow arrow) {
+            ARROWS.computeIfAbsent(level, ignored -> new HashMap<>()).put(arrow.getId(), arrow);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onArrowLeave(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ClientLevel level && event.getEntity() instanceof StarfallArrow arrow) {
+            Map<Integer, StarfallArrow> arrows = ARROWS.get(level);
+            if (arrows != null) {
+                arrows.remove(arrow.getId(), arrow);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level) {
+            ARROWS.remove(level);
+            if (renderLevel == level) {
+                useRenderLevel(null);
+                StarfallHitCache.get().clear();
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ARROWS.clear();
+        useRenderLevel(null);
+        StarfallHitCache.get().clear();
+    }
+
+    private static void useRenderLevel(ClientLevel level) {
+        if (renderLevel != level) {
+            FADING.clear();
+            ENHANCED_ARROW = false;
+            renderLevel = level;
+        }
+    }
 
     private static class FadeData {
         final LinkedList<Vec3> positions;
@@ -60,19 +113,23 @@ public class StarfallRenderHandler {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
+        ClientLevel level = mc.level;
+        useRenderLevel(level);
+        if (mc.player == null || level == null) {
             return;
         }
         Vec3 camPos = event.getCamera().getPosition();
         float partialTick = event.getPartialTick();
-        long gameTime = mc.level.getGameTime();
+        long gameTime = level.getGameTime();
         Matrix4f matrix = event.getPoseStack().last().pose();
         MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
         FADING.entrySet().removeIf(e -> (gameTime - e.getValue().lastUpdateTick) > FADE_TIMEOUT_TICKS);
         Set<UUID> active = new HashSet<>();
-        for (StarfallArrow arrow : mc.level.getEntitiesOfClass(StarfallArrow.class,
-                mc.player.getBoundingBox().inflate(MAX_RADIUS))) {
-            if (!arrow.shouldRenderTail()) {
+        AABB bounds = mc.player.getBoundingBox().inflate(MAX_RADIUS);
+        Map<Integer, StarfallArrow> arrows = ARROWS.getOrDefault(level, Map.of());
+        for (StarfallArrow arrow : arrows.values()) {
+            if (arrow.isRemoved() || arrow.isSpectator() || !bounds.intersects(arrow.getBoundingBox())
+                    || !arrow.shouldRenderTail()) {
                 continue;
             }
             UUID id = arrow.getUUID();

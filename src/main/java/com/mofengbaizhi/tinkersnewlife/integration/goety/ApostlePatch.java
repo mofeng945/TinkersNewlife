@@ -273,14 +273,69 @@ public final class ApostlePatch {
     //  #2 瞬移检测（每 10 tick 扫一次 ✓ 不混入诡厄内部 ✓）
     // ============================================================
 
+    // Keep candidates even while their chunk is temporarily hidden from the entity lookup.
+    // Join fires before insertion, so the lookup is checked only when processing a candidate.
+    private static final Map<ServerLevel, java.util.Set<Apostle>> APOSTLES = new ConcurrentHashMap<>();
+    private static final Apostle[] NO_APOSTLES = new Apostle[0];
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.MONITOR)
+    public static void indexApostle(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Apostle apostle) {
+            APOSTLES.computeIfAbsent(level, ignored -> ConcurrentHashMap.newKeySet()).add(apostle);
+        }
+    }
+
+    @SubscribeEvent
+    public static void unindexApostle(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Apostle apostle) {
+            var indexed = APOSTLES.get(level);
+            if (indexed != null) indexed.remove(apostle);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onApostleLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) APOSTLES.remove(level);
+    }
+
+    @SubscribeEvent
+    public static void onApostleServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        APOSTLES.clear();
+        LAST_POS.clear();
+        TELEPORT_SHIELD.clear();
+        CLOSE_TICKS.clear();
+        ELYTRA_LOCK.clear();
+        TRAP_COOLDOWN.clear();
+        RAID_DONE.clear();
+        WALL_TELEPORT_AT.clear();
+        MONOLITH_TOPUP_AT.clear();
+        ARROW_RAIN_AT.clear();
+    }
+
+    private static Apostle[] apostleSnapshot(ServerLevel level) {
+        var indexed = APOSTLES.get(level);
+        return indexed == null || indexed.isEmpty() ? NO_APOSTLES : indexed.toArray(Apostle[]::new);
+    }
+
+    private static boolean isIndexedAndVisible(ServerLevel level, Apostle apostle) {
+        Entity visible = level.getEntity(apostle.getUUID());
+        if (apostle.isRemoved() || apostle.level() != level || (visible != null && visible != apostle)) {
+            // Stale instance or a duplicate UUID rejected after its join event.
+            var indexed = APOSTLES.get(level);
+            if (indexed != null) indexed.remove(apostle);
+            return false;
+        }
+        return visible == apostle;
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !enabled()) return;
         MinecraftServer server = event.getServer();
         if (server == null || server.getTickCount() % SCAN_INTERVAL != 0) return;
         for (ServerLevel level : server.getAllLevels()) {
-            for (Entity entity : level.getAllEntities()) {
-                if (!(entity instanceof Apostle apostle)) continue;
+            for (Apostle apostle : apostleSnapshot(level)) {
+                if (!isIndexedAndVisible(level, apostle)) continue;
                 net.minecraft.world.phys.Vec3 now = apostle.position();
                 net.minecraft.world.phys.Vec3 last = LAST_POS.put(apostle.getUUID(), now);
                 if (last == null) continue;
@@ -425,8 +480,8 @@ public final class ApostlePatch {
         long now = server.getTickCount();
 
         for (ServerLevel level : server.getAllLevels()) {
-            for (Entity entity : level.getAllEntities()) {
-                if (!(entity instanceof Apostle apostle) || !apostle.isAlive()) continue;
+            for (Apostle apostle : apostleSnapshot(level)) {
+                if (!isIndexedAndVisible(level, apostle) || !apostle.isAlive()) continue;
                 boolean nether = level.dimension() == net.minecraft.world.level.Level.NETHER;
 
                 // ── #10（回血部分）：主世界二阶段自回血（比下界慢 ✓）──

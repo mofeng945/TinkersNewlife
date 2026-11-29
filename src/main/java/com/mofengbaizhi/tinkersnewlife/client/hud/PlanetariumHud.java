@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.client.hud;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
+import com.mofengbaizhi.tinkersnewlife.content.item.PlanetariumItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -9,6 +10,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import top.theillusivec4.curios.api.CuriosApi;
+
+import java.lang.ref.WeakReference;
+import java.util.Locale;
 
 /**
  * 星象仪信息块（咒术 HUD 的<b>可独立拖动</b>附加块 ✓ 用户口径 ✓）。
@@ -36,6 +40,22 @@ public final class PlanetariumHud {
     /** 两种行高：图标行 16 / 文字行 10 */
     public static final int ICON_H = 16;
     public static final int TEXT_H = 10;
+
+    private static WeakReference<Player> equipmentPlayer = new WeakReference<>(null);
+    private static WeakReference<Level> equipmentLevel = new WeakReference<>(null);
+    private static long equipmentTick = Long.MIN_VALUE;
+    private static boolean equipped;
+
+    private static final Component[] TODAY = new Component[PlanetariumItem.PHASE_COUNT];
+    private static final ClockDisplay NO_LEVEL_CLOCK = new ClockDisplay(-1, null, "00:00");
+    private static ClockDisplay displayedClock = NO_LEVEL_CLOCK;
+    private static ItemStack icon;
+
+    private record ClockDisplay(int minute, Locale locale, String text, Component line) {
+        private ClockDisplay(int minute, Locale locale, String text) {
+            this(minute, locale, text, Component.translatable("hud.tinkersnewlife.moon.time", text));
+        }
+    }
 
     private PlanetariumHud() {}
 
@@ -68,19 +88,35 @@ public final class PlanetariumHud {
     //  是否该显示 / 该显示什么
     // ============================================================
 
-    /** 玩家饰品槽里有没有星象仪（{@code charm} 与 {@code curio} 两个通用槽都查 ✓） */
+    /** 本地 HUD 每个玩家／世界／游戏刻至多扫描一次；其它玩家仍直接查询。 */
     public static boolean hasPlanetarium(Player player) {
         if (player == null) return false;
+        if (player != Minecraft.getInstance().player) return scanPlanetarium(player);
+        Level level = player.level();
+        long tick = level.getGameTime();
+        Player previousPlayer = equipmentPlayer.get();
+        Level previousLevel = equipmentLevel.get();
+        if (player != previousPlayer || level != previousLevel || tick != equipmentTick) {
+            equipped = scanPlanetarium(player);
+            equipmentTick = tick;
+            if (player != previousPlayer) equipmentPlayer = new WeakReference<>(player);
+            if (level != previousLevel) equipmentLevel = new WeakReference<>(level);
+        }
+        return equipped;
+    }
+
+    private static boolean scanPlanetarium(Player player) {
         try {
             var inv = CuriosApi.getCuriosInventory(player).resolve();
             if (inv.isEmpty()) return false;
-            for (top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler handler : inv.get().getCurios().values()) {
-            var stacks = handler.getStacks();
-            for (int i = 0; i < stacks.getSlots(); i++) {
-                ItemStack s = stacks.getStackInSlot(i);
-                if (!s.isEmpty() && s.getItem() == ModItems.PLANETARIUM.get()) return true;
+            var planetarium = ModItems.PLANETARIUM.get();
+            for (var handler : inv.get().getCurios().values()) {
+                var stacks = handler.getStacks();
+                for (int i = 0; i < stacks.getSlots(); i++) {
+                    ItemStack stack = stacks.getStackInSlot(i);
+                    if (!stack.isEmpty() && stack.getItem() == planetarium) return true;
+                }
             }
-        }
         } catch (Throwable ignored) {
             // 饰品系统还没准备好 / 其它模组异常 ⇒ 当作没戴 ✓（HUD 不能因为查询失败崩掉 ✗）
         }
@@ -89,12 +125,19 @@ public final class PlanetariumHud {
 
     /** 游戏内时间 ⇒ {@code hh:mm}（06:00 = 天亮 = dayTime 0 ✓） */
     public static String clock(Level level) {
-        if (level == null) return "00:00";
+        return clockDisplay(level).text();
+    }
+
+    private static ClockDisplay clockDisplay(Level level) {
+        if (level == null) return NO_LEVEL_CLOCK;
         long t = level.getDayTime();
         long dayTicks = ((t % 24000L) + 24000L + 6000L) % 24000L;
-        int hour = (int) (dayTicks / 1000L);
-        int minute = (int) ((dayTicks % 1000L) * 60L / 1000L);
-        return String.format("%02d:%02d", hour, minute);
+        int minute = (int) (dayTicks * 60L / 1000L);
+        Locale locale = Locale.getDefault(Locale.Category.FORMAT);
+        if (minute != displayedClock.minute() || !locale.equals(displayedClock.locale())) {
+            displayedClock = new ClockDisplay(minute, locale, String.format(locale, "%02d:%02d", minute / 60, minute % 60));
+        }
+        return displayedClock;
     }
 
     // ============================================================
@@ -105,17 +148,21 @@ public final class PlanetariumHud {
     public static void drawBox(GuiGraphics graphics, Font font, int x, int y) {
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
-        int phase = level == null ? 0 : level.getMoonPhase();
+        int phase = level == null ? 0 : Math.floorMod(level.getMoonPhase(), PlanetariumItem.PHASE_COUNT);
 
         // 第一行：物品图标（**直接渲染星象仪物品** ✓ 两层与月相都由物品模型自己负责 ✓）+「今日：<月相>」
         // ⚠ 物品图标是 16×16、文字行高只有 10 ⇒ 图标往上挪 4 像素才与第一行文字视觉居中对齐 ✓
         renderItemIcon(graphics, x, y - 4);
-        Component today = Component.translatable("hud.tinkersnewlife.moon.today",
-                com.mofengbaizhi.tinkersnewlife.content.item.PlanetariumItem.phaseName(phase));
+        Component today = TODAY[phase];
+        if (today == null) {
+            today = Component.translatable("hud.tinkersnewlife.moon.today",
+                    PlanetariumItem.phaseName(phase));
+            TODAY[phase] = today;
+        }
         graphics.drawString(font, today, x + 18, y + 4, 0xE8E8FF);
 
         // 第二行：游戏内时间
-        Component time = Component.translatable("hud.tinkersnewlife.moon.time", clock(level));
+        Component time = clockDisplay(level).line();
         graphics.drawString(font, time, x + 18, y + ICON_H + 1, 0xA8A8C0);
     }
 
@@ -123,13 +170,12 @@ public final class PlanetariumHud {
      * 画那 16×16 的物品图标 —— <b>用原版的物品渲染管线</b> ✓ 不自己叠贴图 ✓。
      * <p>这样月相谓词（`tinkersnewlife:planetarium`）也由管线自己求值 ✓
      * ⇒ HUD 与物品栏/手上的图标<b>同源</b> ✓ 以后换素材无需改 HUD ✓。
-     * <p>⚠⚠ **物品栈必须在这里现造** ✗ —— 见 §629 那次启动崩溃：
-     * 把它提成 `private static final ItemStack ICON = new ItemStack(ModItems.PLANETARIUM.get())`
-     * 会在**类初始化**时去取注册对象 ✓ 那时注册表可能还没填 ⇒ `Registry Object not present` ⇒ 崩 ✗
-     * （本类当时没崩只是"加载时机碰巧晚" ✓ 属于运气 ✓ 同款写法一律按雷处理 ✗）。
+     * <p>首次绘制时才创建物品栈，避免在类初始化期间读取尚未就绪的注册对象（见备忘录 §629）。
+     * 每次仍经原版渲染管线解析月相，而不是缓存已解析的模型。
      */
     private static void renderItemIcon(GuiGraphics graphics, int x, int y) {
-        graphics.renderItem(new ItemStack(ModItems.PLANETARIUM.get()), x, y);
+        if (icon == null) icon = new ItemStack(ModItems.PLANETARIUM.get());
+        graphics.renderItem(icon, x, y);
     }
 
     /** 编辑模式的外框（拖动命中看得见 ✓ 用色与咒力条的编辑框一致 ✓ 一眼看出是同一套东西 ✓） */

@@ -15,7 +15,6 @@ import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import java.util.List;
 
@@ -143,7 +142,7 @@ public final class CursedRingTooltipHandler {
         try {
             for (ItemStack stack : player.getArmorSlots()) {
                 if (stack.isEmpty()) continue;
-                total += ToolHelper.getActiveModifierLevel(ToolStack.from(stack), DIMENSION_ID);
+                total += ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(stack), DIMENSION_ID);
             }
         } catch (Throwable ignored) {
             return 0;

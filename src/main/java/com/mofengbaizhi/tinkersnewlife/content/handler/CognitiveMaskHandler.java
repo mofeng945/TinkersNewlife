@@ -69,10 +69,17 @@ public final class CognitiveMaskHandler {
         if (server.getTickCount() % 20 != 0) return;
 
         for (ServerLevel level : server.getAllLevels()) {
+            // 每次清扫重新读装备；没有佩戴者的维度不遍历实体。
+            java.util.Set<ServerPlayer> wearers = new java.util.HashSet<>();
+            for (ServerPlayer player : level.players()) {
+                if (CognitiveMaskItem.isWorn(player)) wearers.add(player);
+            }
+            if (wearers.isEmpty()) continue;
+
             for (Entity entity : level.getAllEntities()) {
                 if (!(entity instanceof Mob mob)) continue;
                 if (mob.getTarget() instanceof ServerPlayer prey
-                        && CognitiveMaskItem.isWorn(prey)
+                        && wearers.contains(prey)
                         && !mayRetaliate(mob, prey)) {                 // 还手中的不松手 ✓
                     mob.setTarget(null);
                 }

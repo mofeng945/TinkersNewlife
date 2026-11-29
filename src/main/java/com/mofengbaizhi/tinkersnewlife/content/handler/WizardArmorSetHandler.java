@@ -4,7 +4,9 @@ import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.item.WizardArmorItem;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsSpellAccess;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.MagicConductionModifier;
-import net.minecraft.network.chat.Component;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.ManaShieldTrait;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.ManaSurgeTrait;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.util.ArmorModifierHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -13,11 +15,17 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraft.server.MinecraftServer;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -73,43 +81,94 @@ public final class WizardArmorSetHandler {
                 (int) Math.round(pieces * SPELL_DAMAGE_PER_PIECE * 100));
     }
 
-    /** 每秒把属性修饰符刷成当前件数对应值 ✓（幂等 ✓ 只为穿套装或刚脱下的实体做事 ✓） */
+    // Server-thread only. Refresh dirty wearers after all equipment listeners have run.
+    private static final Set<LivingEntity> DIRTY = new HashSet<>();
+    private static final Set<LivingEntity> ACTIVE = new HashSet<>();
+    private static final int ACTIVE_RECHECK_TICKS = 20;
+    private static final int DISCOVERY_TICKS = 200;
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof LivingEntity living) {
+            DIRTY.add(living);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEquipmentChange(LivingEquipmentChangeEvent event) {
+        if (event.getSlot().isArmor() && event.getEntity().level() instanceof ServerLevel) {
+            DIRTY.add(event.getEntity());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLeave(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof LivingEntity living) {
+            DIRTY.remove(living);
+            ACTIVE.remove(living);
+            // The same instance may rejoin (e.g. a dimension transfer); recalculate on join.
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        DIRTY.clear();
+        ACTIVE.clear();
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         MinecraftServer server = event.getServer();
-        if (server == null || server.getTickCount() % 20 != 0) return;
-        for (ServerLevel level : server.getAllLevels()) {
-            for (Entity entity : level.getAllEntities()) {
-                if (!(entity instanceof LivingEntity living)) continue;
-                int pieces = wornPieces(living);
-                int shield = com.mofengbaizhi.tinkersnewlife.content.modifier.ManaShieldTrait.countWorn(living);
-                if (pieces == 0 && shield == 0 && !hasOurModifier(living)
-                        && !ManaShieldHandler.hasOurModifier(living)) continue;   // 无关实体直接跳过 ✓
-                applySurge(living, pieces);
-                // ⭐ 魔力护盾的生命上限顺带在这里结算 ✓ —— 并入同一次实体遍历（不为每个特性各扫全世界 ✗）
-                ManaShieldHandler.applyShield(living, shield);
+        int tick = server.getTickCount();
+        if (tick % ACTIVE_RECHECK_TICKS == 0) DIRTY.addAll(ACTIVE);
+        if (tick % DISCOVERY_TICKS == 0) {
+            // Also discover previously inactive entities in case another mod edited a stack silently.
+            for (ServerLevel level : server.getAllLevels()) {
+                for (Entity entity : level.getAllEntities()) {
+                    if (entity instanceof LivingEntity living) DIRTY.add(living);
+                }
             }
+        }
+        if (DIRTY.isEmpty()) return;
+        LivingEntity[] batch = DIRTY.toArray(LivingEntity[]::new);
+        DIRTY.clear();
+        for (LivingEntity living : batch) {
+            if (living.isRemoved()) {
+                ACTIVE.remove(living);
+                continue;
+            }
+            var counts = ArmorModifierHelper.countPieces(living, ManaSurgeTrait.ID, ManaShieldTrait.ID);
+            // Keep broken and currently traitless TCon armor in the short reconciliation path.
+            if (counts.hasModifiableArmor()) ACTIVE.add(living);
+            else ACTIVE.remove(living);
+            if (counts.first() == 0 && counts.second() == 0
+                    && !hasOurModifier(living) && !ManaShieldHandler.hasOurModifier(living)) continue;
+            applySurge(living, counts.first());
+            ManaShieldHandler.applyShield(living, counts.second());
         }
     }
 
     private static boolean hasOurModifier(LivingEntity living) {
-        AttributeInstance mana = attributeOf(living, ironMaxMana());
+        // Probes only use resolved attributes: no repeated failed reflection for unrelated mobs.
+        AttributeInstance mana = attributeOf(living, IRON_MAX_MANA);
         if (mana != null && mana.getModifier(MANA_UUID) != null) return true;
-        AttributeInstance potency = attributeOf(living, goetyPotency());
+        AttributeInstance power = attributeOf(living, IRON_SPELL_POWER);
+        if (power != null && power.getModifier(POWER_UUID) != null) return true;
+        AttributeInstance potency = attributeOf(living, GOETY_SPELL_POTENCY);
         return potency != null && potency.getModifier(POTENCY_UUID) != null;
     }
 
     private static void applySurge(LivingEntity living, int pieces) {
-        setModifier(living, ironMaxMana(), MANA_UUID, "tn_wizard_mana",
+        setModifier(living, pieces == 0 ? IRON_MAX_MANA : ironMaxMana(), MANA_UUID, "tn_wizard_mana",
                 pieces * (double) MANA_PER_PIECE, AttributeModifier.Operation.ADDITION);
-        setModifier(living, ironSpellPower(), POWER_UUID, "tn_wizard_power",
+        setModifier(living, pieces == 0 ? IRON_SPELL_POWER : ironSpellPower(), POWER_UUID, "tn_wizard_power",
                 pieces * SPELL_POWER_PER_PIECE, AttributeModifier.Operation.MULTIPLY_TOTAL);
         // ⭐ 诡厄巫法：全学派法术强度（= Goety 的 SPELL_POTENCY 属性 ✓）
         //   用 MULTIPLY_TOTAL 而不是 ADDITION ✓ —— 与它的基准值无关：
         //   无论 potency 基准是 1.0（Goety 自己的袍子用 ADDITION +0.05 口径 ✓）还是别的，
         //   x*(1+0.05n) 都是"每件 +5%" ✓（软依赖：没装 Goety 时这一段静默跳过 ✓）
-        setModifier(living, goetyPotency(), POTENCY_UUID, "tn_wizard_potency",
+        setModifier(living, pieces == 0 ? GOETY_SPELL_POTENCY : goetyPotency(), POTENCY_UUID, "tn_wizard_potency",
                 pieces * SPELL_POWER_PER_PIECE, AttributeModifier.Operation.MULTIPLY_TOTAL);
     }
 
@@ -129,9 +188,10 @@ public final class WizardArmorSetHandler {
         //    "法术增伤 ×(1+0.1×件数)" 不再对它再乘一次 ✗（否则同一次命中被放大两遍 ✗，见 util/DamagePipeline）
         if (com.mofengbaizhi.tinkersnewlife.util.DamagePipeline.skipNested()) return;
         if (!(event.getSource().getEntity() instanceof LivingEntity caster)) return;
+        if (!MagicConductionModifier.isMagicDamage(event.getSource())) return;
+        // Damage is resolved against live gear, even before the next equipment event or refresh.
         int pieces = wornPieces(caster);
         if (pieces <= 0) return;
-        if (!MagicConductionModifier.isMagicDamage(event.getSource())) return;
         event.setAmount(event.getAmount() * (1.0F + (float) (pieces * SPELL_DAMAGE_PER_PIECE)));
     }
 

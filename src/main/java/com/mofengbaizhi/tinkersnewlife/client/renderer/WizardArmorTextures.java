@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 巫师套装的<b>贴图解析器</b>：决定"这件甲、这一组部件"到底用哪张贴图。
@@ -42,8 +43,8 @@ public final class WizardArmorTextures {
     public static final String PREFIX_LEGGINGS = "armor/wizard/mage_leggings";
     public static final String PREFIX_BOOTS = "armor/wizard/mage_boots";
 
-    /** 存在性缓存：key = 完整贴图路径，value = 是否真的存在 ✓ */
-    private static final Map<String, Boolean> EXISTS = new HashMap<>();
+    /** 按组前缀与完整材料 ID 缓存最终贴图；未命中也缓存，直到资源重载。 */
+    private static final Map<String, Map<String, Optional<ResourceLocation>>> RESOLVED = new HashMap<>();
 
     private static ResourceLocation tex(String path) {
         return new ResourceLocation(TinkersNewlife.MOD_ID, "textures/" + path);
@@ -76,7 +77,7 @@ public final class WizardArmorTextures {
 
     /** 材质包/资源重载后清缓存 ✓ */
     public static void clearCache() {
-        EXISTS.clear();
+        RESOLVED.clear();
     }
 
     /**
@@ -94,19 +95,22 @@ public final class WizardArmorTextures {
      */
     public static ResourceLocation materialArmorTexture(String prefix, String materialId, boolean leggings) {
         if (materialId == null || materialId.isEmpty()) return null;
+        Map<String, Optional<ResourceLocation>> materials = RESOLVED.computeIfAbsent(prefix, ignored -> new HashMap<>());
+        Optional<ResourceLocation> cached = materials.get(materialId);
+        if (cached != null) return cached.orElse(null);
+
         String path = generatedTexturePath(prefix, materialId);
-        if (path == null) return null;
-        Boolean cached = EXISTS.get(path);
-        if (cached != null) return cached ? tex(path) : null;
-        boolean exists = false;
         try {
-            ResourceLocation rl = tex(path);
-            exists = Minecraft.getInstance().getResourceManager().getResource(rl).isPresent();
+            ResourceLocation location = path == null ? null : tex(path);
+            Optional<ResourceLocation> resolved = location != null
+                    && Minecraft.getInstance().getResourceManager().getResource(location).isPresent()
+                    ? Optional.of(location) : Optional.empty();
+            materials.put(materialId, resolved);
+            return resolved.orElse(null);
         } catch (Throwable ignored) {
-            // 资源管理器不可用（极早期/异常）⇒ 当作不存在，走兜底 ✓
+            // 资源管理器暂不可用时只回退，不把异常当作确定缺失。
+            return null;
         }
-        EXISTS.put(path, exists);
-        return exists ? tex(path) : null;
     }
 
     /**

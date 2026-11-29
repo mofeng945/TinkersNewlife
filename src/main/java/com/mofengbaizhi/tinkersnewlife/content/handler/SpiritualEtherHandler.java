@@ -97,7 +97,7 @@ public final class SpiritualEtherHandler {
                     continue;
                 }
                 try {
-                    ToolStack held = ToolStack.from(stack);
+                    ToolStack held = ToolHelper.getToolStack(stack);
                     int level = ToolHelper.getActiveModifierLevel(held, ID);
                     if (level <= 0) {
                         continue;
@@ -235,7 +235,7 @@ public final class SpiritualEtherHandler {
                     continue;
                 }
                 try {
-                    ToolStack tool = ToolStack.from(stack);
+                    ToolStack tool = ToolHelper.getToolStack(stack);
                     int l = ToolHelper.getActiveModifierLevel(tool, ID);
                     if (l > level) {
                         level = l;

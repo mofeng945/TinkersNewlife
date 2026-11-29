@@ -16,8 +16,7 @@ import java.util.UUID;
  *
  * <p>⭐ 与「魔力涌动」{@link WizardArmorSetHandler} 同一套做法：
  * <b>瞬时属性修饰符</b>（固定 UUID ⇒ 刷新即替换 ✓ 幂等 ✓ 不是往玩家身上塞状态 ✗），
- * 由 {@code WizardArmorSetHandler} 的每秒扫描<b>顺带</b>调用 ✓
- * —— 合并成一次实体遍历，避免为每个特性各扫一遍全世界 ✗。
+ * 由 {@code WizardArmorSetHandler} 的装备刷新<b>顺带</b>调用，两种件数一次统计。
  *
  * <p>⚠ 生命上限是<b>原版</b>属性 ✓ 不需要软依赖；但脱甲时把上限降回去会让当前血量被夹到新上限 ✓
  * （原版行为 ✓ 与"脱下加血装备"一致 ✓）。
@@ -41,13 +40,15 @@ public final class ManaShieldHandler {
         if (hp == null) return;
         double amount = pieces * (double) ManaShieldTrait.HEALTH_PER_PIECE;
         AttributeModifier old = hp.getModifier(HEALTH_UUID);
-        if (amount <= 0.0D) {
-            if (old != null) hp.removeModifier(HEALTH_UUID);
-            return;
-        }
         if (old != null && old.getAmount() == amount) return;   // 没变就别动 ✗（避免每帧同步）
         if (old != null) hp.removeModifier(HEALTH_UUID);
-        hp.addTransientModifier(new AttributeModifier(HEALTH_UUID, "tn_wizard_mana_shield_hp", amount,
-                AttributeModifier.Operation.ADDITION));
+        if (amount > 0.0D) {
+            hp.addTransientModifier(new AttributeModifier(HEALTH_UUID, "tn_wizard_mana_shield_hp", amount,
+                    AttributeModifier.Operation.ADDITION));
+        }
+        // Clamp only after the replacement has been installed; a partial downgrade keeps its bonus.
+        if (old != null && old.getAmount() > amount && living.getHealth() > living.getMaxHealth()) {
+            living.setHealth(living.getMaxHealth());
+        }
     }
 }

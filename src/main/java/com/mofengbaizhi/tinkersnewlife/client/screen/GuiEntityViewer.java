@@ -2,7 +2,9 @@ package com.mofengbaizhi.tinkersnewlife.client.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.GraphicsStatus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.nbt.CompoundTag;
@@ -46,33 +48,78 @@ public final class GuiEntityViewer {
         float xr = entity.getXRot();
         float hro = entity.yHeadRotO;
         float hr = entity.yHeadRot;
-        entity.yBodyRot = 180.0F - yawF * 20.0F;
-        entity.setYRot(180.0F - yawF * 40.0F);
-        entity.setXRot(pitchF * 20.0F);
-        entity.yHeadRot = entity.getYRot();
-        entity.yHeadRotO = entity.getYRot();
 
-        PoseStack pose = graphics.pose();
-        pose.pushPose();
+        // A renderer can throw after pushing its own poses. Isolate those pushes from the GUI stack.
+        PoseStack pose = new PoseStack();
+        PoseStack.Pose parent = graphics.pose().last();
+        pose.last().pose().set(parent.pose());
+        pose.last().normal().set(parent.normal());
         pose.translate(x, feetY, 50.0D);
         pose.mulPoseMatrix(new Matrix4f().scaling(size, size, -size));
         pose.mulPose(rot);
-        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        rotPitch.conjugate();
-        dispatcher.overrideCameraOrientation(rotPitch);
-        dispatcher.setRenderShadow(false);
-        RenderSystem.runAsFancy(() -> dispatcher.render(entity, 0.0D, 0.0D, 0.0D, 0.0F, 1.0F,
-                pose, graphics.bufferSource(), 15728880));
-        graphics.flush();
-        dispatcher.setRenderShadow(true);
-        dispatcher.overrideCameraOrientation(null);
-        pose.popPose();
 
-        entity.yBodyRot = body;
-        entity.setYRot(yr);
-        entity.setXRot(xr);
-        entity.yHeadRotO = hro;
-        entity.yHeadRot = hr;
+        Minecraft mc = Minecraft.getInstance();
+        EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
+        Quaternionf camera = dispatcher.cameraOrientation();
+        // Suppress shadows through the reversible option; the dispatcher has no public shadow getter.
+        OptionInstance<Boolean> shadows = mc.options.entityShadows();
+        boolean renderShadows = shadows.get();
+        try {
+            entity.yBodyRot = 180.0F - yawF * 20.0F;
+            entity.setYRot(180.0F - yawF * 40.0F);
+            entity.setXRot(pitchF * 20.0F);
+            entity.yHeadRot = entity.getYRot();
+            entity.yHeadRotO = entity.getYRot();
+            dispatcher.overrideCameraOrientation(rotPitch.conjugate());
+            shadows.set(false);
+            try {
+                renderAsFancy(mc, () -> dispatcher.render(entity, 0.0D, 0.0D, 0.0D, 0.0F, 1.0F,
+                        pose, graphics.bufferSource(), 15728880));
+            } catch (RuntimeException | Error failure) {
+                // Drain any buffered vertices, but don't replace the original renderer failure.
+                try {
+                    flushPreview(graphics);
+                } catch (RuntimeException | Error flushFailure) {
+                    if (flushFailure != failure) failure.addSuppressed(flushFailure);
+                }
+                throw failure;
+            }
+            flushPreview(graphics);
+        } finally {
+            dispatcher.overrideCameraOrientation(camera);
+            shadows.set(renderShadows);
+            entity.yBodyRot = body;
+            entity.setYRot(yr);
+            entity.setXRot(xr);
+            entity.yHeadRotO = hro;
+            entity.yHeadRot = hr;
+        }
+    }
+
+    /** Same depth transition as GuiGraphics.flush, even if a render type fails to end its batch. */
+    private static void flushPreview(GuiGraphics graphics) {
+        RenderSystem.disableDepthTest();
+        try {
+            graphics.bufferSource().endBatch();
+        } finally {
+            RenderSystem.enableDepthTest();
+        }
+    }
+
+    /** Equivalent to RenderSystem.runAsFancy, but restores the option when rendering throws. */
+    private static void renderAsFancy(Minecraft mc, Runnable render) {
+        if (!Minecraft.useShaderTransparency()) {
+            render.run();
+            return;
+        }
+        OptionInstance<GraphicsStatus> graphicsMode = mc.options.graphicsMode();
+        GraphicsStatus oldMode = graphicsMode.get();
+        try {
+            graphicsMode.set(GraphicsStatus.FANCY);
+            render.run();
+        } finally {
+            graphicsMode.set(oldMode);
+        }
     }
 
     /**
