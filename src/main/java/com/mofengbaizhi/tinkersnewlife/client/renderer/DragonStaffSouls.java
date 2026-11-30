@@ -18,6 +18,7 @@ import org.joml.Matrix4f;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
 
 /** Procedural model-space effects; has no gameplay state and never runs in the item GUI. */
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = net.minecraftforge.api.distmarker.Dist.CLIENT)
 public final class DragonStaffSouls {
     private static final net.minecraft.resources.ResourceLocation SLOTS = TinkersNewlife.prefix("dragon_staff_slots");
     private static final ModifierId TRAIT = new ModifierId(TinkersNewlife.prefix(DragonStaffTrait.MODIFIER_ID));
@@ -31,7 +32,46 @@ public final class DragonStaffSouls {
 
     private DragonStaffSouls() {}
 
-    public static void render(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers) {
+    private record Overlay(ItemStack stack, PoseStack pose, ItemDisplayContext view) {}
+    private static final java.util.List<Overlay> HAND = new java.util.ArrayList<>();
+    private static final java.util.List<Overlay> WORLD = new java.util.ArrayList<>();
+
+    public static void enqueue(ItemStack stack, ItemDisplayContext view, PoseStack source) {
+        if (!(stack.getItem() instanceof DragonStaffItem)) return;
+        var queue = switch (view) {
+            case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> HAND;
+            case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND -> WORLD;
+            default -> null;
+        };
+        if (queue == null || queue.size() >= 128) return;
+        PoseStack captured = new PoseStack();
+        captured.last().pose().set(source.last().pose());
+        queue.add(new Overlay(stack, captured, view));
+    }
+
+    public static void flushHand(MultiBufferSource.BufferSource buffers) { flush(HAND, buffers); }
+
+    @net.minecraftforge.eventbus.api.SubscribeEvent
+    public static void afterEntities(net.minecraftforge.client.event.RenderLevelStageEvent event) {
+        if (event.getStage() == net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            flush(WORLD, Minecraft.getInstance().renderBuffers().bufferSource());
+        }
+    }
+
+    @net.minecraftforge.eventbus.api.SubscribeEvent
+    public static void endFrame(net.minecraftforge.event.TickEvent.RenderTickEvent event) {
+        if (event.phase == net.minecraftforge.event.TickEvent.Phase.END) { WORLD.clear(); HAND.clear(); }
+    }
+
+    private static void flush(java.util.List<Overlay> queue, MultiBufferSource.BufferSource buffers) {
+        if (queue.isEmpty()) return;
+        try {
+            for (var overlay : queue) render(overlay.stack(), overlay.view(), overlay.pose(), buffers);
+            buffers.endBatch(LIGHT);
+        } finally { queue.clear(); }
+    }
+
+    private static void render(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers) {
         if (context != ItemDisplayContext.FIRST_PERSON_RIGHT_HAND && context != ItemDisplayContext.FIRST_PERSON_LEFT_HAND
                 && context != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND && context != ItemDisplayContext.THIRD_PERSON_LEFT_HAND) return;
         if (!(stack.getItem() instanceof DragonStaffItem) || stack.getTag() == null) return;

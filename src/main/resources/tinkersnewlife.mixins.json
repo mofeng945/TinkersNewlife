@@ -78,6 +78,7 @@
     "SpearThirdPersonItemMixin",
     "DragonStaffRecallRenderMixin",
     "DragonStaffSoulRenderMixin",
+    "DragonStaffSoulHandMixin",
     "DragonStaffArmPoseMixin",
     "DragonStaffHeldItemMixin",
     "GuiSmelteryTankSearchMixin",

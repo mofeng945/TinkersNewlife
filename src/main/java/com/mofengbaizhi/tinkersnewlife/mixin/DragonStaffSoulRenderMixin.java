@@ -19,12 +19,12 @@ abstract class DragonStaffSoulRenderMixin {
     @Inject(method = "render" + ARGS, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V", ordinal = 1), remap = false, require = 0)
     private void tnl$soulEffects(ItemStack stack, ItemDisplayContext view, boolean left, PoseStack pose,
                                  MultiBufferSource buffers, int light, int overlay, BakedModel model, CallbackInfo ci) {
-        DragonStaffSouls.render(stack, view, pose, buffers);
+        DragonStaffSouls.enqueue(stack, view, pose);
     }
 
     @Inject(method = "m_115143_" + ARGS, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;m_85849_()V", ordinal = 1), remap = false, require = 0)
     private void tnl$soulEffectsSrg(ItemStack stack, ItemDisplayContext view, boolean left, PoseStack pose,
                                     MultiBufferSource buffers, int light, int overlay, BakedModel model, CallbackInfo ci) {
-        DragonStaffSouls.render(stack, view, pose, buffers);
+        DragonStaffSouls.enqueue(stack, view, pose);
     }
 }
