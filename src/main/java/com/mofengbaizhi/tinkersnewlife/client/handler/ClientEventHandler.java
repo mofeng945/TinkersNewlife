@@ -149,6 +149,7 @@ public class ClientEventHandler {
                 com.mofengbaizhi.tinkersnewlife.content.ModBlockEntities.ELDER_MANA_PEDESTAL.get(),
                 com.mofengbaizhi.tinkersnewlife.client.renderer.ElderManaPedestalRenderer::new);
         event.registerEntityRenderer(ModEntities.DREADSTEEL_SLASH.get(), DreadsteelSlashRenderer::new);
+        event.registerEntityRenderer(ModEntities.SOUL_TOOL_ECHO.get(), com.mofengbaizhi.tinkersnewlife.client.renderer.SoulToolEchoRenderer::new);
         event.registerEntityRenderer(com.mofengbaizhi.tinkersnewlife.content.ModEntities.KTULU_MOMO.get(), com.mofengbaizhi.tinkersnewlife.client.renderer.KtuluMomoRenderer::new);   // TNL850 Boss 克图露·墨默
         // TNL1282 拉莱耶之影：分身是独立 Monster（★不复用本体模型 ✗ 见 MomoShadow 注释），
         // 走原版玩家模型 + 同一张贴图，偏黑 + 半透明由渲染器做

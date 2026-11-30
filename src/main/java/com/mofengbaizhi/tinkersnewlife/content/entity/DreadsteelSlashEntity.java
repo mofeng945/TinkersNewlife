@@ -43,6 +43,8 @@ public class DreadsteelSlashEntity extends Projectile {
             SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> SLASH_WIDTH =
             SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> BASE_ANGLE =
+            SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> SLASH_SPEED =
             SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> WEAKNESS_DURATION =
@@ -57,9 +59,16 @@ public class DreadsteelSlashEntity extends Projectile {
     /** 每道弧光的寿命（tick ✓ 与唐横刀一致） */
     private static final int ARC_LIFE_TICKS = 5;
     /** 每几 tick 挥出一道弧光 ✓（2 ⇒ 剑气飞过时留下一串 ✓ 不糊） */
-    private static final int ARC_INTERVAL_TICKS = 2;
+    private static final int ARC_INTERVAL_TICKS = 0;
+    public static final int SWING_LIFETIME = 12;
+    private float trailPitch, trailYaw, trailRoll;
+    private boolean swingSlash;
 
     private int life = 0;
+    private int arcPulse = 0;
+    private boolean trailSeeded = false;
+    private final java.util.ArrayDeque<Vec3> trail = new java.util.ArrayDeque<>();
+    private final net.minecraft.core.BlockPos.MutableBlockPos groundProbe = new net.minecraft.core.BlockPos.MutableBlockPos();
     private int maxLife = 120;
     private final Set<UUID> hitEntities = new HashSet<>();
 
@@ -68,7 +77,7 @@ public class DreadsteelSlashEntity extends Projectile {
     }
 
     public DreadsteelSlashEntity(Level level, LivingEntity owner, float damage, int piercing,
-                                 float width, float speed, int weaknessDur, int blindnessDur, int witherDur) {
+                                 float width, float speed, int weaknessDur, int blindnessDur, int witherDur, float bladeAngle) {
         super(ModEntities.DREADSTEEL_SLASH.get(), level);
         this.setOwner(owner);
         this.setDamage(damage);
@@ -85,8 +94,9 @@ public class DreadsteelSlashEntity extends Projectile {
         double z = owner.getZ() + lookVec.z * 1.5;
         this.setPos(x, y, z);
         this.setDeltaMovement(lookVec.scale(speed));
-        float yRot = (float) (Math.atan2(lookVec.x, lookVec.z) * 180 / Math.PI);
-        this.setYRot(yRot);
+        this.setBladeAngle(bladeAngle);
+        this.setYRot((float)(Math.atan2(lookVec.x, lookVec.z) * 180 / Math.PI));
+        this.entityData.set(BASE_ANGLE, 0f);
 
         float halfWidth = width * 0.9f;
         AABB box = new AABB(
@@ -103,6 +113,7 @@ public class DreadsteelSlashEntity extends Projectile {
         this.getEntityData().define(PIERCING_LEVEL, 0);
         this.getEntityData().define(SLASH_WIDTH, 1.0f);
         this.getEntityData().define(SLASH_SPEED, 1.0f);
+        this.getEntityData().define(BASE_ANGLE, 0f);
         this.getEntityData().define(WEAKNESS_DURATION, 0);
         this.getEntityData().define(BLINDNESS_DURATION, 0);
         this.getEntityData().define(WITHER_DURATION, 0);
@@ -121,6 +132,45 @@ public class DreadsteelSlashEntity extends Projectile {
     public int getPiercingLevel() { return this.getEntityData().get(PIERCING_LEVEL); }
     public void setSlashWidth(float width) { this.getEntityData().set(SLASH_WIDTH, width); }
     public float getSlashWidth() { return this.getEntityData().get(SLASH_WIDTH); }
+    public static DreadsteelSlashEntity swing(Level level, LivingEntity attacker, float damage, float width, float angle) {
+        var entity = new DreadsteelSlashEntity(ModEntities.DREADSTEEL_SLASH.get(), level);
+        entity.setOwner(attacker); entity.setDamage(damage); entity.setPiercingLevel(0);
+        entity.setSlashWidth(width); entity.setSlashSpeed(.48f);
+        entity.setWeaknessDuration(0); entity.setBlindnessDuration(0); entity.setWitherDuration(0);
+        entity.setBladeAngle(angle); entity.trailRoll = angle; entity.swingSlash = true; entity.maxLife = SWING_LIFETIME;
+        entity.trailSeeded = true;
+        Vec3 look = attacker.getLookAngle().normalize();
+        entity.trailPitch = attacker.getXRot();
+        entity.trailYaw = attacker.getYRot();
+        entity.setPos(attacker.getEyePosition().add(look.scale(.85)).add(0,-.12,0));
+        // Roll the crescent around the travel vector, producing a random sword-swing slash plane.
+        entity.setDeltaMovement(look.scale(.48));
+        entity.setYRot(attacker.getYRot()); entity.setXRot(attacker.getXRot());
+        return entity;
+    }
+
+    public static DreadsteelSlashEntity singleSwing(Level level, LivingEntity attacker, float damage,
+            int piercing, float width, int weakness, int blindness, int wither, float angle) {
+        var entity = new DreadsteelSlashEntity(ModEntities.DREADSTEEL_SLASH.get(), level);
+        entity.setOwner(attacker); entity.setDamage(damage); entity.setPiercingLevel(piercing);
+        entity.setSlashWidth(width); entity.setSlashSpeed(1.65f);
+        entity.setWeaknessDuration(weakness); entity.setBlindnessDuration(blindness); entity.setWitherDuration(wither);
+        entity.setBladeAngle(angle); entity.maxLife = 22;
+        var forward = attacker.getLookAngle().normalize();
+        var up = new Vec3(0, 1, 0);
+        var right = forward.cross(up).normalize();
+        var normal = up.scale(Math.cos(Math.toRadians(angle))).add(right.scale(Math.sin(Math.toRadians(angle))));
+        var launch = forward.scale(1.55).add(normal.scale(.16)).normalize();
+        var start = attacker.getEyePosition().add(forward.scale(1.15)).add(0, -.22, 0);
+        entity.setPos(start.x, start.y, start.z); entity.setDeltaMovement(launch.scale(1.65));
+        entity.setYRot(attacker.getYRot()); entity.setXRot(attacker.getXRot());
+        entity.setBoundingBox(entity.getBoundingBox().inflate(width * .9));
+        return entity;
+    }
+
+    public void setBladeAngle(float angle) { this.getEntityData().set(BASE_ANGLE, angle); }
+
+    public float getBladeAngle() { return this.getEntityData().get(BASE_ANGLE); }
     public void setSlashSpeed(float speed) { this.getEntityData().set(SLASH_SPEED, speed); }
     public float getSlashSpeed() { return this.getEntityData().get(SLASH_SPEED); }
     public void setWeaknessDuration(int dur) { this.getEntityData().set(WEAKNESS_DURATION, dur); }
@@ -131,6 +181,8 @@ public class DreadsteelSlashEntity extends Projectile {
     public int getWitherDuration() { return this.getEntityData().get(WITHER_DURATION); }
 
     @Override
+
+
     public void tick() {
         super.tick();
         if (this.level().isClientSide) {
@@ -142,8 +194,11 @@ public class DreadsteelSlashEntity extends Projectile {
         if (life > maxLife) { this.discard(); return; }
 
         // §826 沿飞行轨迹挥出刀光 ✓（用户口径：改成唐横刀那种弧光样式 ✓）
-        if (life % ARC_INTERVAL_TICKS == 0) {
-            spawnSlashArc();
+        if (!trailSeeded) spawnTrailSeed();
+        if (isSwingSlash()) {
+            this.setYRot(this.getYRot() + 42f);
+            this.setXRot(this.getXRot() + 31f);
+            trailRoll += 57f;
         }
 
         Vec3 motion = this.getDeltaMovement();
@@ -187,25 +242,42 @@ public class DreadsteelSlashEntity extends Projectile {
      *
      * <p>⚠ 只在**服务端**生成（弧光是同步实体 ⇒ 别的玩家也看得见 ✓）；客户端分支已直接 return ✓。
      */
-    private void spawnSlashArc() {
-        try {
-            float width = Math.max(0.8F, this.getSlashWidth());
-            // §1042 把主人位置一并带上 ⇒ 弧面凹向玩家、凸面朝外 ✓（拿不到主人就传 null，渲染退回"朝观察者"✓）
-            Entity arcCaster = this.getOwner();
-            SoldierSlashEntity arc = new SoldierSlashEntity(
-                    this.level(), this.position(),
-                    this.random.nextFloat() * 360.0F,        // §1045 平面随机自转 ⇒ 沿弹道的一串弧光互相岔开 ✓
-                    width * 1.1F,                            // 大小随剑气宽度走 ✓
-                    ARC_LIFE_TICKS, 0, SLASH_TINT,
-                    arcCaster == null ? null : arcCaster.position());
-            arc.setMirrored(this.random.nextBoolean());      // 左右镜像 ⇒ 更像连续斩击 ✓
-            this.level().addFreshEntity(arc);
-        } catch (Throwable ignored) {
-            // 光效失败绝不影响剑气本身 ✓
-        }
+    private void spawnTrailSeed() {
+        trailSeeded = true;
+        trail.clear();
     }
 
-    @Override
+    private void spawnSlashArc() {
+        // The blade itself is the one-shot projectile; its own entity renders the continuous tail.
+    }
+
+    public int trailSeed() { return getId() * 73471 + Float.floatToIntBits(getBladeAngle()); }
+    public float trailRoll() { return trailRoll; }
+    public boolean isSwingSlash() { return swingSlash; }
+    public float trailYaw(float partialTick) { return trailYaw; }
+    public float trailPitch(float partialTick) { return trailPitch; }
+    public float trailWidth() { return Math.max(.8f, getSlashWidth()); }
+    public int trailAge() { return life; }
+    public java.util.List<Vec3> trailPoints(float partial) {
+        var points = new java.util.ArrayList<Vec3>();
+        points.add(getPosition(partial));
+        Vec3 motion = getDeltaMovement();
+        double speed = motion.length();
+        if (speed < 1e-4) return points;
+        Vec3 direction = motion.scale(1 / speed);
+        var right = direction.cross(new Vec3(0,1,0));
+        if (right.lengthSqr() < 1e-4) right = direction.cross(new Vec3(1,0,0));
+        right = right.normalize();
+        var normal = direction.cross(right).normalize();
+        for (int i=1; i<=10; i++) {
+            double t=i/10.0;
+            double envelope=Math.sin(Math.PI*t);
+            double wave=Math.sin((life*.55)+t*7)*.14*envelope;
+            points.add(getPosition(partial).subtract(direction.scale(t*(.65+Math.min(3.4,speed)*1.05)))
+                    .add(right.scale(wave)).add(normal.scale(Math.cos(life*.32+t*5)*.09*envelope)));
+        }
+        return points;
+    }
     protected void onHitEntity(EntityHitResult result) {
         Entity target = result.getEntity();
         if (target == null) return;
@@ -275,6 +347,7 @@ public class DreadsteelSlashEntity extends Projectile {
     @Override
     protected void readAdditionalSaveData(CompoundTag compound) {
         this.setDamage(compound.getFloat("damage"));
+        this.setBladeAngle(compound.getFloat("bladeAngle"));
         if (compound.hasUUID("owner")) this.setOwnerUUID(compound.getUUID("owner"));
         this.setPiercingLevel(compound.getInt("piercing"));
         this.setSlashWidth(compound.getFloat("width"));
@@ -287,6 +360,7 @@ public class DreadsteelSlashEntity extends Projectile {
     @Override
     protected void addAdditionalSaveData(CompoundTag compound) {
         compound.putFloat("damage", this.getDamage());
+        compound.putFloat("bladeAngle", this.getBladeAngle());
         UUID uuid = this.getOwnerUUID();
         if (uuid != null) compound.putUUID("owner", uuid);
         compound.putInt("piercing", this.getPiercingLevel());

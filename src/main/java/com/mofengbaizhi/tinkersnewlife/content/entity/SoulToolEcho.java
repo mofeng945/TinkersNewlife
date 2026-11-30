@@ -19,11 +19,13 @@ public final class SoulToolEcho extends Entity implements net.minecraftforge.ent
     private static final EntityDataAccessor<ItemStack> APPEARANCE=SynchedEntityData.defineId(SoulToolEcho.class,EntityDataSerializers.ITEM_STACK);
     private UUID owner; private float damage; private double left;
     private final Set<UUID> hit=new HashSet<>();
+    private float spin;
     public SoulToolEcho(EntityType<? extends SoulToolEcho> type,Level level){super(type,level);noPhysics=true;setNoGravity(true);}
     public ItemStack appearance(){return entityData.get(APPEARANCE);}
+    public float spin(float partialTick){return (tickCount+partialTick)*34f+(float)(getId()%13)*27f;}
     public static boolean launch(ServerPlayer player,ItemStack held,float attack,int rank){
         var echo=ModEntities.SOUL_TOOL_ECHO.get().create(player.level());if(echo==null)return false;
-        var look=player.getLookAngle().normalize(); echo.setPos(player.getEyePosition());echo.setDeltaMovement(look.scale(1.25));
+        var look=player.getLookAngle().normalize(); echo.setPos(player.getEyePosition());echo.setDeltaMovement(look.scale(1.25)); echo.spin=player.getRandom().nextFloat()*360f;
         echo.owner=player.getUUID();echo.damage=attack;echo.left=5.0*rank;echo.entityData.set(APPEARANCE,held.copyWithCount(1));
         echo.setYRot(player.getYRot());echo.setXRot(player.getXRot());return player.level().addFreshEntity(echo);
     }

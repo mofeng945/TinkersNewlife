@@ -65,12 +65,10 @@ public class DreadsteelHandler {
         float width = 1.2f + level * 0.3f;
         float speed = 1.2f;
 
-        DreadsteelSlashEntity slash = new DreadsteelSlashEntity(
-                attacker.level(), attacker, damage, piercing, width, speed,
-                WEAKNESS_DURATION * 20, BLINDNESS_DURATION * 20, WITHER_DURATION * 20);
-        slash.setOwner(attacker);
+        float bladeAngle = (attacker.getRandom().nextFloat() * 2f - 1f) * 55f;
+        var slash = DreadsteelSlashEntity.singleSwing(attacker.level(), attacker, damage, piercing, width,
+                WEAKNESS_DURATION * 20, BLINDNESS_DURATION * 20, WITHER_DURATION * 20, bladeAngle);
         attacker.level().addFreshEntity(slash);
-
         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, WEAKNESS_DURATION * 20, 1));
         target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLINDNESS_DURATION * 20, 0));
         target.addEffect(new MobEffectInstance(MobEffects.WITHER, WITHER_DURATION * 20, 1));
