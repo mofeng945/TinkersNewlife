@@ -114,11 +114,15 @@ public final class DragonStaffSouls {
             int opacity = i == count ? (int)(125 * (1 - lossAge / 30)) : bright ? 245 : 168;
             // Orbit the iron collar at the neck, outside the skull and the upper mounting wrap.
             double x = 7.92 + 3.65 * Math.cos(a), y = 21.93 + .12 * Math.sin(a * 2), z = 8 + 3.65 * Math.sin(a);
-            if (!bright || !chargeModel(kind, pose, buffers, x, y, z, time + i * 3)) {
-                orb(buffers.getBuffer(LIGHT), matrix, x, y, z, bright ? .46 : .35,
+            double spin = time + i * 3;
+            boolean rendered = bright && chargeModel(kind, pose, buffers, x, y, z, spin);
+            vertices = buffers.getBuffer(LIGHT);
+            if (rendered) {
+                chargeAura(vertices, matrix, x, y, z, kind, spin);
+            } else {
+                orb(vertices, matrix, x, y, z, bright ? .46 : .35,
                         bright ? COLORS[kind] : (COLORS[kind] & 0xfcfcfc) >> 2, opacity);
             }
-            vertices = buffers.getBuffer(LIGHT);
         }
         for (int side : new int[]{-1, 1}) for (int kind = 0; kind < 3; ++kind) {
             if ((mask & (1 << kind)) == 0) continue;
@@ -173,7 +177,7 @@ public final class DragonStaffSouls {
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float)(time * 9 % 360)));
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(23));
             if (kind != 2) {
-                pose.scale(.065f, .065f, .065f);
+                pose.scale(.038f, .038f, .038f);
                 pose.translate(-.5, -.5, -.5);
                 mc.getBlockRenderer().renderSingleBlock(block.defaultBlockState(), pose, buffers, light, overlay);
             } else {
@@ -187,6 +191,32 @@ public final class DragonStaffSouls {
             }
         } finally { pose.popPose(); }
         return true;
+    }
+
+    private static void chargeAura(VertexConsumer v, Matrix4f m, double x, double y, double z, int kind, double time) {
+        int color = COLORS[kind];
+        double pulse = .5 + .5 * Math.sin(time * .27);
+        double radius = (kind == 2 ? .74 : .65) + .10 * pulse;
+        // Two short curved trails, tilted in opposite directions, give the tiny core a rounded silhouette.
+        for (int arc = 0; arc < 2; arc++) {
+            for (int i = 0; i < 8; i++) {
+                double a = time * .18 + arc * Math.PI + i * .22, b = a + .22;
+                double ay = y + Math.sin(a) * radius * (arc == 0 ? .48 : -.62);
+                double by = y + Math.sin(b) * radius * (arc == 0 ? .48 : -.62);
+                double ax = x + Math.cos(a) * radius, bx = x + Math.cos(b) * radius;
+                double az = z + Math.sin(a) * radius, bz = z + Math.sin(b) * radius;
+                int alpha = 130 - i * 14;
+                double width = .085 - i * .007;
+                vertex(v,m,color,alpha,ax,ay,az); vertex(v,m,color,alpha - 12,bx,by,bz);
+                vertex(v,m,color,0,bx,by+width,bz); vertex(v,m,color,0,ax,ay+width,az);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            double a = time * .23 + i * Math.PI * 2 / 3;
+            double lift = .28 * Math.sin(a * 2) + (kind == 0 ? .17 : kind == 1 ? -.12 : 0);
+            orb(v, m, x + radius * Math.cos(a), y + lift, z + radius * Math.sin(a),
+                    .065 + .035 * pulse, color, 157);
+        }
     }
 
     private static void ribbon(VertexConsumer v, Matrix4f m, double x, double y, double z, int side,
