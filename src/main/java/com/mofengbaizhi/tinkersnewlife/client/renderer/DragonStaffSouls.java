@@ -27,7 +27,8 @@ public final class DragonStaffSouls {
     private static final RenderType LIGHT = RenderType.create("tinkersnewlife:dragon_staff_souls", DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS, 4096, false, true, RenderType.CompositeState.builder()
                     .setShaderState(RenderStateAccess.POSITION_COLOR_SHADER).setTransparencyState(RenderStateAccess.LIGHTNING_TRANSPARENCY)
-                    .setDepthTestState(RenderStateAccess.NO_DEPTH_TEST).setCullState(RenderStateAccess.NO_CULL)
+                    // Submit after the model, but let its depth hide the far eye and rear orbit.
+                    .setDepthTestState(RenderStateAccess.LEQUAL_DEPTH_TEST).setCullState(RenderStateAccess.NO_CULL)
                     .setWriteMaskState(RenderStateAccess.COLOR_WRITE).createCompositeState(false));
 
     private DragonStaffSouls() {}
