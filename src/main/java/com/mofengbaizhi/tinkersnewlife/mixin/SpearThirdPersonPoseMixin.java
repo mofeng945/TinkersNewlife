@@ -67,9 +67,20 @@ public abstract class SpearThirdPersonPoseMixin {
         if (hasRenderAge && chargeTime > 0.0F) {
             // ModelPart applies Rz * Ry * Rx. The arm runs along local +Y, while the head
             // looks along local -Z. Rx(-pi/2) maps +Y to -Z before applying head pitch/yaw.
-            arm.xRot = Mth.lerp(weight, arm.xRot, self.head.xRot - (float) Math.PI / 2.0F);
-            arm.yRot = Mth.lerp(weight, arm.yRot, self.head.yRot);
-            arm.zRot = Mth.lerp(weight, arm.zRot, 0.0F);
+            float targetPitch = self.head.xRot - Mth.HALF_PI;
+            if (weight >= 1.0F) {
+                arm.xRot = targetPitch;
+                arm.yRot = self.head.yRot;
+                arm.zRot = 0.0F;
+            } else {
+                // Interpolate the actual orientations, not individual Euler angles across their wrap.
+                var start = new org.joml.Quaternionf().rotationZYX(arm.zRot, arm.yRot, arm.xRot);
+                var aim = new org.joml.Quaternionf().rotationZYX(0.0F, self.head.yRot, targetPitch);
+                var angles = start.slerp(aim, weight).getEulerAnglesZYX(new org.joml.Vector3f());
+                arm.xRot = angles.x;
+                arm.yRot = angles.y;
+                arm.zRot = angles.z;
+            }
             return;
         }
 
