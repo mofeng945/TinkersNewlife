@@ -154,7 +154,7 @@ public final class DragonManualThinking {
         if (scene == null) return;
         pose.pushPose();
         try {
-            pose.translate(0, .20, -1.42);
+            pose.translate(0, .03, -1.58);
             drawParts(scene, scene.progress(partial), pose, true);
         } finally {
             pose.popPose();
@@ -169,7 +169,7 @@ public final class DragonManualThinking {
         var parts = DragonStaffMaterialColors.woodenAssembly(model);
         if (parts.size() != APPEAR.length) return;
                 pose.translate(0, .035 * Mth.sin(t * Mth.TWO_PI), 0);
-                pose.mulPose(Axis.YP.rotationDegrees(-22 + 62 * t));
+                pose.mulPose(Axis.YP.rotationDegrees(-18 + 34 * smooth(t)));
                 float settle = smooth((t - .5f) / .27f);
                 float exit = 1 - smooth((t - .9f) / .1f);
                 for (int i = 0; i < APPEAR.length; i++) {
@@ -178,18 +178,48 @@ public final class DragonManualThinking {
                     try {
                         float apart = 1 - settle;
                         pose.translate((i == 0 ? 0 : i == 1 ? -.56 : .56) * apart,
-                                (i == 0 ? .48 : i == 1 ? -.10 : -.23) * apart,
+                                (i == 0 ? -.06 : i == 1 ? -.10 : -.23) * apart,
                                 (i == 0 ? -.16 : i == 1 ? .12 : -.08) * apart);
                         pose.mulPose(Axis.ZP.rotationDegrees((i == 0 ? 22 : i == 1 ? -33 : 32) * apart));
                         float scale = (eye ? .42f : .49f) * smooth((t - APPEAR[i]) / .09f) * exit;
                         if (scale < .001f) continue;
                         pose.scale(scale, scale, scale);
-                        renderer.render(scene.renderToken, ItemDisplayContext.NONE, false, pose, BUFFERS,
+                        glow(pose, t, i, exit);
+                         renderer.render(scene.renderToken, ItemDisplayContext.NONE, false, pose, BUFFERS,
                                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, parts.get(i));
                     } finally {
                         pose.popPose();
                     }
                 }
+    }
+
+    private static final net.minecraft.client.renderer.RenderType GLOW = net.minecraft.client.renderer.RenderType.create(
+            "tinkersnewlife:dragon_study_glow", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
+            com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 1024, false, false,
+            net.minecraft.client.renderer.RenderType.CompositeState.builder()
+                    .setShaderState(com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess.POSITION_COLOR_SHADER)
+                    .setTransparencyState(com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess.LIGHTNING_TRANSPARENCY)
+                    .setDepthTestState(com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess.LEQUAL_DEPTH_TEST)
+                    .setCullState(com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess.NO_CULL)
+                    .setWriteMaskState(com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess.COLOR_WRITE)
+                    .createCompositeState(false));
+
+    private static void glow(PoseStack pose, float time, int part, float exit) {
+        var v = BUFFERS.getBuffer(GLOW);
+        var m = pose.last().pose();
+        float rise = smooth((time - APPEAR[part]) / .09f);
+        float y = part == 0 ? 1.03f : part == 1 ? -.30f : .23f;
+        for (int i = 0; i < 10; i++) {
+            double a = time * 6 + i * Math.PI / 5 + part;
+            float x = (float)Math.cos(a) * .28f, z = (float)Math.sin(a) * .28f;
+            float yy = y + (float)Math.sin(a * 2) * .13f;
+            float r = .026f + .012f * (float)Math.sin(a + time * 13);
+            int alpha = (int)(rise * exit * (144 + 58 * Math.sin(a + time * 7)));
+            v.vertex(m, x-r, yy, z).color(240, 175, 80, 0).endVertex();
+            v.vertex(m, x, yy-r*2, z).color(255, 215, 127, alpha).endVertex();
+            v.vertex(m, x+r, yy, z).color(240, 175, 80, 0).endVertex();
+            v.vertex(m, x, yy+r*2, z).color(255, 237, 182, alpha).endVertex();
+        }
     }
 
     private static float smooth(float value) {
