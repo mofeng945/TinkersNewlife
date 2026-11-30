@@ -63,22 +63,24 @@ public final class DragonStaffSouls {
             boolean bright = i < count && stored(entry);
             double a = time * .11 + i * Math.PI * 2 / total;
             int opacity = i == count ? (int)(125 * (1 - lossAge / 30)) : bright ? 245 : 168;
-            orb(vertices, matrix, 8 + 2.2 * Math.cos(a), 23.7 + .34 * Math.sin(a * 2), 8 + 2.2 * Math.sin(a),
-                    .31, bright ? COLORS[kind] : (COLORS[kind] & 0xfcfcfc) >> 2, opacity);
+            // Orbit the iron collar at the neck, outside the skull and the upper mounting wrap.
+            orb(vertices, matrix, 7.92 + 3.65 * Math.cos(a), 21.93 + .12 * Math.sin(a * 2), 8 + 3.65 * Math.sin(a),
+                    bright ? .46 : .35, bright ? COLORS[kind] : (COLORS[kind] & 0xfcfcfc) >> 2, opacity);
         }
         for (int side : new int[]{-1, 1}) for (int kind = 0; kind < 3; ++kind) {
             if ((mask & (1 << kind)) == 0) continue;
             double pulse = .55 + .45 * Math.sin(time * .24 + kind * 2.1);
-            double x = 6.1 + (kind - 1) * .48, z = 8 + side * 2.03;
+            // Between the recessed wall (z 6.2/9.8) and the outer rim, not inside either solid.
+            double x = 6.85 + (kind - 1) * .30, z = 8 + side * 2.24;
             int color = COLORS[kind];
             orb(vertices, matrix, x, 26.4, z, .23 + pulse * .10, color, (int)(110 + pulse * 135));
-            for (int spark = 0; spark < (full ? 4 : 2); spark++) {
-                double p = (time * .09 + spark * .25) % 1;
+            for (int spark = 0; spark < (full ? 6 : 2); spark++) {
+                double p = (time * .09 + spark / (full ? 6.0 : 2.0)) % 1;
                 double dx = Math.sin(time * .3 + spark * 2) * p * .8;
                 double reach = full ? 1 : .16;
                 dx *= reach;
-                double dz = side * (.13 + p * 1.35) * reach;
-                double y = 26.4 + (kind == 0 ? 1.8 : kind == 1 ? -.85 : .42) * p * reach;
+                double dz = side * (.13 + p * 2.05) * reach;
+                double y = 26.4 + (kind == 0 ? 2.35 : kind == 1 ? -1.15 : .65) * p * reach;
                 if (kind == 2) {
                     triangle(vertices, matrix, color, 230, x, 26.4, z, x+dx, y+.16, z+dz, x+dx+.10, y-.03, z+dz);
                 } else orb(vertices, matrix, x + dx, y, z + dz, (kind == 0 ? .25 : .16) * (1 - .7 * p), color, (int)(225 * (1 - p)));
