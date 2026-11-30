@@ -12,7 +12,6 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
@@ -30,23 +29,6 @@ public class DreadsteelHandler {
     private static final int WITHER_DURATION = 3;
 
     @SubscribeEvent
-    public static void onMeleeSwing(AttackEntityEvent event) {
-        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
-                || !(event.getTarget() instanceof LivingEntity target) || target == player
-                || player.getAttackStrengthScale(0f) < .99f) return;
-        ToolStack tool = ToolHelper.getToolStack(player.getMainHandItem());
-        if (tool == null) return;
-        int level = ToolHelper.getActiveModifierLevel(tool, DREADSTEEL);
-        if (level <= 0) return;
-        float damage = tool.getStats().get(ToolStats.ATTACK_DAMAGE) * (1 + level * .1f);
-        float width = 1.2f + level * .3f;
-        float angle = (player.getRandom().nextFloat() * 2f - 1f) * 48f;
-        var slash = DreadsteelSlashEntity.singleSwing(player.level(), player, damage, PIERCING_BASE + level, width,
-                WEAKNESS_DURATION * 20, BLINDNESS_DURATION * 20, WITHER_DURATION * 20, angle);
-        player.level().addFreshEntity(slash);
-    }
-
-    @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
         if (attacker.level().isClientSide) return;
@@ -58,7 +40,23 @@ public class DreadsteelHandler {
         if (tool == null) return;
 
         int level = ToolHelper.getActiveModifierLevel(tool, DREADSTEEL);
-        if (level > 0) applyDreadsteelEffect(tool, attacker, target, level);
+        if (level <= 0) return;
+        // LivingAttackEvent runs inside Player#attack before the vanilla ticker reset.
+        // Require a direct player melee source and vanilla's strong-hit threshold f2 > .9.
+        if (attacker instanceof net.minecraft.server.level.ServerPlayer player
+                && event.getSource().getDirectEntity() == player
+                && player.getAttackStrengthScale(.5f) > .9f) {
+            float damage = tool.getStats().get(ToolStats.ATTACK_DAMAGE) * (1 + level * .1f);
+            float width = 1.2f + level * .3f;
+            float angle = (player.getRandom().nextFloat() * 2f - 1f) * 48f;
+            var slash = DreadsteelSlashEntity.singleSwing(player.level(), player, damage, PIERCING_BASE + level, width,
+                    WEAKNESS_DURATION * 20, BLINDNESS_DURATION * 20, WITHER_DURATION * 20, angle);
+            if (player.level().addFreshEntity(slash)) {
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        net.minecraft.sounds.SoundEvents.TRIDENT_THROW, player.getSoundSource(), .9f, 1f);
+            }
+        }
+        applyDreadsteelEffect(tool, attacker, target, level);
     }
 
     @SubscribeEvent
