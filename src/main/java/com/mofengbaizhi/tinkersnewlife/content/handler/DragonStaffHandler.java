@@ -25,6 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -1018,6 +1019,20 @@ public class DragonStaffHandler {
             server.sendParticles(ParticleTypes.FIREWORK, pos.x + dx, pos.y + dy, pos.z + dz, 0, 0.1, 0.1, 0.1, 0.1);
         }
         server.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.x, pos.y, pos.z, 20, 0.5, 0.5, 0.5, 0.1);
+    }
+
+    /** A recorded dragon cannot be damaged by its owner, regardless of damage type or delivery method. */
+    @SubscribeEvent
+    public static void protectOwnerDragon(LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof TamableAnimal dragon) || !isDragon(dragon)
+                || !dragon.isTame() || dragon.getOwnerUUID() == null) return;
+        Entity source = event.getSource().getEntity();
+        Entity direct = event.getSource().getDirectEntity();
+        UUID owner = dragon.getOwnerUUID();
+        boolean fromOwner = source != null && owner.equals(source.getUUID());
+        boolean fromOwnedProjectile = direct instanceof net.minecraft.world.entity.projectile.Projectile projectile
+                && owner.equals(projectile.getOwner() == null ? null : projectile.getOwner().getUUID());
+        if (fromOwner || fromOwnedProjectile) event.setCanceled(true);
     }
 
     // ---------- 龙识别与死亡状态 ----------
