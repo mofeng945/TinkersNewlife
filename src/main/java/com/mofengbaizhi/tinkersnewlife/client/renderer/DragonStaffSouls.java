@@ -22,10 +22,11 @@ public final class DragonStaffSouls {
     private static final net.minecraft.resources.ResourceLocation SLOTS = TinkersNewlife.prefix("dragon_staff_slots");
     private static final ModifierId TRAIT = new ModifierId(TinkersNewlife.prefix(DragonStaffTrait.MODIFIER_ID));
     private static final int[] COLORS = {0xff6930, 0x91ecff, 0xc19bff};
+    // These slot indicators are overlays anchored to the held model, not world lights.
     private static final RenderType LIGHT = RenderType.create("tinkersnewlife:dragon_staff_souls", DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS, 4096, false, true, RenderType.CompositeState.builder()
                     .setShaderState(RenderStateAccess.POSITION_COLOR_SHADER).setTransparencyState(RenderStateAccess.LIGHTNING_TRANSPARENCY)
-                    .setDepthTestState(RenderStateAccess.LEQUAL_DEPTH_TEST).setCullState(RenderStateAccess.NO_CULL)
+                    .setDepthTestState(RenderStateAccess.NO_DEPTH_TEST).setCullState(RenderStateAccess.NO_CULL)
                     .setWriteMaskState(RenderStateAccess.COLOR_WRITE).createCompositeState(false));
 
     private DragonStaffSouls() {}
