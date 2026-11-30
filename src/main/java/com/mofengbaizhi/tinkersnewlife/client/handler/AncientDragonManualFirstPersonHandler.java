@@ -113,8 +113,8 @@ public final class AncientDragonManualFirstPersonHandler {
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         try {
-            // Follow the page at the lower corners, but keep the forearm aimed at its shoulder.
-            pose.translate(side * width * .44f, -height * .35f, .018f);
+            // Grip just outside the torn lower corners; keep the wrist behind the writing surface.
+            pose.translate(side * (width * .5f + .045f), -height * .48f, -.055f);
             pose.mulPose(backToHandSpace);
             pose.translate(side * -lift * .07f, lift * .22f, lift * .27f);
             pose.mulPose(new Quaternionf().rotationTo(0, -1, 0, side * .25f, -.45f - lift * .25f, .86f));
