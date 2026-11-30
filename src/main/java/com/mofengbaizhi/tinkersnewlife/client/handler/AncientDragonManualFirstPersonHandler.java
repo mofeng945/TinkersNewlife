@@ -26,6 +26,7 @@ import org.joml.Quaternionf;
 public final class AncientDragonManualFirstPersonHandler {
     private static final ResourceLocation PAGE = new ResourceLocation(TinkersNewlife.MOD_ID,
             "textures/item/ancient_dragon_taming_manual_localized.png");
+    private static final ResourceLocation REVERSE = TinkersNewlife.prefix("textures/item/ancient_dragon_taming_manual_reverse.png");
     private static final int[] TEXT_Y = {79, 354, 426, 475};
     private static net.minecraft.locale.Language pageLanguage;
     private static net.minecraft.client.gui.Font pageFont;
@@ -183,17 +184,33 @@ public final class AncientDragonManualFirstPersonHandler {
     private static void renderPage(RenderHandEvent event, float width, float height, float fold) {
         var pose = event.getPoseStack();
         float x = width * .5f, y = height * .5f;
-        boolean readable = fold < .01f;
-        quad(event, x, 0, -y, .5f, 1, 255);
+        // The folded flap exposes its blank reverse. Reveal the lower face first,
+        // then reveal the upper face as it turns toward the reader.
+        float lowerInk = smooth((158f - fold) / 108f);
+        float upperInk = smooth((90f - fold) / 80f);
+        drawHalf(event, width, height, x, 0, -y, .5f, 1, 1, TEXT_Y.length, lowerInk);
         pose.pushPose();
         try {
             pose.mulPose(Axis.XP.rotationDegrees(fold));
-            quad(event, x, y, 0, 0, .5f, fold > 90 ? 185 : 255);
+            drawHalf(event, width, height, x, y, 0, 0, .5f, 0, 1, upperInk);
         } finally { pose.popPose(); }
-        if (readable) drawWriting(event, width, height, 0, TEXT_Y.length);
     }
 
-    private static void drawWriting(RenderHandEvent event, float width, float height, int first, int end) {
+    private static void drawHalf(RenderHandEvent event, float width, float height, float x,
+                                 float top, float bottom, float vTop, float vBottom, int first, int end, float ink) {
+        var pose = event.getPoseStack();
+        if (ink < 1f) quad(event, REVERSE, x, top, bottom, vTop, vBottom, 255);
+        int alpha = Math.round(255 * ink);
+        if (alpha < 5) return;
+        pose.pushPose();
+        try {
+            pose.translate(0, 0, .0007);
+            quad(event, PAGE, x, top, bottom, vTop, vBottom, alpha);
+            drawWriting(event, width, height, first, end, alpha);
+        } finally { pose.popPose(); }
+    }
+
+    private static void drawWriting(RenderHandEvent event, float width, float height, int first, int end, int alpha) {
         var font = Minecraft.getInstance().font;
         var language = net.minecraft.locale.Language.getInstance();
         if (language != pageLanguage || font != pageFont || pageLines == null) {
@@ -214,7 +231,7 @@ public final class AncientDragonManualFirstPersonHandler {
             for (int i = first; i < end; i++) {
                 float y = TEXT_Y[i] / 1.65f;
                 for (var line : pageLines.get(i)) {
-                    font.drawInBatch(line, 50 / 1.65f, y, 0xFF56514B, false, pose.last().pose(),
+                    font.drawInBatch(line, 50 / 1.65f, y, (alpha << 24) | 0x56514B, false, pose.last().pose(),
                             event.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, event.getPackedLight());
                     y += 11;
                 }
@@ -222,13 +239,13 @@ public final class AncientDragonManualFirstPersonHandler {
         } finally { pose.popPose(); }
     }
 
-    private static void quad(RenderHandEvent event, float x, float top, float bottom, float uTop, float uBottom, int shade) {
-        VertexConsumer vertices = event.getMultiBufferSource().getBuffer(RenderType.text(PAGE));
+    private static void quad(RenderHandEvent event, ResourceLocation texture, float x, float top, float bottom, float uTop, float uBottom, int alpha) {
+        VertexConsumer vertices = event.getMultiBufferSource().getBuffer(RenderType.text(texture));
         Matrix4f matrix = event.getPoseStack().last().pose();
         int light = event.getPackedLight();
-        vertices.vertex(matrix, -x, top, 0).color(shade, shade, shade, 255).uv(0, uTop).uv2(light).endVertex();
-        vertices.vertex(matrix, -x, bottom, 0).color(shade, shade, shade, 255).uv(0, uBottom).uv2(light).endVertex();
-        vertices.vertex(matrix, x, bottom, 0).color(shade, shade, shade, 255).uv(1, uBottom).uv2(light).endVertex();
-        vertices.vertex(matrix, x, top, 0).color(shade, shade, shade, 255).uv(1, uTop).uv2(light).endVertex();
+        vertices.vertex(matrix, -x, top, 0).color(255, 255, 255, alpha).uv(0, uTop).uv2(light).endVertex();
+        vertices.vertex(matrix, -x, bottom, 0).color(255, 255, 255, alpha).uv(0, uBottom).uv2(light).endVertex();
+        vertices.vertex(matrix, x, bottom, 0).color(255, 255, 255, alpha).uv(1, uBottom).uv2(light).endVertex();
+        vertices.vertex(matrix, x, top, 0).color(255, 255, 255, alpha).uv(1, uTop).uv2(light).endVertex();
     }
 }
