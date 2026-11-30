@@ -25,7 +25,11 @@ import org.joml.Quaternionf;
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class AncientDragonManualFirstPersonHandler {
     private static final ResourceLocation PAGE = new ResourceLocation(TinkersNewlife.MOD_ID,
-            "textures/item/ancient_dragon_taming_manual_page.png");
+            "textures/item/ancient_dragon_taming_manual_localized.png");
+    private static final int[] TEXT_Y = {79, 354, 426, 475};
+    private static net.minecraft.locale.Language pageLanguage;
+    private static net.minecraft.client.gui.Font pageFont;
+    private static java.util.List<java.util.List<net.minecraft.util.FormattedCharSequence>> pageLines;
     private static final float ASPECT = 832f / 1220f;
     private static PoseProvider poseProvider = (player, hand, partialTick) -> {
         float p = com.mofengbaizhi.tinkersnewlife.client.renderer.DragonManualThinking.progress(player, partialTick);
@@ -179,11 +183,42 @@ public final class AncientDragonManualFirstPersonHandler {
     private static void renderPage(RenderHandEvent event, float width, float height, float fold) {
         var pose = event.getPoseStack();
         float x = width * .5f, y = height * .5f;
+        boolean readable = fold < .01f;
         quad(event, x, 0, -y, .5f, 1, 255);
         pose.pushPose();
         try {
             pose.mulPose(Axis.XP.rotationDegrees(fold));
             quad(event, x, y, 0, 0, .5f, fold > 90 ? 185 : 255);
+        } finally { pose.popPose(); }
+        if (readable) drawWriting(event, width, height, 0, TEXT_Y.length);
+    }
+
+    private static void drawWriting(RenderHandEvent event, float width, float height, int first, int end) {
+        var font = Minecraft.getInstance().font;
+        var language = net.minecraft.locale.Language.getInstance();
+        if (language != pageLanguage || font != pageFont || pageLines == null) {
+            var lines = new java.util.ArrayList<java.util.List<net.minecraft.util.FormattedCharSequence>>();
+            for (int i = 0; i < TEXT_Y.length; i++) {
+                lines.add(font.split(net.minecraft.network.chat.Component.translatable(
+                        "item.tinkersnewlife.ancient_dragon_taming_manual.passage_" + (i + 1)), 195));
+            }
+            pageLines = java.util.List.copyOf(lines);
+            pageFont = font;
+            pageLanguage = language;
+        }
+        var pose = event.getPoseStack();
+        pose.pushPose();
+        try {
+            pose.translate(-width * .5f, height * .5f, .0015);
+            pose.scale(width / 416f * 1.65f, -height / 610f * 1.65f, 1);
+            for (int i = first; i < end; i++) {
+                float y = TEXT_Y[i] / 1.65f;
+                for (var line : pageLines.get(i)) {
+                    font.drawInBatch(line, 50 / 1.65f, y, 0xFF56514B, false, pose.last().pose(),
+                            event.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, event.getPackedLight());
+                    y += 11;
+                }
+            }
         } finally { pose.popPose(); }
     }
 
