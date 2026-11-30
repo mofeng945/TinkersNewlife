@@ -36,7 +36,9 @@ public class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntit
             Minecraft.getInstance().getTextureManager().bindForSetup(CORE);
             VertexConsumer v = buffers.getBuffer(RenderType.entityTranslucentEmissive(CORE));
             Matrix4f m = pose.last().pose();
-            quad(v,m,-1,-1,1,1,fade);
+            float baseHalf = entity.trailWidth() * .12f;
+            crescent(v, m, baseHalf, entity.trailRoll(), fade);
+            quad(v,m,-.16f,-.78f,.16f,.78f,fade*.4f);
             // Three offset hot edges add depth around the luminous blade core.
             for(int i=0;i<3;i++) {
                 float o=(i-1)*.11f, a=fade*(.25f+i*.12f);
@@ -48,6 +50,28 @@ public class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntit
         super.render(entity,yaw,partial,pose,buffers,light);
     }
 
+    private static void crescent(VertexConsumer v, Matrix4f m, float radius, float roll, float fade) {
+        var pose = new PoseStack();
+        pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(roll));
+        Matrix4f r = pose.last().pose();
+        for (int i=0;i<22;i++) {
+            double a0 = Math.toRadians(-66 + i * 6.0), a1 = a0 + Math.toRadians(6);
+            float t0=i/22f,t1=(i+1)/22f;
+            float taper0=(float)Math.pow(Math.sin(Math.PI*t0),.52), taper1=(float)Math.pow(Math.sin(Math.PI*t1),.52);
+            float w0=radius*(.08f+.42f*taper0), w1=radius*(.08f+.42f*taper1);
+            float x0=(float)Math.cos(a0)*radius,z0=(float)Math.sin(a0)*radius;
+            float x1=(float)Math.cos(a1)*radius,z1=(float)Math.sin(a1)*radius;
+            bladeVertex(v,m,r,x0-w0,z0,75,8,119,(int)(fade*255));
+            bladeVertex(v,m,r,x1-w1,z1,101,22,169,(int)(fade*245));
+            bladeVertex(v,m,r,x1+w1,z1,240,178,255,(int)(fade*210));
+            bladeVertex(v,m,r,x0+w0,z0,255,239,255,(int)(fade*225));
+        }
+    }
+    private static void bladeVertex(VertexConsumer v, Matrix4f m, Matrix4f r, float x,float z,int red,int green,int blue,int alpha) {
+        var p=r.transformPosition(new org.joml.Vector3f(x,0,z));
+        v.vertex(m,p.x,p.y,p.z).color(red,green,blue,alpha).uv(.5f+x*.4f,.5f-z*.4f)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(0,1,0).endVertex();
+    }
     private static void quad(VertexConsumer v,Matrix4f m,float l,float t,float r,float b,float a){
         float alpha=Mth.clamp(a,0,1);
         v.vertex(m,l,b,0).color(255,184,255,(int)(255*alpha)).uv(0,1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(0,0,1).endVertex();

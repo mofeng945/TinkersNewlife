@@ -271,6 +271,22 @@ public class SoldierSlashRenderer extends EntityRenderer<SoldierSlashEntity> {
         return new Frame(anchor, up2, right.scale(mirror), FALLBACK_RADIUS);
     }
 
+    private static Frame swingFrame(Vec3 anchor, float yaw, float pitch, float roll) {
+        float yr = yaw * Mth.DEG_TO_RAD, pr = pitch * Mth.DEG_TO_RAD;
+        Vec3 d = new Vec3(-Mth.sin(yr) * Mth.cos(pr), Mth.sin(pr), Mth.cos(yr) * Mth.cos(pr)).normalize();
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 u = up.subtract(d.scale(up.dot(d)));
+        if (u.lengthSqr() < 1e-6) u = new Vec3(1, 0, 0).subtract(d.scale(d.x));
+        u = u.normalize();
+        double r = Math.toRadians(roll), c = Math.cos(r), s = Math.sin(r);
+        u = u.scale(c).add(d.cross(u).scale(s)).normalize();
+        double tilt = Math.toRadians(TILT_DEG);
+        Vec3 across = d.scale(Math.cos(tilt)).add(u.scale(Math.sin(tilt))).normalize();
+        Vec3 v = d.cross(across).normalize();
+        float radius = 1.4f;
+        return new Frame(anchor.subtract(d.scale(radius)), across, v, radius);
+    }
+
     /** 弧带半宽沿弧长的收尖曲线：两端 0 ⇒ 刀锋尖 ✓ 中间最粗 ✓ */
     private static float taper(float u) {
         float s = Mth.sin((float) Math.PI * Mth.clamp(u, 0.0F, 1.0F));
