@@ -130,23 +130,44 @@ public final class DragonManualThinking {
             if (!player.isAlive() || player.distanceToSqr(camera.getPosition()) > 48 * 48) continue;
             float t = scene.progress(partial);
             if (t >= 1) continue;
-            var parts = DragonStaffMaterialColors.woodenAssembly(renderer.getItemModelShaper().getItemModel(scene.renderToken));
-            if (parts.size() != APPEAR.length) continue;
+
+
             boolean eye = camera.getEntity() == player && !camera.isDetached();
-            float yaw = eye ? camera.getYRot() : Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+            if (eye) continue;
+            float yaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
             pose.pushPose();
             try {
-                if (!eye) {
-                    Vec3 base = player.getPosition(partial).subtract(camera.getPosition());
-                    pose.translate(base.x, base.y + player.getEyeHeight() + .32, base.z);
-                }
+                Vec3 base = player.getPosition(partial).subtract(camera.getPosition());
+                pose.translate(base.x, base.y + player.getEyeHeight() + .32, base.z);
                 pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-                if (eye) {
-                    pose.mulPose(Axis.XP.rotationDegrees(camera.getXRot()));
-                    pose.translate(.04, -.06, 1.55);
-                } else {
-                    pose.translate(0, 0, .72);
-                }
+                pose.translate(0, 0, .72);
+                drawParts(scene, t, pose, false);
+            } finally {
+                pose.popPose();
+            }
+        }
+        BUFFERS.endBatch();
+    }
+
+    public static void renderInHand(Player player, float partial, PoseStack pose) {
+        var scene = sceneFor(player);
+        if (scene == null) return;
+        pose.pushPose();
+        try {
+            pose.translate(0, .20, -1.42);
+            drawParts(scene, scene.progress(partial), pose, true);
+        } finally {
+            pose.popPose();
+            BUFFERS.endBatch();
+        }
+    }
+
+    private static void drawParts(Scene scene, float t, PoseStack pose, boolean eye) {
+        var mc = Minecraft.getInstance();
+        var renderer = mc.getItemRenderer();
+        var model = mc.getModelManager().getModel(DragonStaffMaterialColors.STUDY_MODEL);
+        var parts = DragonStaffMaterialColors.woodenAssembly(model);
+        if (parts.size() != APPEAR.length) return;
                 pose.translate(0, .035 * Mth.sin(t * Mth.TWO_PI), 0);
                 pose.mulPose(Axis.YP.rotationDegrees(-22 + 62 * t));
                 float settle = smooth((t - .5f) / .27f);
@@ -169,11 +190,6 @@ public final class DragonManualThinking {
                         pose.popPose();
                     }
                 }
-            } finally {
-                pose.popPose();
-            }
-        }
-        BUFFERS.endBatch();
     }
 
     private static float smooth(float value) {

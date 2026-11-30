@@ -37,7 +37,7 @@ public final class AncientDragonManualFirstPersonHandler {
         if (p < 0) return ReadingPose.IDLE;
         float phase = Math.min(Mth.clamp(p / .18f, 0, 1), Mth.clamp((1 - p) / .23f, 0, 1));
         float ease = phase * phase * (3 - 2 * phase);
-        return new ReadingPose(0, -.10f * ease, 0, -8 * ease, 0, 0, .7f * ease);
+        return new ReadingPose(0, -.28f * ease, 0, -8 * ease, 0, 0, .7f * ease);
     };
 
     private static LocalPlayer reader;
@@ -154,6 +154,7 @@ public final class AncientDragonManualFirstPersonHandler {
         } finally {
             pose.popPose();
         }
+        com.mofengbaizhi.tinkersnewlife.client.renderer.DragonManualThinking.renderInHand(player, event.getPartialTick(), pose);
     }
 
     private static void renderGrip(RenderHandEvent event, LocalPlayer player, PlayerRenderer renderer,

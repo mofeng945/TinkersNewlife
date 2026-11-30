@@ -38,6 +38,13 @@ public final class DragonStaffMaterialColors {
         });
     }
 
+    public static final ResourceLocation STUDY_MODEL = TinkersNewlife.prefix("item/dragon_staff_clothbound");
+
+    @SubscribeEvent
+    public static void registerStudyModel(ModelEvent.RegisterAdditional event) {
+        event.register(STUDY_MODEL);
+    }
+
     private static final ResourceLocation FLAT = TinkersNewlife.prefix("item/dragon_staff_inventory");
     private static final ResourceLocation FLAT_BROKEN = TinkersNewlife.prefix("item/tool/dragon_staff/broken");
 

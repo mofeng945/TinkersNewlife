@@ -30,10 +30,7 @@ public final class DragonManualStudy {
     public static void use(Player entity, InteractionHand hand, ItemStack page) {
         if (!(entity instanceof ServerPlayer player) || player instanceof FakePlayer || player.isSpectator()
                 || !player.isAlive() || page.isEmpty() || STUDIES.containsKey(player.getUUID())) return;
-        if (FlyingSwordUnlock.canTameDragons(player)) {
-            player.displayClientMessage(Component.translatable(MESSAGE + "already_unlocked"), true);
-            return;
-        }
+        // Learned players can replay the demonstration without consuming a fragment.
         var level = player.serverLevel();
         STUDIES.put(player.getUUID(), new Study(level, hand, page, level.getGameTime() + DURATION));
         sync(player, DURATION);
