@@ -171,8 +171,17 @@ public final class DragonStaffAnimation {
             var shaft = new Vector3f(side * (-.38F * wind + .88F * hit), -.9F * wind + .45F * hit,
                     -.18F * wind - .40F * hit);
             hand.invert().transform(shaft);
+            if (weight <= 0) return;
+            // Rotate about the wrapped grip, not the item display origin: the latter
+            // moves the grip away from the hand as the rotation unwinds.
+            PoseStack display = new PoseStack();
+            Minecraft.getInstance().getItemRenderer().getModel(stack, entity.level(), entity, 0)
+                    .getTransforms().getTransform(context).apply(side < 0, display);
+            var grip = display.last().pose().transformPosition(new Vector3f(0, (6.7f - 8f) / 16f, 0));
+            pose.translate(grip.x, grip.y, grip.z);
             rollDuringSwing(pose, new Vector3f(shaft), -side * wind, -side * hit);
             alignShaft(pose, entity, stack, context, shaft, weight);
+            pose.translate(-grip.x, -grip.y, -grip.z);
         }
     }
 

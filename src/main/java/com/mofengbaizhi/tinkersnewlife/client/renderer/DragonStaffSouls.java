@@ -119,6 +119,7 @@ public final class DragonStaffSouls {
             vertices = buffers.getBuffer(LIGHT);
             if (rendered) {
                 chargeAura(vertices, matrix, x, y, z, kind, spin);
+                orbitWake(vertices, matrix, a, kind, spin);
             } else {
                 orb(vertices, matrix, x, y, z, bright ? .46 : .35,
                         bright ? COLORS[kind] : (COLORS[kind] & 0xfcfcfc) >> 2, opacity);
@@ -191,6 +192,27 @@ public final class DragonStaffSouls {
             }
         } finally { pose.popPose(); }
         return true;
+    }
+
+    private static void orbitWake(VertexConsumer v, Matrix4f m, double angle, int kind, double time) {
+        int color = COLORS[kind];
+        for (int i = 0; i < 7; i++) {
+            double a = angle - i * .12, b = a - .12;
+            double ax = 7.92 + 3.65 * Math.cos(a), az = 8 + 3.65 * Math.sin(a);
+            double bx = 7.92 + 3.65 * Math.cos(b), bz = 8 + 3.65 * Math.sin(b);
+            double ay = 21.93 + .12 * Math.sin(a * 2), by = 21.93 + .12 * Math.sin(b * 2);
+            double w = .24 * (7 - i) / 7, next = .24 * (6 - i) / 7;
+            int alpha = (int)((7 - i) * (15 + 4 * Math.sin(time * .25)));
+            int endAlpha = alpha * (6 - i) / (7 - i);
+            vertex(v, m, color, alpha, ax, ay - w, az);
+            vertex(v, m, color, endAlpha, bx, by - next, bz);
+            vertex(v, m, color, endAlpha, bx, by + next, bz);
+            vertex(v, m, color, alpha, ax, ay + w, az);
+            vertex(v, m, color, alpha, ax + w * Math.cos(a), ay, az + w * Math.sin(a));
+            vertex(v, m, color, endAlpha, bx + next * Math.cos(b), by, bz + next * Math.sin(b));
+            vertex(v, m, color, endAlpha, bx - next * Math.cos(b), by, bz - next * Math.sin(b));
+            vertex(v, m, color, alpha, ax - w * Math.cos(a), ay, az - w * Math.sin(a));
+        }
     }
 
     private static void chargeAura(VertexConsumer v, Matrix4f m, double x, double y, double z, int kind, double time) {
