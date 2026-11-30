@@ -197,22 +197,30 @@ public final class DragonCardsScreen extends Screen {
     }
 
     private void sigil(GuiGraphics gui, int x, int y, int radius) {
-        int ink = 0x689E83BA;
-        for (int ring : new int[]{radius, radius * 4 / 5}) {
-            for (int i = 0; i < 48; i++) {
-                double a = i * Math.PI / 24;
-                int px = x + (int)Math.round(ring * Math.cos(a)), py = y + (int)Math.round(ring * Math.sin(a));
-                gui.fill(px, py, px + 1, py + 1, ink);
+        int gold = 0x78CAAE77, ink = 0x486D72AD;
+        for (int ring : new int[]{radius, radius - 3, radius * 2 / 3}) {
+            for (int i = 0; i < 64; i++) {
+                double a = i * Math.PI / 32, b = (i + 1) * Math.PI / 32;
+                sigilStroke(gui, x + ring * Math.cos(a), y + ring * Math.sin(a),
+                        x + ring * Math.cos(b), y + ring * Math.sin(b), ring == radius ? gold : ink);
             }
         }
         for (int i = 0; i < 6; i++) {
-            gui.pose().pushPose();
-            gui.pose().translate(x, y, 0);
-            gui.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(i * 60 + 30));
-            gui.fill(-radius / 2, -radius / 2, radius / 2, -radius / 2 + 1, ink);
-            gui.fill(-1, -radius - 2, 1, -radius + 2, 0x99CFB77F);
-            gui.pose().popPose();
+            double a = i * Math.PI / 3 - Math.PI / 2, b = a + 2 * Math.PI / 3;
+            double r = radius - 6;
+            sigilStroke(gui, x + r * Math.cos(a), y + r * Math.sin(a), x + r * Math.cos(b), y + r * Math.sin(b), ink);
+            int px = x + (int)Math.round(radius * Math.cos(a)), py = y + (int)Math.round(radius * Math.sin(a));
+            gui.fill(px - 1, py - 2, px + 2, py + 3, gold);
+            gui.fill(px - 2, py - 1, px + 3, py + 2, gold);
         }
+    }
+
+    private static void sigilStroke(GuiGraphics gui, double x, double y, double toX, double toY, int color) {
+        gui.pose().pushPose();
+        gui.pose().translate(x, y, 0);
+        gui.pose().mulPose(com.mojang.math.Axis.ZP.rotation((float)Math.atan2(toY - y, toX - x)));
+        gui.fill(0, 0, (int)Math.ceil(Math.hypot(toX - x, toY - y)), 1, color);
+        gui.pose().popPose();
     }
 
     private void drawSide(GuiGraphics gui, int direction) {
@@ -283,17 +291,13 @@ public final class DragonCardsScreen extends Screen {
         sigil(gui, mid, midY, Math.max(4, Math.min(cardWidth() - 14, y2 - y1 - 6) / 2));
         Quaternionf rotation = new Quaternionf().rotationZ((float)Math.PI)
                 .rotateX((float)Math.toRadians(pitch - 8)).rotateY((float)Math.toRadians(yaw + 30));
-        // The hitbox alone excludes the head, tail and wings. Fit a padded visual envelope
-        // in the current pose and center its projected bounds rather than anchoring the feet.
-        float body = Math.max(.27f, dragon.getBbWidth());
-        float tall = Math.max(.27f, dragon.getBbHeight());
         float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
         float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
         var corner = new org.joml.Vector3f();
-        for (int i = 0; i < 8; i++) {
-            corner.set((i & 1) == 0 ? -body * 1.55f : body * 1.55f,
-                    (i & 2) == 0 ? -.15f * tall : 1.45f * tall,
-                    (i & 4) == 0 ? -body * 1.35f : body * 1.85f);
+        for (var box : previewBounds.computeIfAbsent(dragon, DragonCardsScreen::collectBounds)) for (int i = 0; i < 8; i++) {
+            corner.set((float)((i & 1) == 0 ? box.minX : box.maxX),
+                    (float)((i & 2) == 0 ? box.minY : box.maxY),
+                    (float)((i & 4) == 0 ? box.minZ : box.maxZ));
             rotation.transform(corner);
             minX = Math.min(minX, corner.x); maxX = Math.max(maxX, corner.x);
             minY = Math.min(minY, corner.y); maxY = Math.max(maxY, corner.y);
@@ -307,6 +311,48 @@ public final class DragonCardsScreen extends Screen {
         try {
             InventoryScreen.renderEntityInInventory(gui, anchorX, anchorY, scale, rotation, null, dragon);
         } finally { gui.disableScissor(); }
+    }
+
+    private final java.util.Map<LivingEntity, List<net.minecraft.world.phys.AABB>> previewBounds = new java.util.IdentityHashMap<>();
+
+    private static List<net.minecraft.world.phys.AABB> collectBounds(LivingEntity dragon) {
+        var boxes = new java.util.ArrayList<net.minecraft.world.phys.AABB>();
+        boxes.add(dragon.getBoundingBox().move(dragon.position().scale(-1)));
+        // Ice and Fire independently registers its parts rather than returning them from Forge getParts().
+        // Rebuild dimensions on the detached preview only; never tick parts or add them to the level.
+        try {
+            Class<?> type = dragon.getClass();
+            while (type != null && !type.getSimpleName().equals("EntityDragonBase")) type = type.getSuperclass();
+            if (type != null) {
+                dragon.refreshDimensions();
+                boxes.set(0, dragon.getBoundingBox().move(dragon.position().scale(-1)));
+                for (var field : type.getDeclaredFields()) {
+                    if (!field.getType().getSimpleName().equals("EntityDragonPart") || !field.trySetAccessible()
+                            || !(field.get(dragon) instanceof net.minecraft.world.entity.Entity part)) continue;
+                    Class<?> base = part.getClass();
+                    while (base != null && !base.getSimpleName().equals("EntityMutlipartPart")) base = base.getSuperclass();
+                    if (base == null) continue;
+                    double radius = partValue(base, part, "radius"), angle = partValue(base, part, "angleYaw");
+                    double y = partValue(base, part, "offsetY");
+                    double x = radius * Math.cos(angle), z = radius * Math.sin(angle);
+                    var size = part.getDimensions(part.getPose());
+                    double half = Math.max(.05, size.width / 2);
+                    boxes.add(new net.minecraft.world.phys.AABB(x - half, y, z - half,
+                            x + half, y + Math.max(.05, size.height), z + half));
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // An alternate Ice and Fire version can still use the Forge bounds or base hitbox.
+        }
+        var parts = dragon.getParts();
+        if (parts != null) for (var part : parts) if (part != null) boxes.add(part.getBoundingBox().move(dragon.position().scale(-1)));
+        return boxes.stream().map(box -> box.inflate(Math.max(.04, dragon.getBbWidth() * .14))).toList();
+    }
+
+    private static float partValue(Class<?> base, Object part, String name) throws ReflectiveOperationException {
+        var field = base.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.getFloat(part);
     }
 
     private LivingEntity preview(int slot, CompoundTag card) {
