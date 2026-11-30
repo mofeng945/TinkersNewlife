@@ -23,6 +23,7 @@ import slimeknights.tconstruct.library.materials.definition.MaterialVariantId;
 
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class DragonStaffMaterialColors {
@@ -39,6 +40,20 @@ public final class DragonStaffMaterialColors {
 
     private static final ResourceLocation FLAT = TinkersNewlife.prefix("item/dragon_staff_inventory");
     private static final ResourceLocation FLAT_BROKEN = TinkersNewlife.prefix("item/tool/dragon_staff/broken");
+
+    /** Exact untransformed, wood-textured geometry for the three manual assembly slots. */
+    public static List<BakedModel> woodenAssembly(BakedModel model) {
+        return model instanceof AssemblyModel assembly ? assembly.wooden.get() : List.of();
+    }
+
+    private static final class AssemblyModel extends net.minecraftforge.client.model.BakedModelWrapper<BakedModel> {
+        private final Supplier<List<BakedModel>> wooden;
+
+        private AssemblyModel(BakedModel base, Supplier<List<BakedModel>> wooden) {
+            super(base);
+            this.wooden = wooden;
+        }
+    }
 
     private record Geometry(List<BlockElement> elements) implements IUnbakedGeometry<Geometry> {
         @Override
@@ -59,13 +74,30 @@ public final class DragonStaffMaterialColors {
                         return size() > 96;
                     }
                 };
+                private List<BakedModel> wooden;
+
+                List<BakedModel> wooden() {
+                    if (wooden == null) {
+                        var wood = MaterialVariantId.parse("tconstruct:wood");
+                        var ids = List.of(wood, wood, wood);
+                        wooden = java.util.stream.IntStream.range(0, 3)
+                                .mapToObj(slot -> make(ids, ItemOverrides.EMPTY, slot)).toList();
+                    }
+                    return wooden;
+                }
+
                 BakedModel make(List<MaterialVariantId> ids, ItemOverrides overrides) {
+                    return make(ids, overrides, -1);
+                }
+
+                BakedModel make(List<MaterialVariantId> ids, ItemOverrides overrides, int slot) {
                     var materials = ids.stream().map(id -> MaterialModel.getMaterialSprite(sprites, base, id)).toList();
                     var model = new SimpleBakedModel.Builder(context.useAmbientOcclusion(), context.useBlockLight(), true,
                             context.getTransforms(), overrides).particle(particle);
                     for (var element : elements) for (var side : element.faces.entrySet()) {
                         var face = side.getValue();
                         if (face.tintIndex < 0 || face.tintIndex >= 3) throw new JsonParseException("Expected dragon staff material slot 0–2");
+                        if (slot >= 0 && face.tintIndex != slot) continue;
                         var material = materials.get(face.tintIndex);
                         int emissivity = material.emissivity();
                         var colored = new BlockElementFace(null, -1, face.texture, face.uv,
@@ -94,7 +126,7 @@ public final class DragonStaffMaterialColors {
             }
             var variants = new Variants();
             var unknown = MaterialVariantId.parse("tconstruct:unknown");
-            return variants.make(List.of(unknown, unknown, unknown), variants);
+            return new AssemblyModel(variants.make(List.of(unknown, unknown, unknown), variants), variants::wooden);
         }
     }
 }

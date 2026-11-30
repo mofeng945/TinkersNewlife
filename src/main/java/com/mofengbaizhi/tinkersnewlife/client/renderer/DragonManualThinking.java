@@ -1,0 +1,183 @@
+package com.mofengbaizhi.tinkersnewlife.client.renderer;
+
+import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.client.handler.DragonStaffMaterialColors;
+import com.mofengbaizhi.tinkersnewlife.content.ModItems;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** The manual's client-side thought scene: no entity, held item or inventory change. */
+@Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
+public final class DragonManualThinking {
+    private static final Map<Integer, Scene> SCENES = new HashMap<>();
+    private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new BufferBuilder(4096));
+    private static final float[] APPEAR = {.06f, .22f, .38f};
+    private static ClientLevel world;
+
+    private record Scene(Player player, long began, int duration, ItemStack renderToken) {
+        float progress(float partial) {
+            return Mth.clamp((world.getGameTime() - began + partial) / duration, 0, 1);
+        }
+    }
+
+    private DragonManualThinking() {}
+
+    /** Main-thread entry point for the server's start/stop visual packet. */
+    public static void start(int playerEntityId, int duration) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (world != level) {
+            SCENES.clear();
+            world = level;
+        }
+        if (duration <= 0) {
+            SCENES.remove(playerEntityId);
+        } else if (level != null && level.getEntity(playerEntityId) instanceof Player player) {
+            // The token only selects the baked model. Its wood variants are resolved independently of tool stats.
+            SCENES.put(playerEntityId, new Scene(player, level.getGameTime(), duration,
+                    new ItemStack(ModItems.DRAGON_STAFF.get())));
+        }
+    }
+
+    @SubscribeEvent
+    public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() == world) {
+            SCENES.clear();
+            world = null;
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || SCENES.isEmpty()) return;
+        if (world != Minecraft.getInstance().level) {
+            SCENES.clear();
+            world = null;
+            return;
+        }
+        long now = world.getGameTime();
+        SCENES.values().removeIf(scene -> now - scene.began >= scene.duration || !scene.player.isAlive()
+                || world.getEntity(scene.player.getId()) != scene.player);
+    }
+
+    public static boolean isActive(Player player) {
+        return sceneFor(player) != null;
+    }
+
+    /** Normalized thinking progress, or -1 when this player has no active scene. */
+    public static float progress(Player player, float partial) {
+        Scene scene = sceneFor(player);
+        return scene == null ? -1 : scene.progress(partial);
+    }
+
+    private static Scene sceneFor(Player player) {
+        if (world == null || player.level() != world || !player.isAlive()) return null;
+        Scene scene = SCENES.get(player.getId());
+        return scene != null && scene.player == player && scene.progress(0) < 1 ? scene : null;
+    }
+
+    /** Invoked after vanilla humanoid posing, before player sleeve and headwear transforms are copied. */
+    public static void pose(Player player, HumanoidModel<?> model, float partial) {
+        Scene scene = sceneFor(player);
+        if (scene == null) return;
+        float t = scene.progress(partial);
+        float blend = smooth(t / .12f) * (1 - smooth((t - .88f) / .12f));
+        boolean right = player.getMainArm() == HumanoidArm.RIGHT;
+        var chin = right ? model.rightArm : model.leftArm;
+        var support = right ? model.leftArm : model.rightArm;
+        chin.xRot = Mth.lerp(blend, chin.xRot, -2.02f);
+        chin.yRot = Mth.lerp(blend, chin.yRot, right ? -.67f : .67f);
+        chin.zRot = Mth.lerp(blend, chin.zRot, 0);
+        support.xRot = Mth.lerp(blend, support.xRot, -1.14f);
+        support.yRot = Mth.lerp(blend, support.yRot, right ? .34f : -.34f);
+        support.zRot = Mth.lerp(blend, support.zRot, right ? .62f : -.62f);
+        model.head.xRot += .16f * blend;
+        model.hat.copyFrom(model.head);
+    }
+
+    @SubscribeEvent
+    public static void render(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || SCENES.isEmpty()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (world != mc.level) return;
+        var camera = event.getCamera();
+        var renderer = mc.getItemRenderer();
+        PoseStack pose = event.getPoseStack();
+        float partial = event.getPartialTick();
+        for (Scene scene : SCENES.values()) {
+            Player player = scene.player;
+            if (!player.isAlive() || player.distanceToSqr(camera.getPosition()) > 48 * 48) continue;
+            float t = scene.progress(partial);
+            if (t >= 1) continue;
+            var parts = DragonStaffMaterialColors.woodenAssembly(renderer.getItemModelShaper().getItemModel(scene.renderToken));
+            if (parts.size() != APPEAR.length) continue;
+            boolean eye = camera.getEntity() == player && !camera.isDetached();
+            float yaw = eye ? camera.getYRot() : Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+            pose.pushPose();
+            try {
+                if (!eye) {
+                    Vec3 base = player.getPosition(partial).subtract(camera.getPosition());
+                    pose.translate(base.x, base.y + player.getEyeHeight() + .32, base.z);
+                }
+                pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+                if (eye) {
+                    pose.mulPose(Axis.XP.rotationDegrees(camera.getXRot()));
+                    pose.translate(.04, -.06, 1.55);
+                } else {
+                    pose.translate(0, 0, .72);
+                }
+                pose.translate(0, .035 * Mth.sin(t * Mth.TWO_PI), 0);
+                pose.mulPose(Axis.YP.rotationDegrees(-22 + 62 * t));
+                float settle = smooth((t - .5f) / .27f);
+                float exit = 1 - smooth((t - .9f) / .1f);
+                for (int i = 0; i < APPEAR.length; i++) {
+                    if (t <= APPEAR[i]) continue;
+                    pose.pushPose();
+                    try {
+                        float apart = 1 - settle;
+                        pose.translate((i == 0 ? 0 : i == 1 ? -.56 : .56) * apart,
+                                (i == 0 ? .48 : i == 1 ? -.10 : -.23) * apart,
+                                (i == 0 ? -.16 : i == 1 ? .12 : -.08) * apart);
+                        pose.mulPose(Axis.ZP.rotationDegrees((i == 0 ? 22 : i == 1 ? -33 : 32) * apart));
+                        float scale = (eye ? .42f : .49f) * smooth((t - APPEAR[i]) / .09f) * exit;
+                        if (scale < .001f) continue;
+                        pose.scale(scale, scale, scale);
+                        renderer.render(scene.renderToken, ItemDisplayContext.NONE, false, pose, BUFFERS,
+                                LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, parts.get(i));
+                    } finally {
+                        pose.popPose();
+                    }
+                }
+            } finally {
+                pose.popPose();
+            }
+        }
+        BUFFERS.endBatch();
+    }
+
+    private static float smooth(float value) {
+        float x = Mth.clamp(value, 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+}
