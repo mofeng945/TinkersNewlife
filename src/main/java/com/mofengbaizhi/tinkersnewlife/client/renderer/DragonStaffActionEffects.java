@@ -45,7 +45,7 @@ public final class DragonStaffActionEffects {
     /** Called on the client main thread; the position is at ground/feet level and duration is in ticks. */
     public static void play(int action, Vec3 position, float radius, int duration, int target) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || (action != 0 && action != 1) || position == null
+        if (level == null || (action < 0 || action > 2) || position == null
                 || !Double.isFinite(position.x) || !Double.isFinite(position.y) || !Double.isFinite(position.z)
                 || !Float.isFinite(radius) || radius <= 0 || duration <= 0) return;
         if (world != level) {
@@ -58,9 +58,15 @@ public final class DragonStaffActionEffects {
 
     public static float recallScale(net.minecraft.world.entity.LivingEntity entity, float partialTick) {
         if (entity.level() != world) return 1f;
-        for (Effect effect : EFFECTS) if (effect.action() == 1 && effect.target() == entity.getId()) {
+        var newestFirst = EFFECTS.descendingIterator();
+        while (newestFirst.hasNext()) {
+            Effect effect = newestFirst.next();
+            if (effect.action() == 0 || effect.target() != entity.getId()) continue;
             float progress = (world.getGameTime() - effect.startTick() + partialTick) / effect.duration();
-            if (progress >= 1) return 1f;
+            if (progress >= 1) continue;
+            if (effect.action() == 2) {
+                return .02f + .98f * (float)ease(Mth.clamp((progress - .12f) / .68f, 0f, 1f));
+            }
             return 1f - .98f * (float)ease(Mth.clamp((progress - .65f) / .35f, 0f, 1f));
         }
         return 1f;

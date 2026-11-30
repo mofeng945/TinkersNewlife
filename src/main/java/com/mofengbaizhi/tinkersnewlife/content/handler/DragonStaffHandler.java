@@ -552,7 +552,8 @@ public class DragonStaffHandler {
                 setSlots(player, tool, slots);
                 tool.updateStack(player.getMainHandItem());
                 player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.released"), true);
-                spawnReleaseParticles(dragon);
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction.send(player, 2, dragon.position(),
+                        Math.max(1f, dragon.getBbWidth() * .75f), RECALL_TICKS, dragon.getId());
                 return;
             }
         }

@@ -37,7 +37,7 @@ public record DragonStaffAction(int playerId, int action, Vec3 at, float radius,
             var level = net.minecraft.client.Minecraft.getInstance().level;
             if (level == null) return;
             if (level.getEntity(packet.playerId) instanceof net.minecraft.world.entity.LivingEntity living)
-                com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffAnimation.start(living, packet.action);
+                com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffAnimation.start(living, packet.action == 2 ? 1 : packet.action);
             com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffActionEffects.play(packet.action, packet.at, packet.radius, packet.ticks, packet.target);
         }
     }
