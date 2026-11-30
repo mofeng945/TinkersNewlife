@@ -2,7 +2,7 @@
   "conditions": [{ "type": "forge:mod_loaded", "modid": "iceandfire" }],
   "parent": "tinkersnewlife:achievements/dragon_recorded",
   "display": {
-    "icon": { "item": "tinkersnewlife:dragon_staff" },
+    "icon": { "item": "iceandfire:dragonegg_blue" },
     "title": { "translate": "advancements.tinkersnewlife.dragon_nest.title" },
     "description": { "translate": "advancements.tinkersnewlife.dragon_nest.description" },
     "frame": "task",

@@ -1,7 +1,8 @@
 {
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "iceandfire" }],
   "display": {
     "icon": {
-      "item": "tinkersnewlife:dragon_staff"
+      "item": "iceandfire:dragon_horn"
     },
     "title": {
       "translate": "advancements.tinkersnewlife.dragon_tamed.title"
