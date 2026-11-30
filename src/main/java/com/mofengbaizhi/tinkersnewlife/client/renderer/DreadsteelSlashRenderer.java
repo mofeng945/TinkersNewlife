@@ -1,91 +1,124 @@
 package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.content.entity.DreadsteelSlashEntity;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.resources.ResourceLocation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
-public class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntity> {
-    private static final ResourceLocation CORE = new ResourceLocation("tinkersnewlife", "textures/entity/dreadsteel_oracle_spark.png");
-    private static final ResourceLocation TRAIL = new ResourceLocation("tinkersnewlife", "textures/entity/dreadsteel_oracle_aurora_trail.png");
+/**
+ * One flying crescent plus a starry wake behind it. The crescent plane is built in world
+ * space and tilted toward the flight axis, so it stays visible instead of collapsing edge-on.
+ */
+public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntity> {
+    private static final ResourceLocation CORE =
+            new ResourceLocation("tinkersnewlife", "textures/entity/dreadsteel_oracle_spark.png");
+    private static final ResourceLocation TRAIL =
+            new ResourceLocation("tinkersnewlife", "textures/entity/dreadsteel_oracle_aurora_trail.png");
+    /** Half of the crescent's opening angle, in degrees. */
+    private static final double SPAN = 76.0;
+    /** Keeps the crescent from turning into an invisible edge-on line. */
+    private static final double TILT = 22.0;
+    private static final int SEGMENTS = 24;
+    private static final int TRAIL_STEPS = 18;
 
-    public DreadsteelSlashRenderer(EntityRendererProvider.Context context) {
-        super(context);
-    }
+    public DreadsteelSlashRenderer(EntityRendererProvider.Context context) { super(context); }
 
     @Override public ResourceLocation getTextureLocation(DreadsteelSlashEntity entity) { return CORE; }
 
     @Override public void render(DreadsteelSlashEntity entity, float yaw, float partial, PoseStack pose,
-            MultiBufferSource buffers, int light) {
-        float fade = entity.isSwingSlash() ? Mth.clamp(1f - (entity.trailAge() + partial) / (float)DreadsteelSlashEntity.SWING_LIFETIME, 0f, 1f) : 1f;
+                                 MultiBufferSource buffers, int light) {
+        float fade = entity.isSwingSlash()
+                ? Mth.clamp(1f - (entity.trailAge() + partial) / (float) DreadsteelSlashEntity.SWING_LIFETIME, 0f, 1f)
+                : 1f;
+        if (fade <= .02f) { super.render(entity, yaw, partial, pose, buffers, light); return; }
+
+        Vec3 motion = entity.getDeltaMovement();
+        Vec3 dir = motion.lengthSqr() < 1e-8 ? new Vec3(0, 0, 1) : motion.normalize();
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 perp = up.subtract(dir.scale(up.dot(dir)));
+        if (perp.lengthSqr() < 1e-6) perp = new Vec3(1, 0, 0).subtract(dir.scale(dir.x));
+        perp = perp.normalize();
+        // Random roll around the flight axis gives each swing its own cutting plane.
+        double roll = Math.toRadians(entity.trailRoll());
+        Vec3 rolled = perp.scale(Math.cos(roll)).add(dir.cross(perp).scale(Math.sin(roll))).normalize();
+        double tilt = Math.toRadians(TILT);
+        Vec3 u = dir.scale(Math.cos(tilt)).add(rolled.scale(Math.sin(tilt))).normalize();
+        Vec3 v = dir.cross(u).normalize();
+
+        float radius = 1.15f * Math.max(.7f, entity.trailWidth());
+        Vec3 anchor = entity.getPosition(partial);
+
         pose.pushPose();
         try {
-            float spin = entity.trailRoll() + (entity.isSwingSlash() ? (entity.tickCount + partial) * 57f : 0f);
-            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(spin));
-            float scale = entity.isSwingSlash() ? .16f : .28f;
-            pose.scale(scale, scale, scale);
-            Minecraft.getInstance().getTextureManager().bindForSetup(CORE);
-            VertexConsumer v = buffers.getBuffer(RenderType.entityTranslucentEmissive(CORE));
+            pose.translate(anchor.x - entity.getX(), anchor.y - entity.getY(), anchor.z - entity.getZ());
             Matrix4f m = pose.last().pose();
-            float baseHalf = entity.trailWidth() * (entity.isSwingSlash() ? .48f : .25f);
-            crescent(v, m, baseHalf, fade);
-            // A broad, tapered luminous ribbon keeps the crescent visible even edge-on.
-            quad(v, m, -.72f, -.16f, .72f, .16f, fade * .72f);
-            quad(v, m, -.58f, -.31f, .58f, .31f, fade * .35f);
-            var trail = buffers.getBuffer(RenderType.entityTranslucentEmissive(TRAIL));
-            trail(entity,partial,pose,trail,fade);
-        } finally { pose.popPose(); }
-        super.render(entity,yaw,partial,pose,buffers,light);
+            blade(buffers.getBuffer(RenderType.entityTranslucentEmissive(CORE)), m, u, v, radius, fade);
+            wake(buffers.getBuffer(RenderType.entityTranslucentEmissive(TRAIL)), m, dir, u, v, radius, fade);
+        } finally {
+            pose.popPose();
+        }
+        super.render(entity, yaw, partial, pose, buffers, light);
     }
 
-    private static void crescent(VertexConsumer v, Matrix4f m, float radius, float fade) {
-        Matrix4f r = new Matrix4f();
-        for (int i=0;i<22;i++) {
-            double a0 = Math.toRadians(-66 + i * 6.0), a1 = a0 + Math.toRadians(6);
-            float t0=i/22f,t1=(i+1)/22f;
-            float taper0=(float)Math.pow(Math.sin(Math.PI*t0),.52), taper1=(float)Math.pow(Math.sin(Math.PI*t1),.52);
-            float w0=radius*(.18f+.70f*taper0), w1=radius*(.18f+.70f*taper1);
-            float x0=(float)Math.cos(a0)*radius,z0=(float)Math.sin(a0)*radius;
-            float x1=(float)Math.cos(a1)*radius,z1=(float)Math.sin(a1)*radius;
-            bladeVertex(v,m,r,x0-w0,z0,110,15,180,(int)(fade*255));
-            bladeVertex(v,m,r,x1-w1,z1,185,65,245,(int)(fade*245));
-            bladeVertex(v,m,r,x1+w1,z1,240,178,255,(int)(fade*210));
-            bladeVertex(v,m,r,x0+w0,z0,255,239,255,(int)(fade*225));
+    private static void blade(VertexConsumer out, Matrix4f m, Vec3 u, Vec3 v, float radius, float fade) {
+        float half = (float) Math.toRadians(SPAN);
+        for (int i = 0; i < SEGMENTS; i++) {
+            double a0 = -half + 2 * half * i / SEGMENTS;
+            double a1 = -half + 2 * half * (i + 1) / SEGMENTS;
+            float t0 = i / (float) SEGMENTS, t1 = (i + 1) / (float) SEGMENTS;
+            float taper0 = taper(t0), taper1 = taper(t1);
+            // Thin at both tips, thickest in the middle, like a sword arc.
+            float w0 = radius * (.06f + .34f * taper0), w1 = radius * (.06f + .34f * taper1);
+            Vec3 inner0 = u.scale(Math.cos(a0) * radius).add(v.scale(Math.sin(a0) * radius));
+            Vec3 inner1 = u.scale(Math.cos(a1) * radius).add(v.scale(Math.sin(a1) * radius));
+            Vec3 edge0 = inner0.add(u.scale(w0)), edge1 = inner1.add(u.scale(w1));
+            vertex(out, m, edge0, 255, 238, 255, fade * .95f);
+            vertex(out, m, edge1, 255, 238, 255, fade * .95f);
+            vertex(out, m, inner1, 186, 60, 246, fade * .90f);
+            vertex(out, m, inner0, 148, 22, 214, fade * .85f);
         }
     }
-    private static void bladeVertex(VertexConsumer v, Matrix4f m, Matrix4f r, float x,float z,int red,int green,int blue,int alpha) {
-        var p=r.transformPosition(new org.joml.Vector3f(x,0,z));
-        v.vertex(m,p.x,p.y,p.z).color(red,green,blue,alpha).uv(.5f+x*.4f,.5f-z*.4f)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(0,1,0).endVertex();
-    }
-    private static void quad(VertexConsumer v,Matrix4f m,float l,float t,float r,float b,float a){
-        float alpha=Mth.clamp(a,0,1);
-        v.vertex(m,l,b,0).color(255,184,255,(int)(255*alpha)).uv(0,1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(0,0,1).endVertex();
-        v.vertex(m,r,b,0).color(255,184,255,(int)(255*alpha)).uv(1,1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(0,0,1).endVertex();
-        v.vertex(m,r,t,0).color(255,246,255,(int)(255*alpha)).uv(1,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(0,0,1).endVertex();
-        v.vertex(m,l,t,0).color(255,246,255,(int)(255*alpha)).uv(0,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(0,0,1).endVertex();
-    }
-    private static void trail(DreadsteelSlashEntity e,float partial,PoseStack pose,VertexConsumer v,float fade){
-        var points=e.trailPoints(partial);if(points.size()<3)return;Matrix4f m=pose.last().pose();
-        Vec3 dir=e.getDeltaMovement().normalize();Vec3 side=new Vec3(0,1,0).cross(dir).normalize();if(side.lengthSqr()<1e-5)side=new Vec3(1,0,0);
-        for(int i=0;i<points.size()-1;i++){
-            float t=i/(float)(points.size()-1), a=fade*(1-t)*.72f,w=.045f*(1-t)+.004f;
-            Vec3 p=points.get(i).subtract(e.getPosition(partial)),q=points.get(i+1).subtract(e.getPosition(partial));
-            Vec3 ps=p.add(side.scale(w)),ms=p.subtract(side.scale(w)),qs=q.add(side.scale(w*.7)),mq=q.subtract(side.scale(w*.7));
-            emit(v,m,ps,255,200,255,(int)(255*a));emit(v,m,qs,225,90,255,(int)(255*a*.45));
-            emit(v,m,mq,220,90,255,(int)(255*a*.45));emit(v,m,ms,255,200,255,(int)(255*a));
+
+    private static void wake(VertexConsumer out, Matrix4f m, Vec3 dir, Vec3 u, Vec3 v,
+                             float radius, float fade) {
+        // The wake is as wide as the crescent's chord and fades out behind it.
+        float halfWidth = radius * (float) Math.sin(Math.toRadians(SPAN));
+        float length = 2.4f * radius;
+        for (int i = 0; i < TRAIL_STEPS; i++) {
+            float t0 = i / (float) TRAIL_STEPS, t1 = (i + 1) / (float) TRAIL_STEPS;
+            float w0 = halfWidth * (1f - t0) * .92f, w1 = halfWidth * (1f - t1) * .92f;
+            float a0 = fade * (1f - t0) * .55f, a1 = fade * (1f - t1) * .55f;
+            Vec3 back0 = dir.scale(-length * t0), back1 = dir.scale(-length * t1);
+            Vec3 l0 = back0.subtract(v.scale(w0)), r0 = back0.add(v.scale(w0));
+            Vec3 l1 = back1.subtract(v.scale(w1)), r1 = back1.add(v.scale(w1));
+            vertex(out, m, l0, 255, 226, 255, a0);
+            vertex(out, m, r0, 255, 226, 255, a0);
+            vertex(out, m, r1, 214, 120, 255, a1);
+            vertex(out, m, l1, 214, 120, 255, a1);
         }
     }
-    private static void emit(VertexConsumer v,Matrix4f m,Vec3 p,int r,int g,int b,int a){
-        v.vertex(m,(float)p.x,(float)p.y,(float)p.z).color(r,g,b,a).uv(0,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880).normal(0,1,0).endVertex();
+
+    private static float taper(float t) {
+        return (float) Math.pow(Math.sin(Math.PI * Mth.clamp(t, 0f, 1f)), .55);
+    }
+
+    private static void vertex(VertexConsumer out, Matrix4f m, Vec3 p, int r, int g, int b, float alpha) {
+        out.vertex(m, (float) p.x, (float) p.y, (float) p.z)
+                .color(r, g, b, (int) (Mth.clamp(alpha, 0f, 1f) * 255))
+                .uv(0, 0)
+                .overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(15728880)
+                .normal(0, 1, 0)
+                .endVertex();
     }
 }
