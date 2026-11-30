@@ -26,7 +26,7 @@ public class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntit
 
     @Override public void render(DreadsteelSlashEntity entity, float yaw, float partial, PoseStack pose,
             MultiBufferSource buffers, int light) {
-        float fade = Mth.clamp(1f - (entity.trailAge() + partial) / (float)DreadsteelSlashEntity.SWING_LIFETIME, 0f, 1f);
+        float fade = entity.isSwingSlash() ? Mth.clamp(1f - (entity.trailAge() + partial) / (float)DreadsteelSlashEntity.SWING_LIFETIME, 0f, 1f) : 1f;
         pose.pushPose();
         try {
             float spin = entity.trailRoll() + (entity.isSwingSlash() ? (entity.tickCount + partial) * 57f : 0f);
@@ -36,33 +36,28 @@ public class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntit
             Minecraft.getInstance().getTextureManager().bindForSetup(CORE);
             VertexConsumer v = buffers.getBuffer(RenderType.entityTranslucentEmissive(CORE));
             Matrix4f m = pose.last().pose();
-            float baseHalf = entity.trailWidth() * .12f;
-            crescent(v, m, baseHalf, entity.trailRoll(), fade);
-            quad(v,m,-.16f,-.78f,.16f,.78f,fade*.4f);
-            // Three offset hot edges add depth around the luminous blade core.
-            for(int i=0;i<3;i++) {
-                float o=(i-1)*.11f, a=fade*(.25f+i*.12f);
-                quad(v,m,-.86f+o,-.86f,.86f+o,.86f,a);
-            }
+            float baseHalf = entity.trailWidth() * (entity.isSwingSlash() ? .48f : .25f);
+            crescent(v, m, baseHalf, fade);
+            // A broad, tapered luminous ribbon keeps the crescent visible even edge-on.
+            quad(v, m, -.72f, -.16f, .72f, .16f, fade * .72f);
+            quad(v, m, -.58f, -.31f, .58f, .31f, fade * .35f);
             var trail = buffers.getBuffer(RenderType.entityTranslucentEmissive(TRAIL));
             trail(entity,partial,pose,trail,fade);
         } finally { pose.popPose(); }
         super.render(entity,yaw,partial,pose,buffers,light);
     }
 
-    private static void crescent(VertexConsumer v, Matrix4f m, float radius, float roll, float fade) {
-        var pose = new PoseStack();
-        pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(roll));
-        Matrix4f r = pose.last().pose();
+    private static void crescent(VertexConsumer v, Matrix4f m, float radius, float fade) {
+        Matrix4f r = new Matrix4f();
         for (int i=0;i<22;i++) {
             double a0 = Math.toRadians(-66 + i * 6.0), a1 = a0 + Math.toRadians(6);
             float t0=i/22f,t1=(i+1)/22f;
             float taper0=(float)Math.pow(Math.sin(Math.PI*t0),.52), taper1=(float)Math.pow(Math.sin(Math.PI*t1),.52);
-            float w0=radius*(.08f+.42f*taper0), w1=radius*(.08f+.42f*taper1);
+            float w0=radius*(.18f+.70f*taper0), w1=radius*(.18f+.70f*taper1);
             float x0=(float)Math.cos(a0)*radius,z0=(float)Math.sin(a0)*radius;
             float x1=(float)Math.cos(a1)*radius,z1=(float)Math.sin(a1)*radius;
-            bladeVertex(v,m,r,x0-w0,z0,75,8,119,(int)(fade*255));
-            bladeVertex(v,m,r,x1-w1,z1,101,22,169,(int)(fade*245));
+            bladeVertex(v,m,r,x0-w0,z0,110,15,180,(int)(fade*255));
+            bladeVertex(v,m,r,x1-w1,z1,185,65,245,(int)(fade*245));
             bladeVertex(v,m,r,x1+w1,z1,240,178,255,(int)(fade*210));
             bladeVertex(v,m,r,x0+w0,z0,255,239,255,(int)(fade*225));
         }

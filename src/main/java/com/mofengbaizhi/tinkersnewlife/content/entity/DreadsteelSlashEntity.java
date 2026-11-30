@@ -141,9 +141,9 @@ public class DreadsteelSlashEntity extends Projectile {
         var up = new Vec3(0, 1, 0);
         var right = forward.cross(up).normalize();
         var normal = up.scale(Math.cos(Math.toRadians(angle))).add(right.scale(Math.sin(Math.toRadians(angle))));
-        var launch = forward.scale(1.55).add(normal.scale(.16)).normalize();
+        var launch = forward.scale(1.55).add(normal.scale(.55)).normalize();
         var start = attacker.getEyePosition().add(forward.scale(1.15)).add(0, -.22, 0);
-        entity.setPos(start.x, start.y, start.z); entity.setDeltaMovement(launch.scale(1.65));
+        entity.setPos(start.x, start.y, start.z); entity.setDeltaMovement(launch.scale(1.25));
         entity.setYRot(attacker.getYRot()); entity.setXRot(attacker.getXRot());
         entity.setBoundingBox(entity.getBoundingBox().inflate(width * .9));
         return entity;
@@ -247,10 +247,11 @@ public class DreadsteelSlashEntity extends Projectile {
         if (speed < 1e-4) return points;
         Vec3 direction = motion.scale(1 / speed);
         if (isSwingSlash()) {
-            for (int i = 1; i <= 12; i++) {
-                double t = i / 12.0;
-                double ageFade = Math.max(0, Math.min(1, 1 - (life + partial - t * 4) / 12.0));
-                points.add(getPosition(partial).subtract(direction.scale(t * 3.6 * ageFade)));
+            for (int i = 1; i <= 16; i++) {
+                double t = i / 16.0;
+                Vec3 back = direction.scale(-t * 1.25);
+                Vec3 width = new Vec3(-direction.z, 0, direction.x).normalize().scale(Math.sin(Math.PI*t)*.20);
+                points.add(getPosition(partial).add(back).add(width));
             }
             return points;
         }
