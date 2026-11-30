@@ -39,6 +39,8 @@ public final class DragonCardsScreen extends Screen {
     private double dragDistance;
     private float yaw;
     private float pitch;
+    private boolean helpOpen;
+    private int backgroundTicks;
 
     public DragonCardsScreen(List<CompoundTag> cards, UUID session, boolean pitAvailable, int remainingTicks) {
         super(text("title"));
@@ -64,6 +66,7 @@ public final class DragonCardsScreen extends Screen {
     private static Component text(String key, Object... args) { return Component.translatable(PREFIX + key, args); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void tick() {
+        backgroundTicks++;
         if (turnAge < TURN_TICKS) turnAge++;
         if (remainingTicks > 0) remainingTicks--;
     }
@@ -71,6 +74,8 @@ public final class DragonCardsScreen extends Screen {
     private boolean warAvailable() { return !cards.isEmpty() && cards.get(0).getBoolean("warAvailable"); }
 
     @Override protected void init() {
+        addRenderableWidget(Button.builder(Component.literal("?"), button -> helpOpen = !helpOpen)
+                .bounds(width / 2 + font.width(title) / 2 + 5, 4, 15, 15).build());
         if (warAvailable() && !releaseLocked()) {
             addRenderableWidget(Button.builder(Component.translatable("screen.tinkersnewlife.dragon_war.open"), button -> {
                 TinkersNewlife.CHANNEL.sendToServer(new com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Begin(session));
@@ -134,6 +139,7 @@ public final class DragonCardsScreen extends Screen {
         if (cards.isEmpty()) {
             gui.drawCenteredString(font, text("empty"), width / 2, height / 2 - 4, 0xDDCDB0);
             super.render(gui, mouseX, mouseY, partialTick);
+            if (helpOpen) drawHelp(gui);
             return;
         }
         int mid = width / 2;
@@ -150,8 +156,63 @@ public final class DragonCardsScreen extends Screen {
             drawMain(gui);
         } finally { gui.pose().popPose(); }
         gui.drawCenteredString(font, text("page", index + 1, cards.size()), mid, top() + cardHeight() + 3, 0xF8E2B2);
-        gui.drawCenteredString(font, text("navigate"), mid, height - 11, 0xC7B89C);
+
         super.render(gui, mouseX, mouseY, partialTick);
+        if (helpOpen) drawHelp(gui);
+    }
+
+    private void drawHelp(GuiGraphics gui) {
+        int w = Math.min(276, width - 16), x = (width - w) / 2, y = 22;
+        var lines = font.split(text("help.details"), Math.max(1, w - 20));
+        gui.pose().pushPose();
+        try {
+            gui.pose().translate(0, 0, 350);
+            frame(gui, x, y, w, 25 + lines.size() * 12, 0xFFDAB778, 0xFF211C31);
+            gui.drawString(font, text("help.title"), x + 10, y + 7, 0xFFFFDF99);
+            int lineY = y + 21;
+            for (var line : lines) { gui.drawString(font, line, x + 10, lineY, 0xFFE5D9CB); lineY += 12; }
+        } finally { gui.pose().popPose(); }
+    }
+
+    private void stars(GuiGraphics gui, int x, int y, int w, int h, int seed) {
+        double time = backgroundTicks + (minecraft == null ? 0 : minecraft.getFrameTime());
+        for (int i = 0; i < (w > 100 ? 36 : 15); i++) {
+            long hash = (i + seed * 41L) * 0x9E3779B97F4A7C15L;
+            hash ^= hash >>> 29;
+            double life = 170 + (hash >>> 48 & 127);
+            double phase = (time / life + (hash & 1023) / 1024.0) % 1;
+            double angle = (hash >>> 10 & 1023) * Math.PI / 512;
+            double vx = Math.cos(angle) * (3 + (hash >>> 32 & 15));
+            double vy = Math.sin(angle) * (3 + (hash >>> 36 & 15));
+            int sx = x + 3 + (int)((hash >>> 20 & 1023) * (w - 6) / 1024d + phase * vx);
+            int sy = y + 3 + (int)((hash >>> 40 & 1023) * (h - 6) / 1024d + phase * vy);
+            if (sx < x + 3 || sx >= x + w - 3 || sy < y + 3 || sy >= y + h - 3) continue;
+            int alpha = (int)(150 * Math.sin(Math.PI * phase));
+            gui.fill(sx, sy, sx + 1, sy + 1, alpha << 24 | ((i & 3) == 0 ? 0xF7D892 : 0xA8BAFF));
+            if ((i & 7) == 0) {
+                gui.fill(sx - 1, sy, sx + 2, sy + 1, (alpha / 3) << 24 | 0xBDD3FF);
+                gui.fill(sx, sy - 1, sx + 1, sy + 2, (alpha / 3) << 24 | 0xBDD3FF);
+            }
+        }
+    }
+
+    private void sigil(GuiGraphics gui, int x, int y, int radius) {
+        int ink = 0x689E83BA;
+        for (int ring : new int[]{radius, radius * 4 / 5}) {
+            for (int i = 0; i < 48; i++) {
+                double a = i * Math.PI / 24;
+                int px = x + (int)Math.round(ring * Math.cos(a)), py = y + (int)Math.round(ring * Math.sin(a));
+                gui.fill(px, py, px + 1, py + 1, ink);
+            }
+        }
+        for (int i = 0; i < 6; i++) {
+            gui.pose().pushPose();
+            gui.pose().translate(x, y, 0);
+            gui.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(i * 60 + 30));
+            gui.fill(-radius / 2, -radius / 2, radius / 2, -radius / 2 + 1, ink);
+            gui.fill(-1, -radius - 2, 1, -radius + 2, 0x99CFB77F);
+            gui.pose().popPose();
+        }
     }
 
     private void drawSide(GuiGraphics gui, int direction) {
@@ -161,6 +222,7 @@ public final class DragonCardsScreen extends Screen {
         boolean present = cards.size() > 1;
         frame(gui, left, y, w, h, present ? 0xB5665545 : 0x85504642, 0xE81E1719);
         if (!present) return;
+        stars(gui, left, y, w, h, direction + 19);
         CompoundTag card = cards.get(neighbor(direction));
         centeredFit(gui, name(card), left + w / 2, y + 8, w - 8, 0xDBC8A3);
         if (card.getInt("state") == 2) {
@@ -175,6 +237,7 @@ public final class DragonCardsScreen extends Screen {
         int x = cardLeft(), y = top(), w = cardWidth(), h = cardHeight();
         int mid = width / 2;
         frame(gui, x, y, w, h, 0xFFE0B673, 0xFC241A1B);
+        stars(gui, x, y, w, h, 31);
         centeredFit(gui, name(card), mid, y + 8, w - 16, 0xFFE4AE);
         centeredFit(gui, status(card), mid, y + 20, w - 16, stored(card) ? 0x9BDBAD : 0xE9B582);
         int statsTop = y + h - 60;
@@ -216,14 +279,33 @@ public final class DragonCardsScreen extends Screen {
             centeredFit(gui, text("preview_unavailable"), mid, (y1 + y2) / 2, cardWidth() - 14, 0xB5A395);
             return;
         }
-        double size = Math.max(.5, Math.max(dragon.getBbWidth(), dragon.getBbHeight()));
-        int scale = Mth.clamp((int)(Math.min(cardWidth() * .36, (y2 - y1) * .48) / size), 1, 36);
+        int midY = (y1 + y2) / 2;
+        sigil(gui, mid, midY, Math.max(4, Math.min(cardWidth() - 14, y2 - y1 - 6) / 2));
         Quaternionf rotation = new Quaternionf().rotationZ((float)Math.PI)
                 .rotateX((float)Math.toRadians(pitch - 8)).rotateY((float)Math.toRadians(yaw + 30));
+        // The hitbox alone excludes the head, tail and wings. Fit a padded visual envelope
+        // in the current pose and center its projected bounds rather than anchoring the feet.
+        float body = Math.max(.27f, dragon.getBbWidth());
+        float tall = Math.max(.27f, dragon.getBbHeight());
+        float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
+        float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
+        var corner = new org.joml.Vector3f();
+        for (int i = 0; i < 8; i++) {
+            corner.set((i & 1) == 0 ? -body * 1.55f : body * 1.55f,
+                    (i & 2) == 0 ? -.15f * tall : 1.45f * tall,
+                    (i & 4) == 0 ? -body * 1.35f : body * 1.85f);
+            rotation.transform(corner);
+            minX = Math.min(minX, corner.x); maxX = Math.max(maxX, corner.x);
+            minY = Math.min(minY, corner.y); maxY = Math.max(maxY, corner.y);
+        }
+        int scale = Mth.clamp((int)Math.floor(Math.min((cardWidth() - 14) / (maxX - minX),
+                (y2 - y1 - 6) / (maxY - minY))), 1, 100);
+        int anchorX = mid - Math.round((minX + maxX) * .5f * scale);
+        int anchorY = midY - Math.round((minY + maxY) * .5f * scale);
         // Keep the models out of the header/stats even where Ice and Fire's wings exceed the hitbox.
         gui.enableScissor(cardLeft() + 4, y1, cardLeft() + cardWidth() - 4, y2);
         try {
-            InventoryScreen.renderEntityInInventory(gui, mid, y1 + (int)((y2 - y1) * .72), scale, rotation, null, dragon);
+            InventoryScreen.renderEntityInInventory(gui, anchorX, anchorY, scale, rotation, null, dragon);
         } finally { gui.disableScissor(); }
     }
 
@@ -282,6 +364,11 @@ public final class DragonCardsScreen extends Screen {
         return x >= cardLeft() && x < cardLeft() + cardWidth() && y >= top() && y < top() + cardHeight();
     }
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (helpOpen) {
+            if (button == 0) helpOpen = false;
+            return true;
+        }
+        if (super.mouseClicked(x, y, button)) return true;
         if (button == 0 && !cards.isEmpty()) {
             if (mainContains(x, y)) {
                 pressed = true;
@@ -296,7 +383,7 @@ public final class DragonCardsScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(x, y, button);
+        return false;
     }
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         if (button == 0 && pressed) {
@@ -304,7 +391,7 @@ public final class DragonCardsScreen extends Screen {
             dragged |= dragDistance >= 3;
             if (dragged) {
                 yaw = (yaw + (float)dx * 1.7f) % 360;
-                pitch = Mth.clamp(pitch + (float)dy, -58, 58);
+                pitch = Mth.clamp(pitch - (float)dy, -58, 58);
             }
             return true;
         }
@@ -329,10 +416,12 @@ public final class DragonCardsScreen extends Screen {
         onClose();
     }
     @Override public boolean mouseScrolled(double x, double y, double amount) {
+        if (helpOpen) return true;
         if (!cards.isEmpty() && amount != 0) { turn(amount > 0 ? -1 : 1); return true; }
         return super.mouseScrolled(x, y, amount);
     }
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (helpOpen) { if (key == GLFW.GLFW_KEY_ESCAPE) helpOpen = false; return true; }
         if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_A) { turn(-1); return true; }
         if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_D) { turn(1); return true; }
         return super.keyPressed(key, scan, modifiers);

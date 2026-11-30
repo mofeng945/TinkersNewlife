@@ -432,6 +432,8 @@
   "screen.tinkersnewlife.dragon_cards.title": "Dragon Cards",
   "screen.tinkersnewlife.dragon_cards.empty": "No dragons registered",
   "screen.tinkersnewlife.dragon_cards.page": "%s / %s",
+  "screen.tinkersnewlife.dragon_cards.help.title": "Dragon Cards Controls",
+  "screen.tinkersnewlife.dragon_cards.help.details": "Use arrow keys, scroll, or click the side cards to browse. Hold left click and drag to rotate the preview. Click the main card to release a stored dragon. With This Is War, choose Tactical Deployment to issue orders. Press Esc to close the roster.",
   "screen.tinkersnewlife.dragon_cards.navigate": "Arrows or wheel to browse; drag to rotate",
   "screen.tinkersnewlife.dragon_cards.identity": "%s · Stage %s · %s days",
   "screen.tinkersnewlife.dragon_cards.health": "Health %s / %s",
