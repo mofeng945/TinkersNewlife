@@ -10,6 +10,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.network.NetworkEvent;
+import java.util.function.Supplier;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -27,6 +31,51 @@ public class DreadsteelHandler {
     private static final int WEAKNESS_DURATION = 5;
     private static final int BLINDNESS_DURATION = 4;
     private static final int WITHER_DURATION = 3;
+    private static final java.util.Map<java.util.UUID, Long> LAST_SLASH = new java.util.HashMap<>();
+
+    private static void launchFullCharge(net.minecraft.server.level.ServerPlayer player) {
+        if (!player.isAlive() || player.isSpectator() || player.isUsingItem()
+                || player.getAttackStrengthScale(.5f) <= .9f) return;
+        long now = player.level().getGameTime();
+        if (LAST_SLASH.getOrDefault(player.getUUID(), Long.MIN_VALUE) == now) return;
+        ToolStack tool = ToolHelper.getToolStack(player.getMainHandItem());
+        int level = ToolHelper.getActiveModifierLevel(tool, DREADSTEEL);
+        if (level <= 0) return;
+        float damage = tool.getStats().get(ToolStats.ATTACK_DAMAGE) * (1 + level * .1f);
+        float width = 1.2f + level * .3f;
+        float angle = (player.getRandom().nextFloat() * 2f - 1f) * 48f;
+        var slash = DreadsteelSlashEntity.singleSwing(player.level(), player, damage, PIERCING_BASE + level, width,
+                WEAKNESS_DURATION * 20, BLINDNESS_DURATION * 20, WITHER_DURATION * 20, angle);
+        if (player.level().addFreshEntity(slash)) {
+            LAST_SLASH.put(player.getUUID(), now);
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    net.minecraft.sounds.SoundEvents.TRIDENT_THROW, player.getSoundSource(), .9f, 1f);
+            player.resetAttackStrengthTicker();
+        }
+    }
+
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void onEmptySwing(PlayerInteractEvent.LeftClickEmpty event) {
+        if (!event.getLevel().isClientSide || !(event.getEntity() instanceof net.minecraft.client.player.LocalPlayer player)) return;
+        ToolStack tool = ToolHelper.getToolStack(player.getMainHandItem());
+        if (ToolHelper.getActiveModifierLevel(tool, DREADSTEEL) > 0) {
+            TinkersNewlife.CHANNEL.sendToServer(new EmptySwing());
+        }
+    }
+
+    public static final class EmptySwing {
+        public EmptySwing() {}
+        public EmptySwing(FriendlyByteBuf ignored) {}
+        public void encode(FriendlyByteBuf ignored) {}
+        public void handle(Supplier<NetworkEvent.Context> supplier) {
+            var context = supplier.get();
+            context.enqueueWork(() -> {
+                var sender = context.getSender();
+                if (sender != null) launchFullCharge(sender);
+            });
+            context.setPacketHandled(true);
+        }
+    }
 
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {

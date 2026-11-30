@@ -461,6 +461,10 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.content.modifier.SoulBodyModifier.Swing::encode,
                 com.mofengbaizhi.tinkersnewlife.content.modifier.SoulBodyModifier.Swing::new,
                 com.mofengbaizhi.tinkersnewlife.content.modifier.SoulBodyModifier.Swing::handle);
+        registerPacket(com.mofengbaizhi.tinkersnewlife.content.modifier.events.DreadsteelHandler.EmptySwing.class,
+                com.mofengbaizhi.tinkersnewlife.content.modifier.events.DreadsteelHandler.EmptySwing::encode,
+                com.mofengbaizhi.tinkersnewlife.content.modifier.events.DreadsteelHandler.EmptySwing::new,
+                com.mofengbaizhi.tinkersnewlife.content.modifier.events.DreadsteelHandler.EmptySwing::handle);
 
         registerClientPacket(com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection.Sync.class,
                 com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection.Sync::encode,
