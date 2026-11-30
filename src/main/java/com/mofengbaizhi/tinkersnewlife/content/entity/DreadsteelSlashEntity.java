@@ -43,6 +43,10 @@ public class DreadsteelSlashEntity extends Projectile {
             SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> SLASH_WIDTH =
             SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> BLADE_ANGLE =
+            SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> SWING_SLASH =
+            SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> BASE_ANGLE =
             SynchedEntityData.defineId(DreadsteelSlashEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> SLASH_SPEED =
@@ -93,6 +97,7 @@ public class DreadsteelSlashEntity extends Projectile {
         this.setPos(x, y, z);
         this.setDeltaMovement(lookVec.scale(speed));
         this.setBladeAngle(bladeAngle);
+        this.getEntityData().set(BLADE_ANGLE, bladeAngle);
         this.setYRot((float)(Math.atan2(lookVec.x, lookVec.z) * 180 / Math.PI));
         this.entityData.set(BASE_ANGLE, 0f);
 
@@ -110,6 +115,8 @@ public class DreadsteelSlashEntity extends Projectile {
         this.getEntityData().define(OWNER_UUID_STR, "");
         this.getEntityData().define(PIERCING_LEVEL, 0);
         this.getEntityData().define(SLASH_WIDTH, 1.0f);
+        this.getEntityData().define(BLADE_ANGLE, 0f);
+        this.getEntityData().define(SWING_SLASH, false);
         this.getEntityData().define(SLASH_SPEED, 1.0f);
         this.getEntityData().define(BASE_ANGLE, 0f);
         this.getEntityData().define(WEAKNESS_DURATION, 0);
@@ -130,18 +137,20 @@ public class DreadsteelSlashEntity extends Projectile {
     public int getPiercingLevel() { return this.getEntityData().get(PIERCING_LEVEL); }
     public void setSlashWidth(float width) { this.getEntityData().set(SLASH_WIDTH, width); }
     public float getSlashWidth() { return this.getEntityData().get(SLASH_WIDTH); }
+    public float bladeAngle() { return this.getEntityData().get(BLADE_ANGLE); }
+    public boolean isSwingSlash() { return this.getEntityData().get(SWING_SLASH); }
     public static DreadsteelSlashEntity singleSwing(Level level, LivingEntity attacker, float damage,
             int piercing, float width, int weakness, int blindness, int wither, float angle) {
         var entity = new DreadsteelSlashEntity(ModEntities.DREADSTEEL_SLASH.get(), level);
         entity.setOwner(attacker); entity.setDamage(damage); entity.setPiercingLevel(piercing);
         entity.setSlashWidth(width); entity.setSlashSpeed(1.65f);
         entity.setWeaknessDuration(weakness); entity.setBlindnessDuration(blindness); entity.setWitherDuration(wither);
-        entity.setBladeAngle(angle); entity.maxLife = 22;
+        entity.setBladeAngle(angle); entity.getEntityData().set(BLADE_ANGLE, angle);
+        entity.getEntityData().set(SWING_SLASH, true); entity.maxLife = SWING_LIFETIME;
         var forward = attacker.getLookAngle().normalize();
         var up = new Vec3(0, 1, 0);
         var right = forward.cross(up).normalize();
-        var normal = up.scale(Math.cos(Math.toRadians(angle))).add(right.scale(Math.sin(Math.toRadians(angle))));
-        var launch = forward.scale(1.55).add(normal.scale(.55)).normalize();
+        var launch = forward;
         var start = attacker.getEyePosition().add(forward.scale(1.15)).add(0, -.22, 0);
         entity.setPos(start.x, start.y, start.z); entity.setDeltaMovement(launch.scale(1.25));
         entity.setYRot(attacker.getYRot()); entity.setXRot(attacker.getXRot());
@@ -234,11 +243,15 @@ public class DreadsteelSlashEntity extends Projectile {
 
     public int trailSeed() { return getId() * 73471 + Float.floatToIntBits(getBladeAngle()); }
     public float trailRoll() { return trailRoll; }
-    public boolean isSwingSlash() { return false; }
     public float trailYaw(float partialTick) { return trailYaw; }
     public float trailPitch(float partialTick) { return trailPitch; }
     public float trailWidth() { return Math.max(.8f, getSlashWidth()); }
     public int trailAge() { return life; }
+
+    /** The visible crescent and its long wake extend far beyond the projectile hitbox. */
+    @Override public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(4.5); }
+
+    @Override public boolean shouldRenderAtSqrDistance(double distanceSqr) { return distanceSqr < 128.0 * 128.0; }
     public java.util.List<Vec3> trailPoints(float partial) {
         var points = new java.util.ArrayList<Vec3>();
         points.add(getPosition(partial));

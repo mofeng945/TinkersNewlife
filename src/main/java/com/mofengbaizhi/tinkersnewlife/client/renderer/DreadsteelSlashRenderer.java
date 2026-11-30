@@ -3,6 +3,7 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 import com.mofengbaizhi.tinkersnewlife.content.entity.DreadsteelSlashEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -21,13 +22,15 @@ import org.joml.Vector3f;
  */
 public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntity> {
     private static final ResourceLocation CORE =
-            new ResourceLocation("tinkersnewlife", "textures/entity/dreadsteel_oracle_spark.png");
+            new ResourceLocation(TinkersNewlife.MOD_ID, "textures/entity/soldier_slash.png");
     private static final ResourceLocation TRAIL =
-            new ResourceLocation("tinkersnewlife", "textures/entity/dreadsteel_oracle_aurora_trail.png");
+            new ResourceLocation(TinkersNewlife.MOD_ID, "textures/entity/dreadsteel_oracle_aurora_trail.png");
+    private static final RenderType BLADE_TYPE = RenderType.entityTranslucentEmissive(CORE);
+    private static final RenderType WAKE_TYPE = RenderType.entityTranslucentEmissive(TRAIL);
     /** Half of the crescent's opening angle, in degrees. */
     private static final double SPAN = 76.0;
     /** Keeps the crescent from turning into an invisible edge-on line. */
-    private static final double TILT = 22.0;
+    private static final double TILT = 55.0;
     private static final int SEGMENTS = 24;
     private static final int TRAIL_STEPS = 18;
 
@@ -45,32 +48,34 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
         Vec3 motion = entity.getDeltaMovement();
         Vec3 dir = motion.lengthSqr() < 1e-8 ? new Vec3(0, 0, 1) : motion.normalize();
         Vec3 up = new Vec3(0, 1, 0);
-        Vec3 perp = up.subtract(dir.scale(up.dot(dir)));
-        if (perp.lengthSqr() < 1e-6) perp = new Vec3(1, 0, 0).subtract(dir.scale(dir.x));
-        perp = perp.normalize();
-        // Random roll around the flight axis gives each swing its own cutting plane.
-        double roll = Math.toRadians(entity.trailRoll());
-        Vec3 rolled = perp.scale(Math.cos(roll)).add(dir.cross(perp).scale(Math.sin(roll))).normalize();
-        double tilt = Math.toRadians(TILT);
-        Vec3 u = dir.scale(Math.cos(tilt)).add(rolled.scale(Math.sin(tilt))).normalize();
+        Vec3 perpendicular = up.subtract(dir.scale(up.dot(dir)));
+        if (perpendicular.lengthSqr() < 1e-6) perpendicular = new Vec3(1, 0, 0).subtract(dir.scale(dir.x));
+        perpendicular = perpendicular.normalize();
+        // Randomly rotate the crescent plane about the flight axis; the projectile stays on aim.
+        double roll = Math.toRadians(entity.bladeAngle());
+        Vec3 tiltedUp = perpendicular.scale(Math.cos(roll)).add(dir.cross(perpendicular).scale(Math.sin(roll))).normalize();
+        Vec3 u = dir.scale(Math.cos(Math.toRadians(TILT))).add(tiltedUp.scale(Math.sin(Math.toRadians(TILT)))).normalize();
         Vec3 v = dir.cross(u).normalize();
 
-        float radius = 1.15f * Math.max(.7f, entity.trailWidth());
+        float radius = 1.5f * Math.max(.7f, entity.trailWidth());
         Vec3 anchor = entity.getPosition(partial);
 
         pose.pushPose();
         try {
             pose.translate(anchor.x - entity.getX(), anchor.y - entity.getY(), anchor.z - entity.getZ());
             Matrix4f m = pose.last().pose();
-            blade(buffers.getBuffer(RenderType.entityTranslucentEmissive(CORE)), m, u, v, radius, fade);
-            wake(buffers.getBuffer(RenderType.entityTranslucentEmissive(TRAIL)), m, dir, u, v, radius, fade);
+            Minecraft.getInstance().getTextureManager().bindForSetup(CORE);
+            blade(buffers.getBuffer(BLADE_TYPE), m, anchor, u, v, radius, fade);
+            Minecraft.getInstance().getTextureManager().bindForSetup(TRAIL);
+            wake(buffers.getBuffer(WAKE_TYPE), m, dir, u, v, radius, fade);
         } finally {
             pose.popPose();
         }
         super.render(entity, yaw, partial, pose, buffers, light);
     }
 
-    private static void blade(VertexConsumer out, Matrix4f m, Vec3 u, Vec3 v, float radius, float fade) {
+    private static void blade(VertexConsumer out, Matrix4f m, Vec3 anchor, Vec3 u, Vec3 v,
+                              float radius, float fade) {
         float half = (float) Math.toRadians(SPAN);
         for (int i = 0; i < SEGMENTS; i++) {
             double a0 = -half + 2 * half * i / SEGMENTS;
@@ -82,10 +87,10 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
             Vec3 inner0 = u.scale(Math.cos(a0) * radius).add(v.scale(Math.sin(a0) * radius));
             Vec3 inner1 = u.scale(Math.cos(a1) * radius).add(v.scale(Math.sin(a1) * radius));
             Vec3 edge0 = inner0.add(u.scale(w0)), edge1 = inner1.add(u.scale(w1));
-            vertex(out, m, edge0, 255, 238, 255, fade * .95f);
-            vertex(out, m, edge1, 255, 238, 255, fade * .95f);
-            vertex(out, m, inner1, 186, 60, 246, fade * .90f);
-            vertex(out, m, inner0, 148, 22, 214, fade * .85f);
+            emit(out, m, edge0, anchor, 255, 238, 255, fade * .95f, t0, 1f);
+            emit(out, m, edge1, anchor, 255, 238, 255, fade * .95f, t1, 1f);
+            emit(out, m, inner1, anchor, 186, 60, 246, fade * .90f, t1, 0f);
+            emit(out, m, inner0, anchor, 148, 22, 214, fade * .85f, t0, 0f);
         }
     }
 
@@ -101,10 +106,10 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
             Vec3 back0 = dir.scale(-length * t0), back1 = dir.scale(-length * t1);
             Vec3 l0 = back0.subtract(v.scale(w0)), r0 = back0.add(v.scale(w0));
             Vec3 l1 = back1.subtract(v.scale(w1)), r1 = back1.add(v.scale(w1));
-            vertex(out, m, l0, 255, 226, 255, a0);
-            vertex(out, m, r0, 255, 226, 255, a0);
-            vertex(out, m, r1, 214, 120, 255, a1);
-            vertex(out, m, l1, 214, 120, 255, a1);
+            emit(out, m, l0, Vec3.ZERO, 255, 255, 255, a0, t0, 0f);
+            emit(out, m, r0, Vec3.ZERO, 255, 255, 255, a0, t0, 1f);
+            emit(out, m, r1, Vec3.ZERO, 255, 255, 255, a1, t1, 1f);
+            emit(out, m, l1, Vec3.ZERO, 255, 255, 255, a1, t1, 0f);
         }
     }
 
@@ -112,13 +117,11 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
         return (float) Math.pow(Math.sin(Math.PI * Mth.clamp(t, 0f, 1f)), .55);
     }
 
-    private static void vertex(VertexConsumer out, Matrix4f m, Vec3 p, int r, int g, int b, float alpha) {
-        out.vertex(m, (float) p.x, (float) p.y, (float) p.z)
-                .color(r, g, b, (int) (Mth.clamp(alpha, 0f, 1f) * 255))
-                .uv(0, 0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY)
-                .uv2(15728880)
-                .normal(0, 1, 0)
-                .endVertex();
+    private static void emit(VertexConsumer out, Matrix4f m, Vec3 world, Vec3 anchor,
+                             int r, int g, int b, float alpha, float u, float v) {
+        out.vertex(m, (float)(world.x-anchor.x), (float)(world.y-anchor.y), (float)(world.z-anchor.z))
+                .color(r, g, b, (int)(Mth.clamp(alpha, 0f, 1f)*255))
+                .uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880)
+                .normal(0, 0, 1).endVertex();
     }
 }
