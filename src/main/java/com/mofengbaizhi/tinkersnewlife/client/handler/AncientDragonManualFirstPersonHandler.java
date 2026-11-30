@@ -35,7 +35,34 @@ public final class AncientDragonManualFirstPersonHandler {
         return new ReadingPose(0, -.10f * ease, 0, -8 * ease, 0, 0, .7f * ease);
     };
 
+    private static LocalPlayer reader;
+    private static int readySince, openingTick;
+    private static boolean held, openingStarted, rustled;
+
     private AncientDragonManualFirstPersonHandler() {}
+
+    @SubscribeEvent
+    public static void trackEquip(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
+        var player = Minecraft.getInstance().player;
+        boolean eligible = player != null && player.getOffhandItem().isEmpty()
+                && player.getMainHandItem().is(ModItems.ANCIENT_DRAGON_TAMING_MANUAL.get());
+        if (player != reader || eligible != held) {
+            reader = player;
+            held = eligible;
+            openingStarted = rustled = false;
+        }
+        if (eligible && openingStarted && !rustled && player.tickCount - openingTick >= 4) {
+            rustled = true;
+            player.playSound(net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, .8f, 1f);
+            if (eligible) readySince = player.tickCount;
+        }
+    }
+
+    private static float smooth(float t) {
+        t = Mth.clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
 
     @FunctionalInterface
     public interface PoseProvider {
@@ -71,6 +98,15 @@ public final class AncientDragonManualFirstPersonHandler {
         float pageHeight = twoHands ? 0.88f : 0.51f;
         float pageWidth = pageHeight * ASPECT;
         ReadingPose animation = poseProvider.sample(player, hand, event.getPartialTick());
+        float opening = 1f;
+        if (twoHands && player == reader && held) {
+            if (!openingStarted && (equip < .25f || player.tickCount - readySince >= 8)) {
+                openingTick = player.tickCount;
+                openingStarted = true;
+            }
+            opening = openingStarted ? Mth.clamp((player.tickCount - openingTick + event.getPartialTick()) / 22f, 0, 1) : 0;
+        }
+        float fold = (1 - smooth((opening - .16f) / .57f)) * 178f;
 
         event.setCanceled(true);
         PoseStack pose = event.getPoseStack();
@@ -97,11 +133,19 @@ public final class AncientDragonManualFirstPersonHandler {
 
             if (!player.isInvisible() && minecraft.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer) {
                 Quaternionf backToHandSpace = new Quaternionf(pageRotation).conjugate();
-                renderGrip(event, player, renderer, arm, pageWidth, pageHeight, 0, backToHandSpace);
-                if (twoHands) renderGrip(event, player, renderer, arm.getOpposite(), pageWidth, pageHeight,
-                        Mth.clamp(animation.supportHandLift(), 0, 1), backToHandSpace);
+                if (twoHands && opening < 1f) {
+                    renderGrip(event, player, renderer, HumanoidArm.LEFT, pageWidth, pageHeight, 0, backToHandSpace);
+                    float reach = smooth(opening / .16f) * (1 - smooth((opening - .73f) / .27f));
+                    renderGrip(event, player, renderer, HumanoidArm.RIGHT, pageWidth, pageHeight, 0, backToHandSpace,
+                            reach * (pageHeight * .48f + pageHeight * .5f * Mth.cos(fold * Mth.DEG_TO_RAD)),
+                            reach * (.08f + pageHeight * .5f * Mth.sin(fold * Mth.DEG_TO_RAD)));
+                } else {
+                    renderGrip(event, player, renderer, arm, pageWidth, pageHeight, 0, backToHandSpace);
+                    if (twoHands) renderGrip(event, player, renderer, arm.getOpposite(), pageWidth, pageHeight,
+                            Mth.clamp(animation.supportHandLift(), 0, 1), backToHandSpace);
+                }
             }
-            renderPage(event, pageWidth, pageHeight);
+            renderPage(event, pageWidth, pageHeight, fold);
         } finally {
             pose.popPose();
         }
@@ -109,12 +153,18 @@ public final class AncientDragonManualFirstPersonHandler {
 
     private static void renderGrip(RenderHandEvent event, LocalPlayer player, PlayerRenderer renderer,
                                    HumanoidArm arm, float width, float height, float lift, Quaternionf backToHandSpace) {
+        renderGrip(event, player, renderer, arm, width, height, lift, backToHandSpace, 0, 0);
+    }
+
+    private static void renderGrip(RenderHandEvent event, LocalPlayer player, PlayerRenderer renderer,
+                                   HumanoidArm arm, float width, float height, float lift, Quaternionf backToHandSpace,
+                                   float offsetY, float offsetZ) {
         float side = arm == HumanoidArm.RIGHT ? 1 : -1;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         try {
             // Grip just outside the torn lower corners; keep the wrist behind the writing surface.
-            pose.translate(side * (width * .5f + .045f), -height * .48f, -.055f);
+            pose.translate(side * (width * .5f + .045f), -height * .48f + offsetY, -.055f + offsetZ);
             pose.mulPose(backToHandSpace);
             pose.translate(side * -lift * .07f, lift * .22f, lift * .27f);
             pose.mulPose(new Quaternionf().rotationTo(0, -1, 0, side * .25f, -.45f - lift * .25f, .86f));
@@ -126,15 +176,24 @@ public final class AncientDragonManualFirstPersonHandler {
         }
     }
 
-    private static void renderPage(RenderHandEvent event, float width, float height) {
-        // Same vertex format as the vanilla map background. Transparent torn edges write no depth.
+    private static void renderPage(RenderHandEvent event, float width, float height, float fold) {
+        var pose = event.getPoseStack();
+        float x = width * .5f, y = height * .5f;
+        quad(event, x, 0, -y, .5f, 1, 255);
+        pose.pushPose();
+        try {
+            pose.mulPose(Axis.XP.rotationDegrees(fold));
+            quad(event, x, y, 0, 0, .5f, fold > 90 ? 185 : 255);
+        } finally { pose.popPose(); }
+    }
+
+    private static void quad(RenderHandEvent event, float x, float top, float bottom, float uTop, float uBottom, int shade) {
         VertexConsumer vertices = event.getMultiBufferSource().getBuffer(RenderType.text(PAGE));
         Matrix4f matrix = event.getPoseStack().last().pose();
         int light = event.getPackedLight();
-        float x = width * .5f, y = height * .5f;
-        vertices.vertex(matrix, -x,  y, 0).color(255, 255, 255, 255).uv(0, 0).uv2(light).endVertex();
-        vertices.vertex(matrix, -x, -y, 0).color(255, 255, 255, 255).uv(0, 1).uv2(light).endVertex();
-        vertices.vertex(matrix,  x, -y, 0).color(255, 255, 255, 255).uv(1, 1).uv2(light).endVertex();
-        vertices.vertex(matrix,  x,  y, 0).color(255, 255, 255, 255).uv(1, 0).uv2(light).endVertex();
+        vertices.vertex(matrix, -x, top, 0).color(shade, shade, shade, 255).uv(0, uTop).uv2(light).endVertex();
+        vertices.vertex(matrix, -x, bottom, 0).color(shade, shade, shade, 255).uv(0, uBottom).uv2(light).endVertex();
+        vertices.vertex(matrix, x, bottom, 0).color(shade, shade, shade, 255).uv(1, uBottom).uv2(light).endVertex();
+        vertices.vertex(matrix, x, top, 0).color(shade, shade, shade, 255).uv(1, uTop).uv2(light).endVertex();
     }
 }
