@@ -50,12 +50,12 @@ public final class DragonStaffSouls {
         queue.add(new Overlay(stack, captured, view));
     }
 
-    public static void flushHand(MultiBufferSource.BufferSource buffers) { flush(HAND, buffers); }
+    public static void flushHand() { flush(HAND); }
 
     @net.minecraftforge.eventbus.api.SubscribeEvent
     public static void afterEntities(net.minecraftforge.client.event.RenderLevelStageEvent event) {
         if (event.getStage() == net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
-            flush(WORLD, Minecraft.getInstance().renderBuffers().bufferSource());
+            flush(WORLD);
         }
     }
 
@@ -64,12 +64,19 @@ public final class DragonStaffSouls {
         if (event.phase == net.minecraftforge.event.TickEvent.Phase.END) { WORLD.clear(); HAND.clear(); }
     }
 
-    private static void flush(java.util.List<Overlay> queue, MultiBufferSource.BufferSource buffers) {
+    private static final class OverlayBuffers {
+        static final MultiBufferSource.BufferSource INSTANCE = MultiBufferSource.immediate(new BufferBuilder(4096));
+    }
+
+    private static void flush(java.util.List<Overlay> queue) {
         if (queue.isEmpty()) return;
+        var effects = OverlayBuffers.INSTANCE;
         try {
-            for (var overlay : queue) render(overlay.stack(), overlay.view(), overlay.pose(), buffers);
-            buffers.endBatch(LIGHT);
-        } finally { queue.clear(); }
+            for (var overlay : queue) render(overlay.stack(), overlay.view(), overlay.pose(), effects);
+        } finally {
+            queue.clear();
+            effects.endBatch();
+        }
     }
 
     private static void render(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers) {
@@ -106,8 +113,12 @@ public final class DragonStaffSouls {
             double a = time * .11 + i * Math.PI * 2 / total;
             int opacity = i == count ? (int)(125 * (1 - lossAge / 30)) : bright ? 245 : 168;
             // Orbit the iron collar at the neck, outside the skull and the upper mounting wrap.
-            orb(vertices, matrix, 7.92 + 3.65 * Math.cos(a), 21.93 + .12 * Math.sin(a * 2), 8 + 3.65 * Math.sin(a),
-                    bright ? .46 : .35, bright ? COLORS[kind] : (COLORS[kind] & 0xfcfcfc) >> 2, opacity);
+            double x = 7.92 + 3.65 * Math.cos(a), y = 21.93 + .12 * Math.sin(a * 2), z = 8 + 3.65 * Math.sin(a);
+            if (!bright || !chargeModel(kind, pose, buffers, x, y, z, time + i * 3)) {
+                orb(buffers.getBuffer(LIGHT), matrix, x, y, z, bright ? .46 : .35,
+                        bright ? COLORS[kind] : (COLORS[kind] & 0xfcfcfc) >> 2, opacity);
+            }
+            vertices = buffers.getBuffer(LIGHT);
         }
         for (int side : new int[]{-1, 1}) for (int kind = 0; kind < 3; ++kind) {
             if ((mask & (1 << kind)) == 0) continue;
@@ -116,6 +127,7 @@ public final class DragonStaffSouls {
             double x = 6.85 + (kind - 1) * .30, z = 8 + side * 2.24;
             int color = COLORS[kind];
             orb(vertices, matrix, x, 26.4, z, .23 + pulse * .10, color, (int)(110 + pulse * 135));
+            if (full) ribbon(vertices, matrix, x, 26.4, z, side, kind, color, time);
             for (int spark = 0; spark < (full ? 6 : 2); spark++) {
                 double p = (time * .09 + spark / (full ? 6.0 : 2.0)) % 1;
                 double dx = Math.sin(time * .3 + spark * 2) * p * .8;
@@ -127,6 +139,69 @@ public final class DragonStaffSouls {
                     triangle(vertices, matrix, color, 230, x, 26.4, z, x+dx, y+.16, z+dz, x+dx+.10, y-.03, z+dz);
                 } else orb(vertices, matrix, x + dx, y, z + dz, (kind == 0 ? .25 : .16) * (1 - .7 * p), color, (int)(225 * (1 - p)));
             }
+        }
+    }
+
+    private static final net.minecraft.resources.ResourceLocation ICE = new net.minecraft.resources.ResourceLocation("iceandfire", "dragon_ice");
+    private static final net.minecraft.resources.ResourceLocation CORE = new net.minecraft.resources.ResourceLocation("iceandfire", "textures/models/lightningdragon/charge_core.png");
+    private static final net.minecraft.resources.ResourceLocation SHELL = new net.minecraft.resources.ResourceLocation("iceandfire", "textures/models/lightningdragon/charge.png");
+
+    private static final class LightningModel {
+        static final net.minecraft.client.model.Model INSTANCE = load();
+        private static net.minecraft.client.model.Model load() {
+            try {
+                return (net.minecraft.client.model.Model) Class.forName("com.github.alexthe666.iceandfire.client.model.ModelDreadLichSkull")
+                        .getConstructor().newInstance();
+            } catch (ReflectiveOperationException | LinkageError | ClassCastException unavailable) {
+                return null;
+            }
+        }
+    }
+
+    private static boolean chargeModel(int kind, PoseStack pose, MultiBufferSource buffers,
+                                       double x, double y, double z, double time) {
+        var mc = Minecraft.getInstance();
+        var block = kind == 0 ? net.minecraft.world.level.block.Blocks.MAGMA_BLOCK
+                : kind == 1 ? net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(ICE) : null;
+        if (kind != 2 && (block == null || block == net.minecraft.world.level.block.Blocks.AIR)
+                || kind == 2 && LightningModel.INSTANCE == null) return false;
+        int light = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
+        int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        pose.pushPose();
+        try {
+            pose.translate(x / 16, y / 16, z / 16);
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float)(time * 9 % 360)));
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(23));
+            if (kind != 2) {
+                pose.scale(.065f, .065f, .065f);
+                pose.translate(-.5, -.5, -.5);
+                mc.getBlockRenderer().renderSingleBlock(block.defaultBlockState(), pose, buffers, light, overlay);
+            } else {
+                pose.scale(.115f, .115f, .115f);
+                pose.translate(0, .25, 0);
+                LightningModel.INSTANCE.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(CORE)),
+                        light, overlay, 1, 1, 1, .92f);
+                pose.scale(1.18f, 1.18f, 1.18f);
+                LightningModel.INSTANCE.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(SHELL)),
+                        light, overlay, 1, 1, 1, .46f);
+            }
+        } finally { pose.popPose(); }
+        return true;
+    }
+
+    private static void ribbon(VertexConsumer v, Matrix4f m, double x, double y, double z, int side,
+                               int kind, int color, double time) {
+        for (int i = 0; i < 12; i++) {
+            double a = i / 12.0, b = (i + 1) / 12.0;
+            double ax = x - a * 3.2 + Math.sin(time * .32 - a * 8 + kind) * a * .55;
+            double bx = x - b * 3.2 + Math.sin(time * .32 - b * 8 + kind) * b * .55;
+            double ay = y + a * (kind == 0 ? 1.9 : kind == 1 ? -.6 : .8);
+            double by = y + b * (kind == 0 ? 1.9 : kind == 1 ? -.6 : .8);
+            double az = z + side * a * 2.4, bz = z + side * b * 2.4;
+            double aw = .18 * (1 - a), bw = .18 * (1 - b);
+            int aa = (int)(208 * (1 - a)), ba = (int)(208 * (1 - b));
+            vertex(v,m,color,aa,ax,ay-aw,az); vertex(v,m,color,ba,bx,by-bw,bz);
+            vertex(v,m,color,ba,bx,by+bw,bz); vertex(v,m,color,aa,ax,ay+aw,az);
         }
     }
 

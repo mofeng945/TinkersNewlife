@@ -15,6 +15,6 @@ abstract class DragonStaffSoulHandMixin {
     @Inject(method = {"renderHandsWithItems", "m_109314_"}, at = @At("RETURN"), remap = false, require = 1)
     private void tnl$drawSoulOverlay(float partialTick, PoseStack pose, MultiBufferSource.BufferSource buffers,
                                      LocalPlayer player, int light, CallbackInfo ci) {
-        DragonStaffSouls.flushHand(buffers);
+        DragonStaffSouls.flushHand();
     }
 }
