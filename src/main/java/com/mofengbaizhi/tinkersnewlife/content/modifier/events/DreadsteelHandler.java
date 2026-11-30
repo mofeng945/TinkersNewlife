@@ -12,6 +12,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
@@ -27,6 +28,23 @@ public class DreadsteelHandler {
     private static final int WEAKNESS_DURATION = 5;
     private static final int BLINDNESS_DURATION = 4;
     private static final int WITHER_DURATION = 3;
+
+    @SubscribeEvent
+    public static void onMeleeSwing(AttackEntityEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+                || !(event.getTarget() instanceof LivingEntity target) || target == player
+                || player.getAttackStrengthScale(0f) < .99f) return;
+        ToolStack tool = ToolHelper.getToolStack(player.getMainHandItem());
+        if (tool == null) return;
+        int level = ToolHelper.getActiveModifierLevel(tool, DREADSTEEL);
+        if (level <= 0) return;
+        float damage = tool.getStats().get(ToolStats.ATTACK_DAMAGE) * (1 + level * .1f);
+        float width = 1.2f + level * .3f;
+        float angle = (player.getRandom().nextFloat() * 2f - 1f) * 48f;
+        var slash = DreadsteelSlashEntity.singleSwing(player.level(), player, damage, PIERCING_BASE + level, width,
+                WEAKNESS_DURATION * 20, BLINDNESS_DURATION * 20, WITHER_DURATION * 20, angle);
+        player.level().addFreshEntity(slash);
+    }
 
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
@@ -63,11 +81,6 @@ public class DreadsteelHandler {
         float damage = weaponDamage * (1 + level * 0.1f);
         int piercing = PIERCING_BASE + level;
         float width = 1.2f + level * 0.3f;
-        float bladeAngle = (attacker.getRandom().nextFloat() * 2f - 1f) * 48f;
-        var slash = DreadsteelSlashEntity.singleSwing(attacker.level(), attacker, damage, piercing, width,
-                WEAKNESS_DURATION * 20, BLINDNESS_DURATION * 20, WITHER_DURATION * 20, bladeAngle);
-        attacker.level().addFreshEntity(slash);
-
         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, WEAKNESS_DURATION * 20, 1));
         target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLINDNESS_DURATION * 20, 0));
         target.addEffect(new MobEffectInstance(MobEffects.WITHER, WITHER_DURATION * 20, 1));
