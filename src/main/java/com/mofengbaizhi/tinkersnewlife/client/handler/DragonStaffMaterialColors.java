@@ -86,7 +86,8 @@ public final class DragonStaffMaterialColors {
                 List<BakedModel> wooden() {
                     if (wooden == null) {
                         var wood = MaterialVariantId.parse("tconstruct:wood");
-                        var ids = List.of(wood, wood, wood);
+                        var ids = List.of(MaterialVariantId.parse("tinkersnewlife:dragonbone"), wood,
+                                MaterialVariantId.parse("tconstruct:iron"));
                         wooden = java.util.stream.IntStream.range(0, 3)
                                 .mapToObj(slot -> make(ids, ItemOverrides.EMPTY, slot)).toList();
                     }

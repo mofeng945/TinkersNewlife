@@ -1,0 +1,14 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "iceandfire" }],
+  "parent": "tinkersnewlife:achievements/root",
+  "display": {
+    "icon": { "item": "tinkersnewlife:ancient_dragon_taming_manual" },
+    "title": { "translate": "advancements.tinkersnewlife.dragon_taming_start.title" },
+    "description": { "translate": "advancements.tinkersnewlife.dragon_taming_start.description" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": { "unlock": { "trigger": "minecraft:impossible" } }
+}

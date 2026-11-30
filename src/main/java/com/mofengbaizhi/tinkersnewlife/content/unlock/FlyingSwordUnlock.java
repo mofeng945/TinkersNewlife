@@ -37,13 +37,16 @@ public final class FlyingSwordUnlock {
     private FlyingSwordUnlock() {}
 
     public static boolean isUnlocked(Player player) { return has(player, Manual.FLYING_SWORD); }
-    public static boolean canTameDragons(Player player) { return has(player, Manual.DRAGON_STAFF); }
+    public static boolean canTameDragons(Player player) {
+        return com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader.isIceAndFire()
+                && has(player, Manual.DRAGON_STAFF);
+    }
 
     public static boolean canAssemble(Player player, Item item) {
         if (item == ModItems.FLYING_SWORD.get()) return has(player, Manual.FLYING_SWORD);
         if (item == ModItems.TANG_HENG_DAO.get()) return has(player, Manual.TANG_HENG_DAO);
         if (item == ModItems.LONG_SHORT_BLADE.get()) return has(player, Manual.LONG_SHORT_BLADE);
-        if (item == ModItems.DRAGON_STAFF.get()) return has(player, Manual.DRAGON_STAFF);
+        if (item == ModItems.DRAGON_STAFF.get()) return canTameDragons(player);
         return true;
     }
 
@@ -53,7 +56,7 @@ public final class FlyingSwordUnlock {
             case "flying_sword" -> has(player, Manual.FLYING_SWORD);
             case "tang_heng_dao" -> has(player, Manual.TANG_HENG_DAO);
             case "long_short_blade" -> has(player, Manual.LONG_SHORT_BLADE);
-            case "dragon_staff" -> has(player, Manual.DRAGON_STAFF);
+            case "dragon_staff" -> canTameDragons(player);
             default -> true;
         };
     }
