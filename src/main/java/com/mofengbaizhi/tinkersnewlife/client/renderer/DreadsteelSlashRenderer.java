@@ -65,7 +65,11 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
             pose.translate(anchor.x - entity.getX(), anchor.y - entity.getY(), anchor.z - entity.getZ());
             Matrix4f m = pose.last().pose();
             Minecraft.getInstance().getTextureManager().bindForSetup(CORE);
-            blade(buffers.getBuffer(BLADE_TYPE), m, anchor, u, v, radius, fade);
+            VertexConsumer blade = buffers.getBuffer(BLADE_TYPE);
+            // Layer a soft magenta halo, saturated body and white-hot inner edge.
+            blade(blade, m, anchor, u, v, radius * 1.13f, fade * .30f);
+            blade(blade, m, anchor, u, v, radius, fade);
+            blade(blade, m, anchor, u, v, radius * .80f, fade * .72f);
             Minecraft.getInstance().getTextureManager().bindForSetup(TRAIL);
             wake(buffers.getBuffer(WAKE_TYPE), m, dir, u, v, radius, fade);
         } finally {
@@ -87,10 +91,10 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
             Vec3 inner0 = u.scale(Math.cos(a0) * radius).add(v.scale(Math.sin(a0) * radius));
             Vec3 inner1 = u.scale(Math.cos(a1) * radius).add(v.scale(Math.sin(a1) * radius));
             Vec3 edge0 = inner0.add(u.scale(w0)), edge1 = inner1.add(u.scale(w1));
-            emit(out, m, edge0, anchor, 255, 238, 255, fade * .95f, t0, 1f);
-            emit(out, m, edge1, anchor, 255, 238, 255, fade * .95f, t1, 1f);
-            emit(out, m, inner1, anchor, 186, 60, 246, fade * .90f, t1, 0f);
-            emit(out, m, inner0, anchor, 148, 22, 214, fade * .85f, t0, 0f);
+            emit(out, m, edge0, anchor, 255, 255, 255, fade * .98f, t0, 1f);
+            emit(out, m, edge1, anchor, 255, 255, 255, fade * .98f, t1, 1f);
+            emit(out, m, inner1, anchor, 255, 90, 255, fade * .96f, t1, 0f);
+            emit(out, m, inner0, anchor, 180, 24, 255, fade * .92f, t0, 0f);
         }
     }
 
@@ -98,11 +102,11 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
                              float radius, float fade) {
         // The wake is as wide as the crescent's chord and fades out behind it.
         float halfWidth = radius * (float) Math.sin(Math.toRadians(SPAN));
-        float length = 2.4f * radius;
+        float length = 3.4f;
         for (int i = 0; i < TRAIL_STEPS; i++) {
             float t0 = i / (float) TRAIL_STEPS, t1 = (i + 1) / (float) TRAIL_STEPS;
             float w0 = halfWidth * (1f - t0) * .92f, w1 = halfWidth * (1f - t1) * .92f;
-            float a0 = fade * (1f - t0) * .55f, a1 = fade * (1f - t1) * .55f;
+            float a0 = fade * (1f - t0) * .90f, a1 = fade * (1f - t1) * .90f;
             Vec3 back0 = dir.scale(-length * t0), back1 = dir.scale(-length * t1);
             Vec3 l0 = back0.subtract(v.scale(w0)), r0 = back0.add(v.scale(w0));
             Vec3 l1 = back1.subtract(v.scale(w1)), r1 = back1.add(v.scale(w1));
@@ -110,6 +114,11 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
             emit(out, m, r0, Vec3.ZERO, 255, 255, 255, a0, t0, 1f);
             emit(out, m, r1, Vec3.ZERO, 255, 255, 255, a1, t1, 1f);
             emit(out, m, l1, Vec3.ZERO, 255, 255, 255, a1, t1, 0f);
+            float coreW0 = w0 * .18f, coreW1 = w1 * .18f;
+            emit(out, m, back0.subtract(v.scale(coreW0)), Vec3.ZERO, 255, 255, 255, a0 * .75f, t0, .42f);
+            emit(out, m, back0.add(v.scale(coreW0)), Vec3.ZERO, 255, 255, 255, a0 * .75f, t0, .58f);
+            emit(out, m, back1.add(v.scale(coreW1)), Vec3.ZERO, 255, 255, 255, a1 * .75f, t1, .58f);
+            emit(out, m, back1.subtract(v.scale(coreW1)), Vec3.ZERO, 255, 255, 255, a1 * .75f, t1, .42f);
         }
     }
 

@@ -63,7 +63,7 @@ public class DreadsteelSlashEntity extends Projectile {
     /** 每道弧光的寿命（tick ✓ 与唐横刀一致） */
     private static final int ARC_LIFE_TICKS = 5;
     /** 每几 tick 挥出一道弧光 ✓（2 ⇒ 剑气飞过时留下一串 ✓ 不糊） */
-    public static final int SWING_LIFETIME = 12;
+    public static final int SWING_LIFETIME = 40;
     private float trailPitch, trailYaw, trailRoll;
 
     private int life = 0;
@@ -72,7 +72,9 @@ public class DreadsteelSlashEntity extends Projectile {
     private final java.util.ArrayDeque<Vec3> trail = new java.util.ArrayDeque<>();
     private final net.minecraft.core.BlockPos.MutableBlockPos groundProbe = new net.minecraft.core.BlockPos.MutableBlockPos();
     private int maxLife = 120;
+    private double travelled;
     private final Set<UUID> hitEntities = new HashSet<>();
+    private static final double SWING_MAX_RANGE = 32.0;
 
     public DreadsteelSlashEntity(EntityType<? extends Projectile> entityType, Level level) {
         super(entityType, level);
@@ -181,31 +183,27 @@ public class DreadsteelSlashEntity extends Projectile {
             return;
         }
         life++;
-        if (life > maxLife) { this.discard(); return; }
-
-        // §826 沿飞行轨迹挥出刀光 ✓（用户口径：改成唐横刀那种弧光样式 ✓）
-
-        if (isSwingSlash()) {
-            this.setYRot(this.getYRot() + 42f);
-            this.setXRot(this.getXRot() + 31f);
-            trailRoll += 57f;
-        }
+        if (life > maxLife || (isSwingSlash() && travelled >= SWING_MAX_RANGE)) { this.discard(); return; }
 
         Vec3 motion = this.getDeltaMovement();
         Vec3 currentPos = this.position();
-        Vec3 nextPos = currentPos.add(motion);
+        double step = motion.length();
+        if (isSwingSlash()) step = Math.min(step, SWING_MAX_RANGE - travelled);
+        Vec3 delta = motion.lengthSqr() < 1.0e-8 ? Vec3.ZERO : motion.normalize().scale(step);
+        Vec3 nextPos = currentPos.add(delta);
         float width = this.getSlashWidth();
 
-        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
-                this.level(), this, currentPos, nextPos,
-                this.getBoundingBox().expandTowards(motion).inflate(width * 1.5),
-                entity -> entity instanceof LivingEntity && entity != this.getOwner()
-        );
-
-        if (entityHit != null) {
-            this.onHit(entityHit);
-            if (hitEntities.size() > this.getPiercingLevel()) {
-                this.discard(); return;
+        if (isSwingSlash()) {
+            hitInsideCrescent(currentPos, nextPos);
+        } else {
+            EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
+                    this.level(), this, currentPos, nextPos,
+                    this.getBoundingBox().expandTowards(delta).inflate(width * 1.5),
+                    entity -> entity instanceof LivingEntity && entity != this.getOwner()
+            );
+            if (entityHit != null) {
+                this.onHit(entityHit);
+                if (hitEntities.size() > this.getPiercingLevel()) { this.discard(); return; }
             }
         }
 
@@ -213,14 +211,16 @@ public class DreadsteelSlashEntity extends Projectile {
                 currentPos, nextPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this
         );
         BlockHitResult blockHit = this.level().clip(clipContext);
-        if (blockHit.getType() != HitResult.Type.MISS) {
-            this.onHit(blockHit);
-            this.discard(); return;
-        }
+        if (blockHit.getType() != HitResult.Type.MISS) { this.onHit(blockHit); this.discard(); return; }
 
         this.setPos(nextPos.x, nextPos.y, nextPos.z);
-        this.setDeltaMovement(motion.scale(0.99));
-        if (motion.length() < 0.01) this.discard();
+        if (isSwingSlash()) {
+            travelled += step;
+            this.entityData.set(SLASH_SPEED, (float)travelled);
+        } else {
+            this.setDeltaMovement(motion.scale(0.99));
+            if (motion.length() < 0.01) this.discard();
+        }
     }
 
     /**
@@ -281,6 +281,58 @@ public class DreadsteelSlashEntity extends Projectile {
         }
         return points;
     }
+    private void hitInsideCrescent(Vec3 start, Vec3 end) {
+        Vec3 direction = getDeltaMovement().normalize();
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 perpendicular = up.subtract(direction.scale(up.dot(direction)));
+        if (perpendicular.lengthSqr() < 1.0e-6) perpendicular = new Vec3(1, 0, 0).subtract(direction.scale(direction.x));
+        perpendicular = perpendicular.normalize();
+        double roll = Math.toRadians(bladeAngle());
+        Vec3 rolled = perpendicular.scale(Math.cos(roll)).add(direction.cross(perpendicular).scale(Math.sin(roll))).normalize();
+        double tilt = Math.toRadians(55);
+        Vec3 axisU = direction.scale(Math.cos(tilt)).add(rolled.scale(Math.sin(tilt))).normalize();
+        Vec3 axisV = direction.cross(axisU).normalize();
+        double radius = 1.5 * Math.max(.8, getSlashWidth());
+        double halfSpan = Math.toRadians(76);
+        double bladeHalfThickness = radius * .40;
+        var broad = getBoundingBox().inflate(radius + getSlashWidth()).expandTowards(end.subtract(start));
+        for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, broad,
+                e -> e != getOwner() && e.isAlive() && !e.isSpectator() && !hitEntities.contains(e.getUUID()))) {
+            AABB box = target.getBoundingBox().inflate(.08);
+            Vec3 center = box.getCenter();
+            double tolerance = Math.sqrt(target.getBbWidth() * target.getBbWidth() * .5
+                    + target.getBbHeight() * target.getBbHeight() * .25) + bladeHalfThickness;
+            boolean struck = false;
+            // Sweep samples along the actual 152-degree blade surface from its inner edge to the tip.
+            for (int i = 0; i <= 32 && !struck; i++) {
+                double theta = -halfSpan + 2 * halfSpan * i / 32.0;
+                Vec3 radial = axisU.scale(Math.cos(theta)).add(axisV.scale(Math.sin(theta)));
+                Vec3 bladeAtStart = start.add(radial.scale(radius));
+                Vec3 bladeAtEnd = end.add(radial.scale(radius));
+                Vec3 closest = closestOnSegment(center, bladeAtStart, bladeAtEnd);
+                struck = box.distanceToSqr(closest) <= tolerance * tolerance;
+                // Include the full radial thickness, not merely the centerline of the crescent.
+                if (!struck) {
+                    Vec3 outerStart = bladeAtStart.add(radial.scale(bladeHalfThickness));
+                    Vec3 outerEnd = bladeAtEnd.add(radial.scale(bladeHalfThickness));
+                    struck = box.distanceToSqr(closestOnSegment(center, outerStart, outerEnd)) <= tolerance * tolerance;
+                }
+            }
+            if (struck) {
+                this.onHit(new EntityHitResult(target));
+                if (hitEntities.size() > getPiercingLevel()) return;
+            }
+        }
+    }
+
+    private static Vec3 closestOnSegment(Vec3 point, Vec3 a, Vec3 b) {
+        Vec3 ab = b.subtract(a);
+        double denom = ab.lengthSqr();
+        if (denom < 1.0e-10) return a;
+        double t = Math.max(0, Math.min(1, point.subtract(a).dot(ab) / denom));
+        return a.add(ab.scale(t));
+    }
+
     protected void onHitEntity(EntityHitResult result) {
         Entity target = result.getEntity();
         if (target == null) return;
