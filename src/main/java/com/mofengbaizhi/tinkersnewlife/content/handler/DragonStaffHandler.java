@@ -183,6 +183,9 @@ public class DragonStaffHandler {
         com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.open(player, roster, true);
     }
 
+    public static final ResourceLocation DRAGON_SOUL_LOSS = TinkersNewlife.prefix("staff_soul_loss");
+    public static final ResourceLocation DRAGON_SOUL_LOSS_TIME = TinkersNewlife.prefix("staff_soul_loss_time");
+
     // ---------- 基础 NBT 操作 ----------
     private static ListTag getSlots(IToolStackView tool) {
         Tag tag = tool.getPersistentData().get(KEY_SLOTS);
@@ -910,6 +913,8 @@ public class DragonStaffHandler {
                 CompoundTag entry = slots.getCompound(i);
                 if (entry.getInt("state") == 0) {
                     if (entry.getString("uuid").equals(dragonUuid.toString())) {
+                        tool.getPersistentData().putString(DRAGON_SOUL_LOSS, entry.getString("type"));
+                        tool.getPersistentData().put(DRAGON_SOUL_LOSS_TIME, net.minecraft.nbt.LongTag.valueOf(player.level().getGameTime()));
                         slots.remove(i);
                         changed = true;
                         break;
