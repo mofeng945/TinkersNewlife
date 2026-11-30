@@ -227,6 +227,8 @@ public final class DragonSpellMagic {
         }
         if (spawn == null || !spawn.spawned) return false;
         dragon.getPersistentData().putLong(NEXT_CAST, time(dragon) + COOLDOWN_TICKS);
+        if (dragon instanceof TamableAnimal tame && tame.getOwner() instanceof ServerPlayer owner)
+            DragonMilestones.earn(owner, DragonMilestones.Goal.MAGIC);
         return true;
     }
 

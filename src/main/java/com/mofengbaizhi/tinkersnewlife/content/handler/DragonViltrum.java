@@ -40,6 +40,7 @@ public final class DragonViltrum {
         }).stream().min(java.util.Comparator.comparingDouble(dragon::distanceToSqr)).orElse(null);
         if (victim == null) return;
         if (dragon.getPassengers().size() != 1 || !victim.startRiding(dragon, true)) return;
+        DragonMilestones.trackBite(dragon, victim);
         dragon.getPersistentData().putLong(READY_AT, level.getGameTime() + COOLDOWN);
     }
 

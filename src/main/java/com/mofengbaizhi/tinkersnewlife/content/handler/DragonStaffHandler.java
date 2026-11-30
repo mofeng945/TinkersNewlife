@@ -178,6 +178,7 @@ public class DragonStaffHandler {
                 if (i != winner && canSupport(roster.getCompound(i))) roster.remove(i);
             }
             setSlots(player, tool, roster);
+            DragonMilestones.earn(player, DragonMilestones.Goal.PIT);
         }
         tool.updateStack(stack);
         com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.open(player, roster, true);
@@ -194,8 +195,22 @@ public class DragonStaffHandler {
 
     private static void setSlots(Player player, ToolStack tool, ListTag slots) {
         tool.getPersistentData().put(KEY_SLOTS, slots);
+        checkRosterMilestones(player, tool, slots);
         tool.rebuildStats();
         if (player.level() instanceof ServerLevel level) com.mofengbaizhi.tinkersnewlife.content.modifier.DragonHusbandryModifier.refreshReleased(tool, level, slots);
+    }
+
+    static void checkRosterMilestones(Player player, ToolStack tool, ListTag slots) {
+        if (!isOwner(tool, player) || slots.isEmpty()) return;
+        DragonMilestones.earn(player, DragonMilestones.Goal.RECORDED);
+        if (ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID) >= DragonStaffTrait.MAX_LEVEL
+                && slots.size() >= DragonStaffTrait.getMaxSlots(DragonStaffTrait.MAX_LEVEL)) {
+            DragonMilestones.earn(player, DragonMilestones.Goal.MASTER);
+        }
+    }
+
+    static void checkRosterMilestones(Player player, ToolStack tool) {
+        checkRosterMilestones(player, tool, getSlots(tool));
     }
 
     // ---------- 主人绑定 ----------
@@ -542,7 +557,9 @@ public class DragonStaffHandler {
                     DragonFrenzy.mark(livingDragon, ToolHelper.getActiveModifierLevel(tool, FRENZY) > 0);
                     DragonViltrum.mark(livingDragon, ToolHelper.getActiveModifierLevel(tool, DragonViltrum.ID) > 0);
                     DragonSpirit.mark(livingDragon, ToolHelper.getActiveModifierLevel(tool, new ModifierId(TinkersNewlife.prefix("dragon_spirit"))) > 0);
-                    if (ToolHelper.getActiveModifierLevel(tool, NEST) > 0) DragonGrowthNest.applyNestRelease(livingDragon, wasFull);
+                    if (ToolHelper.getActiveModifierLevel(tool, NEST) > 0 && DragonGrowthNest.applyNestRelease(livingDragon, wasFull))
+                        DragonMilestones.earn(player, DragonMilestones.Goal.NEST);
+                    DragonMilestones.released(player, livingDragon);
                 }
                 entry.putInt("state", 0);
                 entry.putString("dimension", player.level().dimension().location().toString());
@@ -661,6 +678,7 @@ public class DragonStaffHandler {
             applyEffect(target, MobEffects.DAMAGE_BOOST, 30, 1);
             return false;
         }
+        DragonMilestones.tamed(player);
         String dragonName = target.hasCustomName() ? target.getCustomName().getString() : generateDragonName(target.level());
         ListTag slots = getSlots(tool);
         CompoundTag entry = new CompoundTag();
@@ -840,6 +858,7 @@ public class DragonStaffHandler {
         bond.tool.getPersistentData().remove(PIT_END);
         setSlots(bond.owner, bond.tool, bond.roster);
         bond.tool.updateStack(bond.stack);
+        DragonMilestones.earn(bond.owner, DragonMilestones.Goal.IMMORTAL);
         dragon.discard();
         return true;
     }

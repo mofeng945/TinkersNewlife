@@ -51,9 +51,10 @@ public final class DragonGrowthNest {
     }
 
     /** Uses the full-health snapshot taken before modifiers change the dragon's max health on release. */
-    public static void applyNestRelease(LivingEntity dragon, boolean wasFull) {
-        if (!wasFull || dragon.level().isClientSide || !dragon.isAlive()) return;
-        dragon.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, RELEASE_BUFF_TICKS, 0));
-        dragon.addEffect(new MobEffectInstance(MobEffects.REGENERATION, RELEASE_BUFF_TICKS, 0));
+    public static boolean applyNestRelease(LivingEntity dragon, boolean wasFull) {
+        if (!wasFull || dragon.level().isClientSide || !dragon.isAlive()) return false;
+        boolean resistance = dragon.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, RELEASE_BUFF_TICKS, 0));
+        boolean regeneration = dragon.addEffect(new MobEffectInstance(MobEffects.REGENERATION, RELEASE_BUFF_TICKS, 0));
+        return resistance && regeneration;
     }
 }

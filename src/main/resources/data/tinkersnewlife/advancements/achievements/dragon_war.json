@@ -1,0 +1,14 @@
+{
+  "conditions": [{ "type": "forge:mod_loaded", "modid": "iceandfire" }],
+  "parent": "tinkersnewlife:achievements/dragon_recorded",
+  "display": {
+    "icon": { "item": "tinkersnewlife:dragon_staff" },
+    "title": { "translate": "advancements.tinkersnewlife.dragon_war.title" },
+    "description": { "translate": "advancements.tinkersnewlife.dragon_war.description" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": { "unlock": { "trigger": "minecraft:impossible" } }
+}

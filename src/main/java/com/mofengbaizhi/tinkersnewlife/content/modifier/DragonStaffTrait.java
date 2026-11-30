@@ -24,6 +24,7 @@ public class DragonStaffTrait extends Modifier implements TooltipModifierHook, s
     public static final String MODIFIER_ID = "dragon_staff";
     private static final ResourceLocation KEY_SLOTS = new ResourceLocation(TinkersNewlife.MOD_ID, "dragon_staff_slots");
     
+    public static final int MAX_LEVEL = 5; // Matches the Dragon Staff modifier recipe cap.
     private static final int BASE_SLOTS = 3;
     private static final int SLOTS_PER_LEVEL = 1;
 
