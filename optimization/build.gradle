@@ -1,0 +1,15 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+group = 'com.mofengbaizhi.nloptimizer'
+version = '0.1.0'
+base { archivesName = 'nloptimizer' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+minecraft { mappings channel: 'official', version: '1.20.1' }
+dependencies { minecraft "net.minecraftforge:forge:${rootProject.minecraft_version}-${rootProject.forge_version}" }
+tasks.named('jar', Jar).configure {
+    manifest { attributes('MixinConfigs': 'nloptimizer.mixins.json') }
+    finalizedBy 'reobfJar'
+}

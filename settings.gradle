@@ -13,3 +13,4 @@ plugins {
 }
 
 rootProject.name = 'tinkersnewlife'
+include 'optimization'
