@@ -53,12 +53,20 @@ public final class DragonStaffMaterialColors {
         return model instanceof AssemblyModel assembly ? assembly.wooden.get() : List.of();
     }
 
+    public record SkullParts(BakedModel skull, BakedModel jaw) {}
+
+    public static SkullParts skullParts(BakedModel model) {
+        return model instanceof AssemblyModel assembly ? assembly.skull.get() : null;
+    }
+
     private static final class AssemblyModel extends net.minecraftforge.client.model.BakedModelWrapper<BakedModel> {
         private final Supplier<List<BakedModel>> wooden;
+        private final Supplier<SkullParts> skull;
 
-        private AssemblyModel(BakedModel base, Supplier<List<BakedModel>> wooden) {
+        private AssemblyModel(BakedModel base, Supplier<List<BakedModel>> wooden, Supplier<SkullParts> skull) {
             super(base);
             this.wooden = wooden;
+            this.skull = skull;
         }
     }
 
@@ -82,6 +90,22 @@ public final class DragonStaffMaterialColors {
                     }
                 };
                 private List<BakedModel> wooden;
+                private SkullParts skull;
+
+                SkullParts skull() {
+                    if (skull == null) {
+                        var bone = MaterialVariantId.parse("tinkersnewlife:dragonbone");
+                        var ids = List.of(bone, bone, bone);
+                        // The lower jaw and its teeth are separate cuboids in the staff model.
+                        skull = new SkullParts(make(ids, ItemOverrides.EMPTY, 0, index -> !isLowerJaw(index)),
+                                make(ids, ItemOverrides.EMPTY, 0, Variants::isLowerJaw));
+                    }
+                    return skull;
+                }
+
+                private static boolean isLowerJaw(int index) {
+                    return index >= 36 && index <= 44 || index >= 53 && index <= 56;
+                }
 
                 List<BakedModel> wooden() {
                     if (wooden == null) {
@@ -99,18 +123,26 @@ public final class DragonStaffMaterialColors {
                 }
 
                 BakedModel make(List<MaterialVariantId> ids, ItemOverrides overrides, int slot) {
+                    return make(ids, overrides, slot, index -> true);
+                }
+
+                BakedModel make(List<MaterialVariantId> ids, ItemOverrides overrides, int slot, java.util.function.IntPredicate include) {
                     var materials = ids.stream().map(id -> MaterialModel.getMaterialSprite(sprites, base, id)).toList();
                     var model = new SimpleBakedModel.Builder(context.useAmbientOcclusion(), context.useBlockLight(), true,
                             context.getTransforms(), overrides).particle(particle);
-                    for (var element : elements) for (var side : element.faces.entrySet()) {
-                        var face = side.getValue();
-                        if (face.tintIndex < 0 || face.tintIndex >= 3) throw new JsonParseException("Expected dragon staff material slot 0–2");
-                        if (slot >= 0 && face.tintIndex != slot) continue;
-                        var material = materials.get(face.tintIndex);
-                        int emissivity = material.emissivity();
-                        var colored = new BlockElementFace(null, -1, face.texture, face.uv,
-                                new ForgeFaceData(material.color(), emissivity, emissivity, false));
-                        model.addUnculledFace(UnbakedGeometryHelper.bakeElementFace(element, colored, material.sprite(), side.getKey(), state, location));
+                    for (int index = 0; index < elements.size(); index++) {
+                        if (!include.test(index)) continue;
+                        var element = elements.get(index);
+                        for (var side : element.faces.entrySet()) {
+                            var face = side.getValue();
+                            if (face.tintIndex < 0 || face.tintIndex >= 3) throw new JsonParseException("Expected dragon staff material slot 0–2");
+                            if (slot >= 0 && face.tintIndex != slot) continue;
+                            var material = materials.get(face.tintIndex);
+                            int emissivity = material.emissivity();
+                            var colored = new BlockElementFace(null, -1, face.texture, face.uv,
+                                    new ForgeFaceData(material.color(), emissivity, emissivity, false));
+                            model.addUnculledFace(UnbakedGeometryHelper.bakeElementFace(element, colored, material.sprite(), side.getKey(), state, location));
+                        }
                     }
                     return model.build();
                 }
@@ -134,7 +166,7 @@ public final class DragonStaffMaterialColors {
             }
             var variants = new Variants();
             var unknown = MaterialVariantId.parse("tconstruct:unknown");
-            return new AssemblyModel(variants.make(List.of(unknown, unknown, unknown), variants), variants::wooden);
+            return new AssemblyModel(variants.make(List.of(unknown, unknown, unknown), variants), variants::wooden, variants::skull);
         }
     }
 }

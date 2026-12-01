@@ -2,6 +2,10 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess;
+import com.mofengbaizhi.tinkersnewlife.client.handler.DragonStaffMaterialColors;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.util.RandomSource;
 import com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -61,7 +65,7 @@ public final class DragonStaffActionEffects {
             Vec3 origin = attacker != null ? attacker.position() : Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double dx = position.x - origin.x;
             double dz = position.z - origin.z;
-            yaw = dx * dx + dz * dz > .001 ? (float) Math.atan2(-dx, -dz) : 0;
+            yaw = dx * dx + dz * dz > .001 ? (float) Math.atan2(dx, dz) : 0;
         }
         int delay = action == DragonStaffAction.STOMP ? 5 : 0;
         EFFECTS.addLast(new Effect(action, position, radius, duration, level.getGameTime() + delay, target, yaw));
@@ -128,7 +132,7 @@ public final class DragonStaffActionEffects {
                 Matrix4f pose = poses.last().pose();
                 if (bite) {
                     poses.mulPose(Axis.YP.rotation(effect.yaw()));
-                    bite(vertices, poses.last().pose(), effect.radius(), progress);
+                    bite(vertices, poses, effect.radius(), progress);
                 } else if (effect.action() == DragonStaffAction.STOMP) {
                     release(vertices, pose, effect.radius(), progress);
                 } else {
@@ -182,13 +186,26 @@ public final class DragonStaffActionEffects {
         }
     }
 
-    private static void bite(VertexConsumer v, Matrix4f m, double radius, float progress) {
+    private static void bite(VertexConsumer v, PoseStack poses, double radius, float progress) {
         double fade = 1 - ease(Mth.clamp((progress - .46) / .54, 0, 1));
         int alpha = (int) (240 * fade);
         double close = ease(Mth.clamp((progress - .08) / .36, 0, 1));
-        double angle = .79 - .76 * close;
-        jaw(v, m, radius, 1, angle, alpha);
-        jaw(v, m, radius, -1, angle * .77, alpha);
+        Matrix4f m = poses.last().pose();
+        var model = Minecraft.getInstance().getModelManager().getModel(DragonStaffMaterialColors.STUDY_MODEL);
+        var parts = DragonStaffMaterialColors.skullParts(model);
+        if (parts != null) {
+            poses.pushPose();
+            try {
+                poses.translate(0, 0, radius * (-.98 + .30 * close));
+                poses.mulPose(Axis.YP.rotationDegrees(90));
+                float scale = (float) radius * 3.5f;
+                poses.scale(scale, scale, scale);
+                skullPart(v, poses, parts.skull(), -.24 * (1 - close), alpha);
+                skullPart(v, poses, parts.jaw(), .72 * (1 - close) - .12 * close, alpha);
+            } finally {
+                poses.popPose();
+            }
+        }
 
         // A small burst on contact marks the instant the two rows of teeth meet.
         double flash = Mth.clamp((progress - .35) / .30, 0, 1);
@@ -202,41 +219,32 @@ public final class DragonStaffActionEffects {
         }
     }
 
-    private static void jaw(VertexConsumer v, Matrix4f m, double radius, int side, double angle, int alpha) {
-        int edge = side > 0 ? 0xffa33b : 0xff7d45;
-        for (int cheek : new int[]{-1, 1}) {
-            Vec3 hinge = jawPoint(radius, side, angle, cheek * .49, 0, 0);
-            Vec3 cheekbone = jawPoint(radius, side, angle, cheek * .67, .09, .45);
-            Vec3 muzzle = jawPoint(radius, side, angle, cheek * .48, 0, 1.77);
-            Vec3 nose = jawPoint(radius, side, angle, cheek * .27, 0, 2.02);
-            beam(v, m, hinge, cheekbone, radius * .047, edge, alpha);
-            beam(v, m, cheekbone, muzzle, radius * .047, edge, alpha);
-            beam(v, m, muzzle, nose, radius * .040, edge, alpha);
-            beam(v, m, nose, jawPoint(radius, side, angle, 0, 0, 2.04), radius * .040, edge, alpha);
-            for (int tooth = 0; tooth < 4; tooth++) {
-                double z = .65 + tooth * .30;
-                double x = cheek * (.64 - tooth * .046);
-                Vec3 root = jawPoint(radius, side, angle, x, 0, z);
-                Vec3 back = jawPoint(radius, side, angle, x + cheek * .026, 0, z + .15);
-                Vec3 tip = jawPoint(radius, side, angle, x * .90, tooth == 3 ? -.32 : -.20, z + .11);
-                vertex(v, m, root.x, root.y, root.z, edge, alpha);
-                vertex(v, m, back.x, back.y, back.z, edge, alpha);
-                vertex(v, m, tip.x, tip.y, tip.z, 0xffefd0, alpha);
-                vertex(v, m, tip.x, tip.y, tip.z, 0xffefd0, alpha);
-            }
-            if (side > 0) {
-                Vec3 brow = jawPoint(radius, side, angle, cheek * .63, .29, .46);
-                Vec3 horn = jawPoint(radius, side, angle, cheek * .79, .59, -.16);
-                beam(v, m, cheekbone, brow, radius * .036, edge, alpha);
-                beam(v, m, brow, horn, radius * .033, edge, alpha);
-                beam(v, m, brow, jawPoint(radius, side, angle, cheek * .59, .13, .84), radius * .042, 0xffefd0, alpha);
-            }
-        }
-    }
+    private static final RandomSource SKULL_QUADS = RandomSource.create(42);
 
-    private static Vec3 jawPoint(double radius, int side, double angle, double x, double y, double z) {
-        double sin = Math.sin(angle), cos = Math.cos(angle);
-        return new Vec3(x * radius, side * (y * cos + z * sin + .03) * radius, (z * cos - y * sin - .89) * radius);
+    private static void skullPart(VertexConsumer vertices, PoseStack poses, BakedModel model, double angle, int alpha) {
+        poses.pushPose();
+        try {
+            // The staff mesh points down -X. Rotate both sections around the modeled jaw hinge.
+            poses.mulPose(Axis.ZP.rotation((float) angle));
+            poses.translate(-8.55 / 16, -24.95 / 16, -.5);
+            Matrix4f matrix = poses.last().pose();
+            SKULL_QUADS.setSeed(42);
+            for (var face : model.getQuads(null, null, SKULL_QUADS)) {
+                int color = switch (face.getDirection()) {
+                    case UP, WEST -> 0xffe5a8;
+                    case NORTH, SOUTH -> 0xffa84d;
+                    case DOWN, EAST -> 0xca6031;
+                };
+                int[] data = face.getVertices();
+                int stride = data.length / 4;
+                for (int i = 0; i < data.length; i += stride) {
+                    vertex(vertices, matrix, Float.intBitsToFloat(data[i]), Float.intBitsToFloat(data[i + 1]),
+                            Float.intBitsToFloat(data[i + 2]), color, alpha);
+                }
+            }
+        } finally {
+            poses.popPose();
+        }
     }
 
     private static final int[] PRISM_COLORS = {0xff8657, 0xffd16b, 0x9bfba5, 0x62e7ff, 0x949dff, 0xf497ff};

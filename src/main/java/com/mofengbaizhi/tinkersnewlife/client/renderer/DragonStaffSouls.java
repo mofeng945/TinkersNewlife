@@ -22,7 +22,8 @@ import org.joml.Matrix4f;
 public final class DragonStaffSouls {
     private static final net.minecraft.resources.ResourceLocation SLOTS = TinkersNewlife.prefix("dragon_staff_slots");
     private static final int SPIRAL_LEVEL = 5;
-    private static final int SPIRAL_SEGMENTS = 56;
+    private static final int SPIRAL_SEGMENTS = 120;
+    private static final double SPIRAL_TURNS = 7.5;
     private static final int SPIRAL_PERIOD = 96;
     private static final double TAU = 2 * Math.PI;
     private static final int[] COLORS = {0xff6930, 0x91ecff, 0xc19bff};
@@ -182,7 +183,7 @@ public final class DragonStaffSouls {
     }
 
     private static SpiralPoint spiralPoint(double along, double cycle) {
-        double angle = TAU * (2.5 * along - cycle);
+        double angle = TAU * (SPIRAL_TURNS * along - cycle);
         double endFade = Math.min(1, 8 * Math.min(along, 1 - along));
         double pulse = .5 + .5 * Math.sin(TAU * (3 * along - 2 * cycle));
         // Model pixels. The shaft axis is x=7.92, z=8, with the collar at y=21.93.
