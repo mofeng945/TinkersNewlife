@@ -32,6 +32,7 @@
     "FlyingSwordStationMenuMixin",
     "AncientManualChestMixin",
     "LootrManualChestMixin",
+    "LootrManualOpenMixin",
     "DragonManualSmithingMixin",
     "VirtualBlockEntityMixin",
     "SlotMixin",

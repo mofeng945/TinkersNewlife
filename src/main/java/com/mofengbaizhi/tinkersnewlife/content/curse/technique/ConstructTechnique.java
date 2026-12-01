@@ -2194,7 +2194,8 @@ public final class ConstructTechnique extends BaseTechnique {
             for (BlockPos p : BlockPos.betweenClosed(pos.offset(-8, -4, -8), pos.offset(8, 4, 8))) {
                 if (!level.isLoaded(p)) continue;   // 不为了扫一格容器去同步加载区块
                 BlockEntity be = level.getBlockEntity(p);
-                if (be == null || be.isRemoved()) continue;
+                if (be == null || be.isRemoved()
+                        || com.mofengbaizhi.tinkersnewlife.content.rate.VanillaContainerRateProvider.isUntouchedLootContainer(be)) continue;
                 var cap = be.getCapability(
                         net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, null);
                 if (!cap.isPresent()) continue;
@@ -3104,7 +3105,8 @@ public final class ConstructTechnique extends BaseTechnique {
         private static void sweepChunk(ServerLevel level, net.minecraft.world.level.chunk.LevelChunk chunk, long now) {
             boolean instant = containerInstantPurge();
             for (BlockEntity be : chunk.getBlockEntities().values()) {
-                if (be == null || be.isRemoved()) continue;
+                if (be == null || be.isRemoved()
+                        || com.mofengbaizhi.tinkersnewlife.content.rate.VanillaContainerRateProvider.isUntouchedLootContainer(be)) continue;
                 try {
                     if (be instanceof net.minecraft.world.Container container) {
                         for (int i = 0; i < container.getContainerSize(); i++) {
