@@ -1,4 +1,6 @@
-# NL Optimizer 0.4.5
+# NL Optimizer 0.4.6
+
+JEI 15.75 的标准化物品条目共享内容相同的私有 NBT 快照。生成物品栈时仍复制 NBT。JVM 参数 `-Dnloptimizer.disableJeiTagDedup=true` 可关闭去重。Oculus 全屏四边形完成上传后释放一次性顶点暂存内存。
 
 拔刀剑常见 OBJ 面定义使用快速校验，其他输入交由原解析器处理。用 JVM 参数 `-Dnloptimizer.disableObjFastPath=true` 可关闭快速校验。
 
