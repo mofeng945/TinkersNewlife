@@ -74,6 +74,7 @@ public final class NlOptimizer {
     private int tickSamples;
 
     public NlOptimizer() {
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) StartupLogging.install();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SPEC);
         var forge = MinecraftForge.EVENT_BUS;
         ChunkWarmup.register(forge);

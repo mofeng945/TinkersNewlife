@@ -27,9 +27,12 @@ public final class ClientMetrics {
 
     @SubscribeEvent
     public static void screen(ScreenEvent.Render.Post event) {
-        if (!titleLogged && event.getScreen() instanceof TitleScreen && NlOptimizer.METRICS.get()) {
+        if (!titleLogged && event.getScreen() instanceof TitleScreen) {
             titleLogged = true;
-            NlOptimizer.LOGGER.info("[NL Optimizer] First title screen render at JVM uptime {} ms", NlOptimizer.uptime());
+            StartupLogging.finish();
+            if (NlOptimizer.METRICS.get()) {
+                NlOptimizer.LOGGER.info("[NL Optimizer] First title screen render at JVM uptime {} ms", NlOptimizer.uptime());
+            }
         }
     }
 

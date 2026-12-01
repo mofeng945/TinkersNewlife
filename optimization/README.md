@@ -1,4 +1,6 @@
-# NL Optimizer 0.4.2
+# NL Optimizer 0.4.3
+
+启动期间过滤 Registrate 逐项注册的 DEBUG 日志，首次绘制主菜单后恢复。需要保留这类启动日志时，可传入 JVM 参数 `-Dnloptimizer.keepRegistrateStartupDebug=true`。
 
 客户端扫描资源时，以逐字符检查实现原版路径片段规则，减少每次校验的正则匹配器分配。
 
