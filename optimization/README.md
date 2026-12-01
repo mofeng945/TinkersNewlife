@@ -1,4 +1,6 @@
-# NL Optimizer 0.4.0
+# NL Optimizer 0.4.1
+
+加载检查点会限频重绘原有加载界面，包括 Forge 界面渲染事件。`redrawLoadingScreen = false` 可退回仅处理窗口消息。等待循环与 JEI 配方之间会触发重绘，单次长任务内部仍可能暂停画面。`bufferMaidVoiceFiles` 控制车万女仆松散 Vorbis 文件的预读缓冲，默认开启，解码和语音内容沿用原逻辑。
 
 `ambientParticleDistance` 默认设为 24 格，仅限制远处的灰烬、孢子、菌丝和水下环境粒子。超出范围的粒子在创建前跳过。改为 `0` 可关闭。连续游玩一分钟后，日志中的 `Client sample` 会记录平均 FPS、p95/p99 帧时间、JVM 当前堆用量和跳过的环境粒子数量。可以在同一地点、相同视角及设置下用 `0` 与 `24` 对照测试。
 

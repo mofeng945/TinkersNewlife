@@ -22,6 +22,8 @@ public final class NlOptimizer {
     static final ForgeConfigSpec.BooleanValue METRICS;
     static final ForgeConfigSpec.IntValue SIMULATION_FLOOR;
     private static final ForgeConfigSpec.BooleanValue LOADING_EVENTS;
+    private static final ForgeConfigSpec.BooleanValue LOADING_REDRAW;
+    private static final ForgeConfigSpec.BooleanValue BUFFER_MAID_VOICE;
     private static final ForgeConfigSpec.BooleanValue PONDER_ZIP_LOOKUP;
     private static final ForgeConfigSpec.IntValue PARTICLE_DISTANCE;
     private static final ForgeConfigSpec SPEC;
@@ -37,11 +39,23 @@ public final class NlOptimizer {
         PONDER_ZIP_LOOKUP = builder.comment("Use the ZIP directory to skip archives without Ponderer metadata.").define("fastPonderZipLookup", true);
         PARTICLE_DISTANCE = builder.comment("Client distance limit for selected vanilla ambient particles. 0 disables it.")
                 .defineInRange("ambientParticleDistance", 24, 0, 128);
+        LOADING_REDRAW = builder.comment("Redraw supported loading screens at most ten times per second while waiting.")
+                .define("redrawLoadingScreen", true);
+        BUFFER_MAID_VOICE = builder.comment("Buffer loose Touhou Little Maid Vorbis file reads during resource reload.")
+                .define("bufferMaidVoiceFiles", true);
         SPEC = builder.build();
+    }
+
+    public static boolean bufferMaidVoiceFiles() {
+        return !SPEC.isLoaded() || BUFFER_MAID_VOICE.get();
     }
 
     public static boolean keepLoadingWindowResponsive() {
         return SPEC.isLoaded() && LOADING_EVENTS.get();
+    }
+
+    public static boolean redrawLoadingScreen() {
+        return SPEC.isLoaded() && LOADING_REDRAW.get();
     }
 
     public static boolean fastPonderZipLookup() {
