@@ -1,4 +1,6 @@
-# NL Optimizer 0.3.0
+# NL Optimizer 0.3.1
+
+专服至少两人在线时，慢 tick 持续超过 250 毫秒会记录服务端线程堆栈，最多每 10 秒一次。搜 `Dedicated server tick still running` 可查看当时正在执行的代码。这项采样和动态模拟距离独立，可用 `metrics = false` 关闭。
 
 `keepLoadingWindowResponsive` 在原版读取世界的等待循环及 JEI 逐条注册配方之间处理窗口事件。`fastPonderZipLookup` 通过 ZIP 目录排除缺少 `pack.json` 的资源包。这两个选项默认开启，可在 `config/nloptimizer-common.toml` 里单独关闭。窗口事件处理改善加载期间的响应性，实际加载时长按日志里程碑测量。
 

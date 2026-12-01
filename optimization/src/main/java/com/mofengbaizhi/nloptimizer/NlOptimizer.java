@@ -59,6 +59,7 @@ public final class NlOptimizer {
         var forge = MinecraftForge.EVENT_BUS;
         ChunkWarmup.register(forge);
         AdaptiveSimulation.register(forge);
+        ServerStalls.register(forge);
         ClientStalls.register();
         forge.addListener(this::onServerStarted);
         forge.addListener(this::onServerStopped);
