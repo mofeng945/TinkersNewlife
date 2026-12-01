@@ -1,4 +1,6 @@
-# NL Optimizer 0.4.4
+# NL Optimizer 0.4.5
+
+拔刀剑常见 OBJ 面定义使用快速校验，其他输入交由原解析器处理。用 JVM 参数 `-Dnloptimizer.disableObjFastPath=true` 可关闭快速校验。
 
 启动期也过滤 Forge 自动事件订阅和 Mixin 逐项应用的指定 DEBUG 输出。首次绘制主菜单后恢复输出。可通过 `-Dnloptimizer.keepLoaderStartupDebug=true` 保留这些日志。
 
