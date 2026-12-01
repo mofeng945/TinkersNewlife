@@ -20,6 +20,7 @@ public final class NlOptimizer {
     static final Logger LOGGER = LogUtils.getLogger();
     private static final ForgeConfigSpec.BooleanValue TOOLTIP_INDEX;
     static final ForgeConfigSpec.BooleanValue METRICS;
+    static final ForgeConfigSpec.IntValue SIMULATION_FLOOR;
     private static final ForgeConfigSpec SPEC;
     static {
         var builder = new ForgeConfigSpec.Builder();
@@ -27,6 +28,8 @@ public final class NlOptimizer {
                 .define("skipJeiTooltipIndex", true);
         METRICS = builder.comment("Log startup, world join, slow server ticks and one-minute JVM GC summaries.")
                 .define("metrics", true);
+        SIMULATION_FLOOR = builder.comment("Optional multiplayer simulation distance floor in chunks. 0 disables adaptation. Lower distances can pause distant farms and mobs.")
+                .defineInRange("multiplayerSimulationFloor", 0, 0, 32);
         SPEC = builder.build();
     }
 
@@ -43,10 +46,16 @@ public final class NlOptimizer {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SPEC);
         var forge = MinecraftForge.EVENT_BUS;
         ChunkWarmup.register(forge);
+        AdaptiveSimulation.register(forge);
+        ClientStalls.register();
         forge.addListener(this::onServerStarted);
         forge.addListener(this::onServerStopped);
         forge.addListener(this::onServerTick);
         forge.addListener(this::onChunkLoad);
+    }
+
+    static boolean metricsEnabled() {
+        return !SPEC.isLoaded() || METRICS.get();
     }
 
     public static boolean skipTooltipIndex() {

@@ -24,7 +24,10 @@ public final class ClientMetrics {
 
     @SubscribeEvent
     public static void login(ClientPlayerNetworkEvent.LoggingIn event) {
-        if (NlOptimizer.METRICS.get()) loginAt = NlOptimizer.uptime();
+        if (NlOptimizer.metricsEnabled()) {
+            loginAt = NlOptimizer.uptime();
+            ClientStalls.frame("joining");
+        }
     }
 
     @SubscribeEvent
@@ -34,7 +37,10 @@ public final class ClientMetrics {
 
     @SubscribeEvent
     public static void render(TickEvent.RenderTickEvent event) {
-        if (loginAt < 0 || event.phase != TickEvent.Phase.END || Minecraft.getInstance().level == null) return;
+        if (event.phase != TickEvent.Phase.END) return;
+        boolean inWorld = Minecraft.getInstance().level != null;
+        ClientStalls.frame(loginAt >= 0 ? "joining" : inWorld ? "in world" : "menu / opening save");
+        if (loginAt < 0 || !inWorld) return;
         long now = NlOptimizer.uptime();
         NlOptimizer.LOGGER.info("[NL Optimizer] First render tick after login at JVM uptime {} ms ({} ms after login callback)", now, now - loginAt);
         loginAt = -1;
