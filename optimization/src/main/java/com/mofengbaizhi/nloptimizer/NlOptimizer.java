@@ -23,6 +23,7 @@ public final class NlOptimizer {
     static final ForgeConfigSpec.IntValue SIMULATION_FLOOR;
     private static final ForgeConfigSpec.BooleanValue LOADING_EVENTS;
     private static final ForgeConfigSpec.BooleanValue PONDER_ZIP_LOOKUP;
+    private static final ForgeConfigSpec.IntValue PARTICLE_DISTANCE;
     private static final ForgeConfigSpec SPEC;
     static {
         var builder = new ForgeConfigSpec.Builder();
@@ -34,6 +35,8 @@ public final class NlOptimizer {
                 .defineInRange("multiplayerSimulationFloor", 0, 0, 32);
         LOADING_EVENTS = builder.comment("Pump window events during supported loading loops.").define("keepLoadingWindowResponsive", true);
         PONDER_ZIP_LOOKUP = builder.comment("Use the ZIP directory to skip archives without Ponderer metadata.").define("fastPonderZipLookup", true);
+        PARTICLE_DISTANCE = builder.comment("Client distance limit for selected vanilla ambient particles. 0 disables it.")
+                .defineInRange("ambientParticleDistance", 24, 0, 128);
         SPEC = builder.build();
     }
 
@@ -71,6 +74,10 @@ public final class NlOptimizer {
 
     static boolean metricsEnabled() {
         return !SPEC.isLoaded() || METRICS.get();
+    }
+
+    public static int ambientParticleDistance() {
+        return SPEC.isLoaded() ? PARTICLE_DISTANCE.get() : 0;
     }
 
     public static boolean skipTooltipIndex() {

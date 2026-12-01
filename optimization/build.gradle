@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'com.mofengbaizhi.nloptimizer'
-version = '0.3.2'
+version = '0.4.0'
 base { archivesName = 'nloptimizer' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
