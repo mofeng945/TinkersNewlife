@@ -1,4 +1,6 @@
-# NL Optimizer 0.3.1
+# NL Optimizer 0.3.2
+
+每分钟的 `Server sample` 增加在线人数、总 tick 数和 MSPT 的 p50、p95、p99。分位数显示 `250+` 时，用同一行的最大值查看尖峰。对照测试可在相同在线人数和活动路线下，比较开启动态模拟距离前后的 p95、p99 和慢 tick 占比。
 
 专服至少两人在线时，慢 tick 持续超过 250 毫秒会记录服务端线程堆栈，最多每 10 秒一次。搜 `Dedicated server tick still running` 可查看当时正在执行的代码。这项采样和动态模拟距离独立，可用 `metrics = false` 关闭。
 

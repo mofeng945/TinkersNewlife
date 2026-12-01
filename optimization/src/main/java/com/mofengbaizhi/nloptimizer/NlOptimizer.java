@@ -53,6 +53,8 @@ public final class NlOptimizer {
     private long newChunks;
     private long slowTicks;
     private long maxTickMs;
+    private final int[] tickHistogram = new int[251];
+    private int tickSamples;
 
     public NlOptimizer() {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SPEC);
@@ -80,7 +82,8 @@ public final class NlOptimizer {
     }
 
     private void onServerStopped(ServerStoppedEvent event) {
-        tickStart = chunkLoads = newChunks = slowTicks = maxTickMs = 0;
+        tickStart = 0;
+        resetServerSample();
     }
 
     private void onChunkLoad(ChunkEvent.Load event) {
@@ -99,11 +102,14 @@ public final class NlOptimizer {
             long elapsed = TimeUnit.NANOSECONDS.toMillis(now - tickStart);
             maxTickMs = Math.max(maxTickMs, elapsed);
             if (elapsed >= 50) slowTicks++;
-            logGc(now, true);
+            tickHistogram[(int) Math.min(elapsed, tickHistogram.length - 1)]++;
+            tickSamples++;
+            tickStart = 0;
+            logGc(now, event.getServer().getPlayerList().getPlayerCount());
         }
     }
 
-    synchronized void logGc(long now, boolean server) {
+    private void logGc(long now, int onlinePlayers) {
         if (now < nextSummary) return;
         nextSummary = now + TimeUnit.MINUTES.toNanos(1);
         long count = gcTotal(false), millis = gcTotal(true);
@@ -112,11 +118,25 @@ public final class NlOptimizer {
                 count - gcCount, millis - gcTime, heap.getUsed() >> 20, heap.getCommitted() >> 20);
         gcCount = count;
         gcTime = millis;
-        if (server) {
-            LOGGER.info("[NL Optimizer] Server sample: {} chunk loads ({} new), {} ticks >= 50 ms, max tick {} ms",
-                    chunkLoads, newChunks, slowTicks, maxTickMs);
-            chunkLoads = newChunks = slowTicks = maxTickMs = 0;
+        LOGGER.info("[NL Optimizer] Server sample: {} players, {} chunk loads ({} new), {}/{} ticks >= 50 ms, p50 {}, p95 {}, p99 {}, max {} ms",
+                onlinePlayers, chunkLoads, newChunks, slowTicks, tickSamples,
+                percentile(50), percentile(95), percentile(99), maxTickMs);
+        resetServerSample();
+    }
+
+    private String percentile(int percent) {
+        int rank = (tickSamples * percent + 99) / 100;
+        for (int i = 0; i < tickHistogram.length; i++) {
+            rank -= tickHistogram[i];
+            if (rank <= 0) return i == tickHistogram.length - 1 ? Integer.toString(i) + "+" : Integer.toString(i);
         }
+        throw new IllegalStateException("Tick histogram count mismatch");
+    }
+
+    private void resetServerSample() {
+        chunkLoads = newChunks = slowTicks = maxTickMs = 0;
+        tickSamples = 0;
+        java.util.Arrays.fill(tickHistogram, 0);
     }
 
     static long uptime() {
