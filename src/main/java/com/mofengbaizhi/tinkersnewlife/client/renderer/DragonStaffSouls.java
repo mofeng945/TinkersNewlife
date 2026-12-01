@@ -22,11 +22,11 @@ import org.joml.Matrix4f;
 public final class DragonStaffSouls {
     private static final net.minecraft.resources.ResourceLocation SLOTS = TinkersNewlife.prefix("dragon_staff_slots");
     private static final int SPIRAL_LEVEL = 5;
-    private static final int SPIRAL_SEGMENTS = 40;
+    private static final int SPIRAL_SEGMENTS = 56;
     private static final int SPIRAL_PERIOD = 96;
     private static final double TAU = 2 * Math.PI;
     private static final int[] COLORS = {0xff6930, 0x91ecff, 0xc19bff};
-    // These effects are overlays anchored to the held model, not world lights.
+    // The light overlays follow the item model's final transform.
     private static final RenderType LIGHT = RenderType.create("tinkersnewlife:dragon_staff_souls", DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS, 4096, false, true, RenderType.CompositeState.builder()
                     .setShaderState(RenderStateAccess.POSITION_COLOR_SHADER).setTransparencyState(RenderStateAccess.LIGHTNING_TRANSPARENCY)
@@ -44,7 +44,7 @@ public final class DragonStaffSouls {
         if (!(stack.getItem() instanceof DragonStaffItem)) return;
         var queue = switch (view) {
             case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> HAND;
-            case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND -> WORLD;
+            case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND, FIXED, GROUND -> WORLD;
             default -> null;
         };
         if (queue == null || queue.size() >= 128) return;
@@ -83,8 +83,7 @@ public final class DragonStaffSouls {
     }
 
     private static void render(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers) {
-        if (context != ItemDisplayContext.FIRST_PERSON_RIGHT_HAND && context != ItemDisplayContext.FIRST_PERSON_LEFT_HAND
-                && context != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND && context != ItemDisplayContext.THIRD_PERSON_LEFT_HAND) return;
+        boolean displayed = context == ItemDisplayContext.FIXED || context == ItemDisplayContext.GROUND;
         if (!(stack.getItem() instanceof DragonStaffItem) || stack.getTag() == null) return;
         var tool = ToolHelper.getToolStack(stack);
         if (tool == null) return;
@@ -98,8 +97,9 @@ public final class DragonStaffSouls {
         if (staffLevel >= SPIRAL_LEVEL) {
             // Use a whole number of turns per period so the animation has a seamless wrap.
             double cycle = (tick % SPIRAL_PERIOD + (double)partialTick) / SPIRAL_PERIOD;
-            staffSpirals(buffers.getBuffer(LIGHT), matrix, cycle);
+            staffSpiral(buffers.getBuffer(LIGHT), matrix, cycle);
         }
+        if (displayed) return;
         var data = tool.getPersistentData();
         if (!(data.get(SLOTS) instanceof ListTag slots)) return;
         int lost = species(data.getString(DragonStaffHandler.DRAGON_SOUL_LOSS));
@@ -158,38 +158,52 @@ public final class DragonStaffSouls {
         }
     }
 
-    private record SpiralPoint(double x, double y, double z, double halfWidth, int alpha) {}
-
-    private static void staffSpirals(VertexConsumer vertices, Matrix4f matrix, double cycle) {
-        // Three strands share the shaft axis and stay evenly spaced as they rotate.
-        for (int strand = 0; strand < COLORS.length; strand++) {
-            int color = COLORS[strand];
-            double offset = (double)strand / COLORS.length;
-            SpiralPoint start = spiralPoint(0, cycle, offset);
-            for (int segment = 1; segment <= SPIRAL_SEGMENTS; segment++) {
-                SpiralPoint end = spiralPoint((double)segment / SPIRAL_SEGMENTS, cycle, offset);
-                // A bright centerline with transparent edges gives each strip a soft profile.
-                vertex(vertices, matrix, color, 0, start.x(), start.y() - start.halfWidth(), start.z());
-                vertex(vertices, matrix, color, 0, end.x(), end.y() - end.halfWidth(), end.z());
-                vertex(vertices, matrix, color, end.alpha(), end.x(), end.y(), end.z());
-                vertex(vertices, matrix, color, start.alpha(), start.x(), start.y(), start.z());
-                vertex(vertices, matrix, color, start.alpha(), start.x(), start.y(), start.z());
-                vertex(vertices, matrix, color, end.alpha(), end.x(), end.y(), end.z());
-                vertex(vertices, matrix, color, 0, end.x(), end.y() + end.halfWidth(), end.z());
-                vertex(vertices, matrix, color, 0, start.x(), start.y() + start.halfWidth(), start.z());
-                start = end;
-            }
+    private record SpiralPoint(double x, double y, double z, double halfWidth, int color, int alpha) {
+        void emit(VertexConsumer vertices, Matrix4f matrix, double across, boolean edge) {
+            vertex(vertices, matrix, color, edge ? 0 : alpha, x, y + across * halfWidth, z);
         }
     }
 
-    private static SpiralPoint spiralPoint(double along, double cycle, double offset) {
-        double angle = TAU * (2.5 * along - 2 * cycle + offset);
+    private static final double[] SPIRAL_PROFILE = {-1, -.60, .60, 1};
+
+    private static void staffSpiral(VertexConsumer vertices, Matrix4f matrix, double cycle) {
+        SpiralPoint start = spiralPoint(0, cycle);
+        for (int segment = 1; segment <= SPIRAL_SEGMENTS; segment++) {
+            SpiralPoint end = spiralPoint((double) segment / SPIRAL_SEGMENTS, cycle);
+            for (int j = 0; j < SPIRAL_PROFILE.length - 1; j++) {
+                double lower = SPIRAL_PROFILE[j], upper = SPIRAL_PROFILE[j + 1];
+                start.emit(vertices, matrix, lower, j == 0);
+                end.emit(vertices, matrix, lower, j == 0);
+                end.emit(vertices, matrix, upper, j == SPIRAL_PROFILE.length - 2);
+                start.emit(vertices, matrix, upper, j == SPIRAL_PROFILE.length - 2);
+            }
+            start = end;
+        }
+    }
+
+    private static SpiralPoint spiralPoint(double along, double cycle) {
+        double angle = TAU * (2.5 * along - cycle);
         double endFade = Math.min(1, 8 * Math.min(along, 1 - along));
-        double pulse = .5 + .5 * Math.sin(TAU * (5 * along - 3 * cycle + offset));
-        // Model pixels. The straight shaft is centered at x=7.92, z=8, with the collar at y=21.93.
-        double radius = 1.85 + .55 * Math.sin(Math.PI * along) + .14 * pulse;
+        double pulse = .5 + .5 * Math.sin(TAU * (3 * along - 2 * cycle));
+        // Model pixels. The shaft axis is x=7.92, z=8, with the collar at y=21.93.
+        double radius = 1.95 + .55 * Math.sin(Math.PI * along) + .14 * pulse;
         return new SpiralPoint(7.92 + radius * Math.cos(angle), -2.4 + 24.6 * along,
-                8 + radius * Math.sin(angle), (.24 + .32 * pulse) * endFade, (int)((115 + 125 * pulse) * endFade));
+                8 + radius * Math.sin(angle), (1.05 + .35 * pulse) * endFade,
+                spiralColor(along - cycle), (int)((195 + 55 * pulse) * endFade));
+    }
+
+    private static int spiralColor(double phase) {
+        double step = (phase - Math.floor(phase)) * COLORS.length;
+        int index = Math.min((int) step, COLORS.length - 1);
+        double blend = step - index;
+        blend = blend * blend * (3 - 2 * blend);
+        int from = COLORS[index], to = COLORS[(index + 1) % COLORS.length];
+        int color = 0;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int a = (from >> shift) & 255, b = (to >> shift) & 255;
+            color |= (int) Math.round(a + (b - a) * blend) << shift;
+        }
+        return color;
     }
 
     private static final net.minecraft.resources.ResourceLocation ICE = new net.minecraft.resources.ResourceLocation("iceandfire", "dragon_ice");
