@@ -1,4 +1,6 @@
-# NL Optimizer 0.4.1
+# NL Optimizer 0.4.2
+
+客户端扫描资源时，以逐字符检查实现原版路径片段规则，减少每次校验的正则匹配器分配。
 
 加载检查点会限频重绘原有加载界面，包括 Forge 界面渲染事件。`redrawLoadingScreen = false` 可退回仅处理窗口消息。等待循环与 JEI 配方之间会触发重绘，单次长任务内部仍可能暂停画面。`bufferMaidVoiceFiles` 控制车万女仆松散 Vorbis 文件的预读缓冲，默认开启，解码和语音内容沿用原逻辑。
 
