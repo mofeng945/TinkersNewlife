@@ -1,4 +1,6 @@
-# NL Optimizer 0.2.0
+# NL Optimizer 0.3.0
+
+`keepLoadingWindowResponsive` 在原版读取世界的等待循环及 JEI 逐条注册配方之间处理窗口事件。`fastPonderZipLookup` 通过 ZIP 目录排除缺少 `pack.json` 的资源包。这两个选项默认开启，可在 `config/nloptimizer-common.toml` 里单独关闭。窗口事件处理改善加载期间的响应性，实际加载时长按日志里程碑测量。
 
 独立的 Minecraft 1.20.1 / Forge 47 模组。运行 `gradlew :optimization:build` 后，在 `optimization/build/libs` 找到发行包。退出游戏后将 JAR 放入实例的 `mods` 目录。移出 JAR 即可卸载。预生成完成的区块会保留在存档中。
 

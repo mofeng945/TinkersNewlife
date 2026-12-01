@@ -21,6 +21,8 @@ public final class NlOptimizer {
     private static final ForgeConfigSpec.BooleanValue TOOLTIP_INDEX;
     static final ForgeConfigSpec.BooleanValue METRICS;
     static final ForgeConfigSpec.IntValue SIMULATION_FLOOR;
+    private static final ForgeConfigSpec.BooleanValue LOADING_EVENTS;
+    private static final ForgeConfigSpec.BooleanValue PONDER_ZIP_LOOKUP;
     private static final ForgeConfigSpec SPEC;
     static {
         var builder = new ForgeConfigSpec.Builder();
@@ -30,7 +32,17 @@ public final class NlOptimizer {
                 .define("metrics", true);
         SIMULATION_FLOOR = builder.comment("Optional multiplayer simulation distance floor in chunks. 0 disables adaptation. Lower distances can pause distant farms and mobs.")
                 .defineInRange("multiplayerSimulationFloor", 0, 0, 32);
+        LOADING_EVENTS = builder.comment("Pump window events during supported loading loops.").define("keepLoadingWindowResponsive", true);
+        PONDER_ZIP_LOOKUP = builder.comment("Use the ZIP directory to skip archives without Ponderer metadata.").define("fastPonderZipLookup", true);
         SPEC = builder.build();
+    }
+
+    public static boolean keepLoadingWindowResponsive() {
+        return SPEC.isLoaded() && LOADING_EVENTS.get();
+    }
+
+    public static boolean fastPonderZipLookup() {
+        return !SPEC.isLoaded() || PONDER_ZIP_LOOKUP.get();
     }
 
     private long tickStart;
