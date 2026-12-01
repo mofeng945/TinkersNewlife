@@ -1,4 +1,6 @@
-# NL Optimizer 0.4.6
+# NL Optimizer 0.4.7
+
+修复独立 JAR 缺少资源包元数据时 Forge 报出的 ResourcePackInfo 加载警告。
 
 跨对话维护时，先查阅版本基线、代码入口、实验结果和待查问题。 [维护备忘录](<维护备忘录.md>)
 

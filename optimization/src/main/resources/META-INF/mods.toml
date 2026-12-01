@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="nloptimizer"
-version="0.4.6"
+version="0.4.7"
 displayName="NL Optimizer"
 displayTest="IGNORE_ALL_VERSION"
 description='''Optional JEI search tuning, bounded chunk pregeneration and performance measurements for Minecraft 1.20.1.'''
