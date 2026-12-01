@@ -319,7 +319,7 @@ public final class VanillaContainerRateProvider implements RateSourceProvider {
      *   <li>⚠ 也就是说：**已经被人开过的**宝箱算数 ✓（那时它已经在被使用了 ✓），只有"从没人碰过的"跳过 ✓。</li>
      * </ul>
      */
-    private static boolean isUntouchedLootContainer(BlockEntity entity) {
+    public static boolean isUntouchedLootContainer(BlockEntity entity) {
         if (!(entity instanceof RandomizableContainerBlockEntity)) return false;
         try {
             net.minecraft.nbt.CompoundTag tag = entity.saveWithoutMetadata();

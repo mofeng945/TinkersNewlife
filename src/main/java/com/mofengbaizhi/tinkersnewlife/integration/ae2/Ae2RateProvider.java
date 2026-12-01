@@ -150,6 +150,7 @@ public final class Ae2RateProvider implements RateSourceProvider {
                     }
                 }
                 // ③ Forge 物品栏能力（兜底 ✓：别的模组、或把磁盘放进普通容器 ✓）
+                if (com.mofengbaizhi.tinkersnewlife.content.rate.VanillaContainerRateProvider.isUntouchedLootContainer(entity)) continue;
                 IItemHandler handler = handlerOf(entity);
                 if (handler != null) {
                     viaCapability += scanHandler(level, entity, handler, byCell);
