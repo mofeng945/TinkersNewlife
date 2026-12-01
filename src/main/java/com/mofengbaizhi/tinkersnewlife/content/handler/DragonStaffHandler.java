@@ -1,7 +1,9 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.DragonStaffTrait;
+import com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -58,6 +60,7 @@ public class DragonStaffHandler {
     }
     private static final int TAMING_DURATION_TICKS = 60;
     private static final int INTERACT_COOLDOWN_TICKS = 20;
+    private static final int ENHANCED_FX_LEVEL = 5;
     private static final int HEART_PARTICLE_COUNT = 30;
     private static final int ANGRY_PARTICLE_COUNT = 30;
 
@@ -315,6 +318,25 @@ public class DragonStaffHandler {
         }
     }
 
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void onStaffHit(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+        var source = event.getSource();
+        if (!(event.getAmount() > 0) || !Float.isFinite(event.getAmount())
+                || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+                || source.getDirectEntity() != player || event.getEntity() == player
+                || !source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)) return;
+        var stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof DragonStaffItem) || !hasEnhancedEffects(ToolHelper.getToolStack(stack))) return;
+        var target = event.getEntity();
+        float radius = net.minecraft.util.Mth.clamp(Math.max(target.getBbWidth() * .75f, target.getBbHeight() * .38f), .95f, 5f);
+        var center = target.position().add(0, target.getBbHeight() * .50, 0);
+        DragonStaffAction.send(player, DragonStaffAction.BITE, center, radius, 12, target.getId());
+    }
+
+    private static boolean hasEnhancedEffects(@Nullable IToolStackView tool) {
+        return ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID) >= ENHANCED_FX_LEVEL;
+    }
+
     // ---------- 回收（增强版：只能回收活龙） ----------
     public static void recallWarDragon(net.minecraft.server.level.ServerPlayer player, TamableAnimal dragon) {
         if (warRoster(player) == null || dragon.isVehicle() || dragon.isPassenger()) return;
@@ -338,7 +360,7 @@ public class DragonStaffHandler {
         var floor = level.clip(new net.minecraft.world.level.ClipContext(pos.add(0, .25, 0), pos.add(0, -4, 0),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         var ground = floor.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? floor.getLocation() : pos;
-        com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction.send(player, 0, ground, 4f, 24, -1);
+        DragonStaffAction.send(player, DragonStaffAction.STOMP, ground, 4f, 24, -1);
         STOMPS.put(player.getUUID(), new Stomp(level, ground, level.getGameTime() + 5));
     }
 
@@ -355,7 +377,7 @@ public class DragonStaffHandler {
         var level = player.serverLevel();
         RECALLS.put(player.getUUID(), new PendingRecall(player.getMainHandItem(), level, dragon.getUUID(), level.getGameTime() + RECALL_TICKS));
         player.getCooldowns().addCooldown(player.getMainHandItem().getItem(), RECALL_TICKS);
-        com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction.send(player, 1, dragon.position(),
+        DragonStaffAction.send(player, hasEnhancedEffects(tool) ? DragonStaffAction.PRISMATIC_RECALL : DragonStaffAction.RECALL, dragon.position(),
                 Math.max(1, dragon.getBbWidth() * .75f), RECALL_TICKS, dragon.getId());
     }
 
@@ -492,6 +514,49 @@ public class DragonStaffHandler {
     private static final ModifierId SPELL_MAGIC = new ModifierId(TinkersNewlife.prefix("dragon_spell_magic"));
     private static final ModifierId WAR = new ModifierId(TinkersNewlife.prefix("dragon_war"));
 
+    public static boolean canRename(net.minecraft.server.level.ServerPlayer player) {
+        return renameTool(player) != null;
+    }
+
+    private static ToolStack renameTool(net.minecraft.server.level.ServerPlayer player) {
+        ToolStack tool = getTool(player);
+        return tool != null && !tool.isBroken() && isOwner(tool, player) && !pitLocked(tool)
+                && !TAMING_TASKS.containsKey(player.getUUID())
+                && ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID) >= 3 ? tool : null;
+    }
+
+    public static ListTag renameRoster(net.minecraft.server.level.ServerPlayer player, UUID selected, String name) {
+        ToolStack tool = renameTool(player);
+        if (tool == null) return null;
+        ListTag roster = getSlots(tool);
+        for (int i = 0; i < roster.size(); i++) {
+            CompoundTag entry = roster.getCompound(i);
+            if (!selected.toString().equals(entry.getString("uuid"))) continue;
+            Component customName = Component.literal(name);
+            if (entry.getInt("state") == 0) {
+                boolean renamed = false;
+                for (ServerLevel level : player.server.getAllLevels()) {
+                    Entity entity = level.getEntity(selected);
+                    if (entity == null) continue;
+                    if (!(entity instanceof TamableAnimal dragon) || !isDragon(dragon) || !dragon.isAlive()
+                            || !player.getUUID().equals(dragon.getOwnerUUID())) return null;
+                    dragon.setCustomName(customName);
+                    renamed = true;
+                    break;
+                }
+                if (!renamed) return null;
+            }
+            entry.putString("name", name);
+            CompoundTag data = entry.getCompound("data");
+            data.putString("CustomName", Component.Serializer.toJson(customName));
+            entry.put("data", data);
+            tool.getPersistentData().put(KEY_SLOTS, roster);
+            tool.updateStack(player.getMainHandItem());
+            return roster;
+        }
+        return null;
+    }
+
     public static ListTag warRoster(net.minecraft.server.level.ServerPlayer player) {
         var tool = getTool(player);
         return tool != null && isOwner(tool, player) && !pitLocked(tool)
@@ -570,7 +635,7 @@ public class DragonStaffHandler {
                 setSlots(player, tool, slots);
                 tool.updateStack(player.getMainHandItem());
                 player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.released"), true);
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction.send(player, 2, dragon.position(),
+                DragonStaffAction.send(player, hasEnhancedEffects(tool) ? DragonStaffAction.PRISMATIC_RELEASE : DragonStaffAction.RELEASE, dragon.position(),
                         Math.max(1f, dragon.getBbWidth() * .75f), RECALL_TICKS, dragon.getId());
                 return;
             }

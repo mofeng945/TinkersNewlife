@@ -49,6 +49,7 @@ public final class DragonCards {
     private static void sendView(ServerPlayer player, ListTag slots, UUID token, boolean refresh) {
         List<CompoundTag> cards = new ArrayList<>();
         boolean warAvailable = DragonStaffHandler.warRoster(player) != null;
+        boolean renameAvailable = DragonStaffHandler.canRename(player);
         for (int i=0; i<slots.size() && cards.size()<LIMIT; i++) {
             CompoundTag entry = slots.getCompound(i);
             UUID id;
@@ -67,6 +68,7 @@ public final class DragonCards {
             card.putString("type",entry.getString("type")); card.putInt("state",entry.contains("TnlDragonReviveAt") ? 2 : entry.getInt("state")); card.putBoolean("live",live!=null);
             card.putLong("reviveAt", entry.getLong("TnlDragonReviveAt"));
             card.putBoolean("warAvailable", warAvailable);
+            card.putBoolean("renameAvailable", renameAvailable && (entry.getInt("state") != 0 || live != null));
             card.putBoolean("pitWinner",entry.getBoolean("TnlDragonPitWinner"));
             card.putBoolean("male",data.getBoolean("Gender"));
             int days=Math.max(0,data.getInt("AgeTicks"))/24000;
@@ -127,6 +129,33 @@ public final class DragonCards {
             context.enqueueWork(() -> {
                 var player = context.getSender();
                 if (player != null && valid(player, token)) DragonStaffHandler.startPit(player);
+            });
+            context.setPacketHandled(true);
+        }
+    }
+
+    public static final int MAX_NAME_LENGTH = 32;
+
+    public record Rename(UUID token, UUID dragon, String name) {
+        public Rename(FriendlyByteBuf buf) {
+            this(buf.readUUID(), buf.readUUID(), buf.readUtf(MAX_NAME_LENGTH));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeUUID(token);
+            buf.writeUUID(dragon);
+            buf.writeUtf(name, MAX_NAME_LENGTH);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            var context = ctx.get();
+            context.enqueueWork(() -> {
+                ServerPlayer player = context.getSender();
+                if (player == null || !valid(player, token)) return;
+                String normalized = name.strip();
+                if (normalized.isEmpty() || !net.minecraft.SharedConstants.filterText(normalized).equals(normalized)) return;
+                ListTag slots = DragonStaffHandler.renameRoster(player, dragon, normalized);
+                if (slots != null) sendView(player, slots, token, true);
             });
             context.setPacketHandled(true);
         }

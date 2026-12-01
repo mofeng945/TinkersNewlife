@@ -11,6 +11,21 @@ import net.minecraftforge.network.PacketDistributor;
 import java.util.function.Supplier;
 
 public record DragonStaffAction(int playerId, int action, Vec3 at, float radius, int ticks, int target) {
+    public static final int STOMP = 0;
+    public static final int RECALL = 1;
+    public static final int RELEASE = 2;
+    public static final int BITE = 3;
+    public static final int PRISMATIC_RECALL = 4;
+    public static final int PRISMATIC_RELEASE = 5;
+
+    public static boolean isRecall(int action) {
+        return action == RECALL || action == PRISMATIC_RECALL;
+    }
+
+    public static boolean isRelease(int action) {
+        return action == RELEASE || action == PRISMATIC_RELEASE;
+    }
+
     public DragonStaffAction(FriendlyByteBuf buf) {
         this(buf.readVarInt(), buf.readVarInt(), new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
                 buf.readFloat(), buf.readVarInt(), buf.readVarInt());
@@ -36,9 +51,12 @@ public record DragonStaffAction(int playerId, int action, Vec3 at, float radius,
         static void play(DragonStaffAction packet) {
             var level = net.minecraft.client.Minecraft.getInstance().level;
             if (level == null) return;
-            if (level.getEntity(packet.playerId) instanceof net.minecraft.world.entity.LivingEntity living)
-                com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffAnimation.start(living, packet.action == 2 ? 1 : packet.action);
-            com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffActionEffects.play(packet.action, packet.at, packet.radius, packet.ticks, packet.target);
+            int animation = packet.action == STOMP ? 0 : isRecall(packet.action) || isRelease(packet.action) ? 1 : -1;
+            if (animation >= 0 && level.getEntity(packet.playerId) instanceof net.minecraft.world.entity.LivingEntity living) {
+                com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffAnimation.start(living, animation);
+            }
+            com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffActionEffects.play(
+                    packet.action, packet.at, packet.radius, packet.ticks, packet.target, packet.playerId);
         }
     }
 }

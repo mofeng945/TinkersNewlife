@@ -57,7 +57,9 @@ public final class DragonCardsScreen extends Screen {
         if (!session.equals(token)) return false;
         for (var card : cards) for (var next : updated) {
             if (!card.getString("uuid").equals(next.getString("uuid"))) continue;
-            for (String key : List.of("hp", "maxHp", "state", "reviveAt")) card.put(key, next.get(key).copy());
+            for (String key : List.of("hp", "maxHp", "state", "reviveAt", "name", "renameAvailable")) {
+                if (next.contains(key)) card.put(key, next.get(key).copy());
+            }
             break;
         }
         return true;
@@ -415,6 +417,22 @@ public final class DragonCardsScreen extends Screen {
             return true;
         }
         if (super.mouseClicked(x, y, button)) return true;
+        if (button == 1 && !cards.isEmpty() && turnAge >= TURN_TICKS) {
+            int selected = mainContains(x, y) ? index : -1;
+            if (selected < 0 && cards.size() > 1 && y >= top() && y < top() + cardHeight()) {
+                for (int direction : new int[]{-1, 1}) {
+                    if (Math.abs(x - (width / 2 + spacing() * direction)) < sideWidth() / 2.0) {
+                        selected = neighbor(direction);
+                        break;
+                    }
+                }
+            }
+            if (selected >= 0 && cards.get(selected).getBoolean("renameAvailable")) {
+                CompoundTag card = cards.get(selected);
+                minecraft.setScreen(new RenameScreen(UUID.fromString(card.getString("uuid")), card.getString("name")));
+                return true;
+            }
+        }
         if (button == 0 && !cards.isEmpty()) {
             if (mainContains(x, y)) {
                 pressed = true;
@@ -451,6 +469,61 @@ public final class DragonCardsScreen extends Screen {
         }
         return super.mouseReleased(x, y, button);
     }
+    private final class RenameScreen extends Screen {
+        private final UUID dragon;
+        private String draft;
+        private net.minecraft.client.gui.components.EditBox input;
+        private Button confirm;
+
+        private RenameScreen(UUID dragon, String name) {
+            super(text("rename.title"));
+            this.dragon = dragon;
+            this.draft = name;
+        }
+
+        @Override protected void init() {
+            int center = width / 2;
+            int top = height / 2 - 32;
+            input = addRenderableWidget(new net.minecraft.client.gui.components.EditBox(font, center - 100, top, 200, 20, title));
+            input.setMaxLength(DragonCards.MAX_NAME_LENGTH);
+            input.setValue(draft);
+            confirm = addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> submit())
+                    .bounds(center - 100, top + 30, 96, 20).build());
+            addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), button -> onClose())
+                    .bounds(center + 4, top + 30, 96, 20).build());
+            confirm.active = !input.getValue().isBlank();
+            input.setResponder(value -> {
+                draft = value;
+                confirm.active = !value.isBlank();
+            });
+            setInitialFocus(input);
+        }
+
+        private void submit() {
+            if (!confirm.active) return;
+            String name = input.getValue().strip();
+            onClose();
+            TinkersNewlife.CHANNEL.sendToServer(new DragonCards.Rename(session, dragon, name));
+        }
+
+        @Override public void render(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
+            renderBackground(gui);
+            gui.drawCenteredString(font, title, width / 2, height / 2 - 52, 0xFFFFFF);
+            super.render(gui, mouseX, mouseY, partialTick);
+        }
+
+        @Override public boolean keyPressed(int key, int scan, int modifiers) {
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                submit();
+                return true;
+            }
+            return super.keyPressed(key, scan, modifiers);
+        }
+
+        @Override public boolean isPauseScreen() { return false; }
+        @Override public void onClose() { minecraft.setScreen(DragonCardsScreen.this); }
+    }
+
     private void release() {
         if (releaseLocked()) return;
         var card = cards.get(index);

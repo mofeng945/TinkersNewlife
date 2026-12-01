@@ -432,6 +432,7 @@
   "screen.tinkersnewlife.dragon_cards.title": "龙册",
   "screen.tinkersnewlife.dragon_cards.empty": "杖中没有登记的龙",
   "screen.tinkersnewlife.dragon_cards.page": "%s / %s",
+  "screen.tinkersnewlife.dragon_cards.rename.title": "为龙改名",
   "screen.tinkersnewlife.dragon_cards.help.title": "操作说明",
   "screen.tinkersnewlife.dragon_cards.help.details": "方向键或滚轮翻页，也可点击两侧卡片。按住左键拖动以转动龙的模型；直接左键点击主卡可释放已收纳的龙。有「此谓战争」时，可从「指令部署」进入战术视角。按 Esc 退出龙册。",
   "screen.tinkersnewlife.dragon_cards.navigate": "方向键或滚轮翻页，拖动旋转模型",

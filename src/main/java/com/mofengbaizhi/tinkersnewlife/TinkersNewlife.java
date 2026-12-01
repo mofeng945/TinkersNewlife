@@ -537,6 +537,10 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView::encode,
                 com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView::new,
                 com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView::handle);
+        registerPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Rename.class,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Rename::encode,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Rename::new,
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Rename::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 
