@@ -1,4 +1,6 @@
-# NL Optimizer 0.4.3
+# NL Optimizer 0.4.4
+
+启动期也过滤 Forge 自动事件订阅和 Mixin 逐项应用的指定 DEBUG 输出。首次绘制主菜单后恢复输出。可通过 `-Dnloptimizer.keepLoaderStartupDebug=true` 保留这些日志。
 
 启动期间过滤 Registrate 逐项注册的 DEBUG 日志，首次绘制主菜单后恢复。需要保留这类启动日志时，可传入 JVM 参数 `-Dnloptimizer.keepRegistrateStartupDebug=true`。
 
