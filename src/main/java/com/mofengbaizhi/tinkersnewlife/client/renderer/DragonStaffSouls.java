@@ -22,8 +22,9 @@ import org.joml.Matrix4f;
 public final class DragonStaffSouls {
     private static final net.minecraft.resources.ResourceLocation SLOTS = TinkersNewlife.prefix("dragon_staff_slots");
     private static final int SPIRAL_LEVEL = 5;
-    private static final int SPIRAL_SEGMENTS = 120;
-    private static final double SPIRAL_TURNS = 7.5;
+    private static final int SPIRAL_SEGMENTS = 60;
+    private static final double SPIRAL_TURNS = 3.75;
+    private static final int SPARKS_PER_STRAND = 5;
     private static final int SPIRAL_PERIOD = 96;
     private static final double TAU = 2 * Math.PI;
     private static final int[] COLORS = {0xff6930, 0x91ecff, 0xc19bff};
@@ -37,7 +38,7 @@ public final class DragonStaffSouls {
 
     private DragonStaffSouls() {}
 
-    private record Overlay(ItemStack stack, PoseStack pose, ItemDisplayContext view) {}
+    private record Overlay(ItemStack stack, PoseStack pose) {}
     private static final java.util.List<Overlay> HAND = new java.util.ArrayList<>();
     private static final java.util.List<Overlay> WORLD = new java.util.ArrayList<>();
 
@@ -51,7 +52,8 @@ public final class DragonStaffSouls {
         if (queue == null || queue.size() >= 128) return;
         PoseStack captured = new PoseStack();
         captured.last().pose().set(source.last().pose());
-        queue.add(new Overlay(stack, captured, view));
+        captured.last().normal().set(source.last().normal());
+        queue.add(new Overlay(stack, captured));
     }
 
     public static void flushHand() { flush(HAND); }
@@ -76,15 +78,14 @@ public final class DragonStaffSouls {
         if (queue.isEmpty()) return;
         var effects = OverlayBuffers.INSTANCE;
         try {
-            for (var overlay : queue) render(overlay.stack(), overlay.view(), overlay.pose(), effects);
+            for (var overlay : queue) render(overlay.stack(), overlay.pose(), effects);
         } finally {
             queue.clear();
             effects.endBatch();
         }
     }
 
-    private static void render(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers) {
-        boolean displayed = context == ItemDisplayContext.FIXED || context == ItemDisplayContext.GROUND;
+    private static void render(ItemStack stack, PoseStack pose, MultiBufferSource buffers) {
         if (!(stack.getItem() instanceof DragonStaffItem) || stack.getTag() == null) return;
         var tool = ToolHelper.getToolStack(stack);
         if (tool == null) return;
@@ -98,9 +99,13 @@ public final class DragonStaffSouls {
         if (staffLevel >= SPIRAL_LEVEL) {
             // Use a whole number of turns per period so the animation has a seamless wrap.
             double cycle = (tick % SPIRAL_PERIOD + (double)partialTick) / SPIRAL_PERIOD;
-            staffSpiral(buffers.getBuffer(LIGHT), matrix, cycle);
+            var light = buffers.getBuffer(LIGHT);
+            for (int strand = 0; strand < 2; strand++) {
+                double phase = strand * .5;
+                staffSpiral(light, matrix, cycle, phase);
+                spiralSparks(light, matrix, cycle, phase);
+            }
         }
-        if (displayed) return;
         var data = tool.getPersistentData();
         if (!(data.get(SLOTS) instanceof ListTag slots)) return;
         int lost = species(data.getString(DragonStaffHandler.DRAGON_SOUL_LOSS));
@@ -167,10 +172,10 @@ public final class DragonStaffSouls {
 
     private static final double[] SPIRAL_PROFILE = {-1, -.60, .60, 1};
 
-    private static void staffSpiral(VertexConsumer vertices, Matrix4f matrix, double cycle) {
-        SpiralPoint start = spiralPoint(0, cycle);
+    private static void staffSpiral(VertexConsumer vertices, Matrix4f matrix, double cycle, double phase) {
+        SpiralPoint start = spiralPoint(0, cycle, phase);
         for (int segment = 1; segment <= SPIRAL_SEGMENTS; segment++) {
-            SpiralPoint end = spiralPoint((double) segment / SPIRAL_SEGMENTS, cycle);
+            SpiralPoint end = spiralPoint((double) segment / SPIRAL_SEGMENTS, cycle, phase);
             for (int j = 0; j < SPIRAL_PROFILE.length - 1; j++) {
                 double lower = SPIRAL_PROFILE[j], upper = SPIRAL_PROFILE[j + 1];
                 start.emit(vertices, matrix, lower, j == 0);
@@ -182,15 +187,28 @@ public final class DragonStaffSouls {
         }
     }
 
-    private static SpiralPoint spiralPoint(double along, double cycle) {
-        double angle = TAU * (SPIRAL_TURNS * along - cycle);
+    private static SpiralPoint spiralPoint(double along, double cycle, double phase) {
+        double angle = TAU * (SPIRAL_TURNS * along - cycle + phase);
         double endFade = Math.min(1, 8 * Math.min(along, 1 - along));
-        double pulse = .5 + .5 * Math.sin(TAU * (3 * along - 2 * cycle));
+        double pulse = .5 + .5 * Math.sin(TAU * (3 * along - 2 * cycle + phase));
         // Model pixels. The shaft axis is x=7.92, z=8, with the collar at y=21.93.
         double radius = 1.95 + .55 * Math.sin(Math.PI * along) + .14 * pulse;
         return new SpiralPoint(7.92 + radius * Math.cos(angle), -2.4 + 24.6 * along,
-                8 + radius * Math.sin(angle), (1.05 + .35 * pulse) * endFade,
-                spiralColor(along - cycle), (int)((195 + 55 * pulse) * endFade));
+                8 + radius * Math.sin(angle), (.42 + .16 * pulse) * endFade,
+                spiralColor(along - cycle + phase * .4), (int)((175 + 70 * pulse) * endFade));
+    }
+
+    private static void spiralSparks(VertexConsumer vertices, Matrix4f matrix, double cycle, double phase) {
+        for (int i = 0; i < SPARKS_PER_STRAND; i++) {
+            double age = cycle * 3 + (double) i / SPARKS_PER_STRAND + phase;
+            age -= Math.floor(age);
+            double along = .14 + .72 * (i + .5) / SPARKS_PER_STRAND;
+            var origin = spiralPoint(along, cycle - age / 3, phase);
+            double drift = 1 + .52 * age;
+            double fade = Math.sin(Math.PI * age) * (1 - .5 * age);
+            orb(vertices, matrix, 7.92 + (origin.x() - 7.92) * drift, origin.y() + 1.7 * age,
+                    8 + (origin.z() - 8) * drift, .13 + .10 * fade, origin.color(), (int) (215 * fade));
+        }
     }
 
     private static int spiralColor(double phase) {
