@@ -46,6 +46,14 @@ public final class DragonStaffActionEffects {
                     .setCullState(RenderStateAccess.NO_CULL)
                     .setWriteMaskState(RenderStateAccess.COLOR_WRITE)
                     .createCompositeState(false));
+    private static final RenderType BITE_LIGHT = RenderType.create(
+            "tinkersnewlife:dragon_staff_bite", DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS, 2048, false, true, RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateAccess.POSITION_COLOR_SHADER)
+                    .setTransparencyState(RenderStateAccess.TRANSLUCENT_TRANSPARENCY)
+                    .setDepthTestState(RenderStateAccess.LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(RenderStateAccess.COLOR_WRITE)
+                    .createCompositeState(false));
     private static final Deque<Effect> EFFECTS = new ArrayDeque<>();
     private static final Map<Integer, Vec3> WORLD_HEADS = new HashMap<>();
     private static HeadSample handHead;
@@ -184,7 +192,7 @@ public final class DragonStaffActionEffects {
         var poses = event.getPoseStack();
         Matrix4f viewToWorld = WORLD_HEADS.isEmpty() && handHead == null ? null : new Matrix4f(poses.last().pose()).invert();
         var buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer vertices = null;
+
         for (Effect effect : EFFECTS) {
             if (tick < effect.startTick()) continue;
             var target = effect.target() >= 0 ? world.getEntity(effect.target()) : null;
@@ -198,7 +206,7 @@ public final class DragonStaffActionEffects {
             if (location.distanceToSqr(camera) > range * range) continue;
             float progress = Mth.clamp((tick - effect.startTick() + event.getPartialTick()) / effect.duration(), 0f, 1f);
             if (progress >= 1f) continue;
-            if (vertices == null) vertices = buffers.getBuffer(LIGHT);
+            VertexConsumer vertices = buffers.getBuffer(bite ? BITE_LIGHT : LIGHT);
             poses.pushPose();
             try {
                 Vec3 offset = location.subtract(camera);
@@ -229,7 +237,8 @@ public final class DragonStaffActionEffects {
         // World and first-person hands both supply a fresh sample each render frame.
         WORLD_HEADS.clear();
         handHead = null;
-        if (vertices != null) buffers.endBatch(LIGHT);
+        buffers.endBatch(LIGHT);
+        buffers.endBatch(BITE_LIGHT);
     }
 
     private static Vec3 staffHead(int casterId, float partialTick, Vec3 camera, Matrix4f viewToWorld) {
@@ -291,34 +300,35 @@ public final class DragonStaffActionEffects {
 
     private static void bite(VertexConsumer v, PoseStack poses, double radius, float progress) {
         double fade = 1 - ease(Mth.clamp((progress - .46) / .54, 0, 1));
-        int alpha = (int) (240 * fade);
-        double close = ease(Mth.clamp((progress - .08) / .36, 0, 1));
+        double rise = ease(Mth.clamp(progress / .43, 0, 1));
+        int alpha = (int) (90 * fade * ease(Mth.clamp(progress / .14, 0, 1)));
+        double close = ease(Mth.clamp((progress - .36) / .27, 0, 1));
         Matrix4f m = poses.last().pose();
         var model = Minecraft.getInstance().getModelManager().getModel(DragonStaffMaterialColors.STUDY_MODEL);
         var parts = DragonStaffMaterialColors.skullParts(model);
         if (parts != null) {
             poses.pushPose();
             try {
-                poses.translate(0, 0, radius * (-.98 + .30 * close));
+                poses.translate(0, -1.48 * radius * (1 - rise), radius * (-1.03 + .27 * rise));
                 poses.mulPose(Axis.YP.rotationDegrees(90));
                 float scale = (float) radius * 3.5f;
                 poses.scale(scale, scale, scale);
-                skullPart(v, poses, parts.skull(), -.24 * (1 - close), alpha);
-                skullPart(v, poses, parts.jaw(), .72 * (1 - close) - .12 * close, alpha);
+                skullPart(v, poses, parts.skull(), -.46 * (1 - close), alpha);
+                skullPart(v, poses, parts.jaw(), 1.02 * (1 - close) - .12 * close, alpha);
             } finally {
                 poses.popPose();
             }
         }
 
         // A small burst on contact marks the instant the two rows of teeth meet.
-        double flash = Mth.clamp((progress - .35) / .30, 0, 1);
-        int flashAlpha = (int) (240 * Math.sin(Math.PI * flash));
+        double flash = Mth.clamp((progress - .54) / .30, 0, 1);
+        int flashAlpha = (int) (94 * Math.sin(Math.PI * flash));
         for (int i = 0; i < 8; i++) {
             double a = TAU * i / 8;
             var direction = new Vec3(Math.cos(a), Math.sin(a), .14 * (i % 2 == 0 ? 1 : -1));
             var center = new Vec3(0, 0, radius * .30);
             beam(v, m, center.add(direction.scale(radius * (.22 + flash * .52))),
-                    center.add(direction.scale(radius * (.42 + flash * .65))), radius * .026, 0xffefd0, flashAlpha);
+                    center.add(direction.scale(radius * (.42 + flash * .65))), radius * .017, 0xd9ab75, flashAlpha);
         }
     }
 
@@ -334,9 +344,9 @@ public final class DragonStaffActionEffects {
             SKULL_QUADS.setSeed(42);
             for (var face : model.getQuads(null, null, SKULL_QUADS)) {
                 int color = switch (face.getDirection()) {
-                    case UP, WEST -> 0xffe5a8;
-                    case NORTH, SOUTH -> 0xffa84d;
-                    case DOWN, EAST -> 0xca6031;
+                    case UP, WEST -> 0xdab17d;
+                    case NORTH, SOUTH -> 0xc28b60;
+                    case DOWN, EAST -> 0x905d47;
                 };
                 int[] data = face.getVertices();
                 int stride = data.length / 4;

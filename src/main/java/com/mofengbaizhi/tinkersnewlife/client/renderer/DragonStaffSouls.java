@@ -114,12 +114,10 @@ public final class DragonStaffSouls {
         if (enhanced) {
             var light = buffers.getBuffer(LIGHT);
             shaftRunes(light, matrix, cycle, swing, action);
-            for (int side = -1; side <= 1; side += 2) {
-                double phase = cycle * 3 + side * .20;
-                double burst = Math.max(action, surgeAt(21.8, swing, 0));
-                double head = swing >= .30 ? Math.min(1, (swing - .30) / .52) : phase - Math.floor(phase);
-                skullLight(light, matrix, side, head, flowColor(cycle, side * .2), .65 + burst * .65);
-            }
+            double phase = cycle * 3;
+            double burst = Math.max(action, surgeAt(21.8, swing, 0));
+            double head = swing >= .30 ? Math.min(1, (swing - .30) / .52) : phase - Math.floor(phase);
+            skullLight(light, matrix, head * 1.36 - .18, flowColor(cycle, head), .75 + burst * .55);
         }
         var data = tool.getPersistentData();
         if (!(data.get(SLOTS) instanceof ListTag slots)) return;
@@ -184,36 +182,98 @@ public final class DragonStaffSouls {
         }
     }
 
-    // Model-space contours traced along the brow, horn and lower jaw.
-    private static final double[][] SKULL_CONTOURS = {
-            {6.85, 26.4, 2.27, 6.25, 27.58, 2.65, 8.1, 28.15, 2.67, 10.1, 28.53, 3.34,
-                    11.65, 29.08, 3.95, 13.25, 29.77, 4.22, 14.75, 30.75, 4.25, 15.45, 31.24, 4.10},
-            {6.85, 26.4, 2.27, 5.10, 26.06, 2.29, 3.35, 26.12, 1.68, 1.65, 26.36, 1.25},
-            {8.8, 25.45, 2.95, 8.13, 24.45, 2.85, 6.31, 24.16, 2.12, 4.00, 23.90, 1.55, 1.75, 24.05, 1.08}
-    };
+    private record MeshPoint(int x, int y, int z) {
+        static MeshPoint from(int[] data, int offset) {
+            return new MeshPoint(Math.round(Float.intBitsToFloat(data[offset]) * 16384),
+                    Math.round(Float.intBitsToFloat(data[offset + 1]) * 16384),
+                    Math.round(Float.intBitsToFloat(data[offset + 2]) * 16384));
+        }
 
-    private static void skullLight(VertexConsumer v, Matrix4f m, int side, double head, int color, double energy) {
-        for (double[] path : SKULL_CONTOURS) {
-            int segments = (path.length / 3 - 1) * 4;
-            for (int i = 0; i < segments; i++) {
-                double distance = Math.abs(i / (double) segments - head);
-                double glow = Math.max(0, 1 - distance * 3.3);
-                int alpha = (int) ((23 + 190 * glow * glow) * energy);
-                int base = i / 4 * 3;
-                double from = (i % 4) / 4.0;
-                double to = from + .25;
-                double x0 = lerp(path[base], path[base + 3], from);
-                double y0 = lerp(path[base + 1], path[base + 4], from);
-                double z0 = 8 + side * lerp(path[base + 2], path[base + 5], from);
-                double x1 = lerp(path[base], path[base + 3], to);
-                double y1 = lerp(path[base + 1], path[base + 4], to);
-                double z1 = 8 + side * lerp(path[base + 2], path[base + 5], to);
-                shaftStroke(v, m, x0, y0, z0, x1, y1, z1, .135, color, alpha / 3);
-                shaftStroke(v, m, x0, y0, z0, x1, y1, z1, .038 + .048 * glow, color, alpha);
+        net.minecraft.world.phys.Vec3 position() {
+            return new net.minecraft.world.phys.Vec3(x / 1024.0, y / 1024.0, z / 1024.0);
+        }
+    }
+
+    private record EdgeKey(MeshPoint first, MeshPoint second) {
+        static EdgeKey of(MeshPoint a, MeshPoint b) {
+            int order = java.util.Comparator.comparingInt(MeshPoint::x).thenComparingInt(MeshPoint::y)
+                    .thenComparingInt(MeshPoint::z).compare(a, b);
+            return order <= 0 ? new EdgeKey(a, b) : new EdgeKey(b, a);
+        }
+    }
+
+    private record SkullEdge(net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to,
+                             net.minecraft.world.phys.Vec3 offset, net.minecraft.world.phys.Vec3 width) {}
+
+    private static net.minecraft.client.resources.model.BakedModel edgeModel;
+    private static java.util.List<SkullEdge> skullEdges = java.util.List.of();
+
+    private static java.util.List<SkullEdge> skullEdges() {
+        var model = Minecraft.getInstance().getModelManager().getModel(
+                com.mofengbaizhi.tinkersnewlife.client.handler.DragonStaffMaterialColors.STUDY_MODEL);
+        if (model == edgeModel) return skullEdges;
+        var parts = com.mofengbaizhi.tinkersnewlife.client.handler.DragonStaffMaterialColors.skullParts(model);
+        var edges = new java.util.LinkedHashMap<EdgeKey, java.util.EnumSet<net.minecraft.core.Direction>>();
+        if (parts != null) {
+            for (var part : java.util.List.of(parts.skull(), parts.jaw())) {
+                for (var quad : part.getQuads(null, null, net.minecraft.util.RandomSource.create(42))) {
+                    int[] data = quad.getVertices();
+                    int stride = data.length / 4;
+                    for (int i = 0; i < 4; i++) {
+                        var a = MeshPoint.from(data, i * stride);
+                        var b = MeshPoint.from(data, ((i + 1) % 4) * stride);
+                        if (!a.equals(b)) edges.computeIfAbsent(EdgeKey.of(a, b), key ->
+                                java.util.EnumSet.noneOf(net.minecraft.core.Direction.class)).add(quad.getDirection());
+                    }
+                }
             }
         }
-        double glint = Math.pow(Math.sin(head * Math.PI), 4);
-        orb(v, m, 15.45, 31.24 + head * .55, 8 + side * 4.10, .12 + .12 * glint, color, (int) (170 * glint * energy));
+        var baked = new java.util.ArrayList<SkullEdge>();
+        edges.forEach((key, faces) -> {
+            if (faces.size() < 2) return;
+            var from = key.first().position();
+            var to = key.second().position();
+            var direction = to.subtract(from);
+            if (direction.lengthSqr() < .09) return;
+            var normal = net.minecraft.world.phys.Vec3.ZERO;
+            for (var face : faces) normal = normal.add(face.getStepX(), face.getStepY(), face.getStepZ());
+            normal = normal.normalize();
+            var width = direction.cross(normal).normalize();
+            if (width.lengthSqr() > 0) baked.add(new SkullEdge(from, to, normal.scale(.045), width.scale(.038)));
+        });
+        skullEdges = java.util.List.copyOf(baked);
+        edgeModel = model;
+        return skullEdges;
+    }
+
+    private static void skullLight(VertexConsumer vertices, Matrix4f matrix, double head, int color, double energy) {
+        for (SkullEdge edge : skullEdges()) {
+            double fromPhase = (edge.from().x - 1) / 15;
+            double toPhase = (edge.to().x - 1) / 15;
+            if (head < Math.min(fromPhase, toPhase) - .18 || head > Math.max(fromPhase, toPhase) + .18) continue;
+            int segments = Math.max(1, (int) Math.ceil(Math.abs(toPhase - fromPhase) * 24));
+            for (int i = 0; i < segments; i++) {
+                double t0 = i / (double) segments, t1 = (i + 1.0) / segments;
+                int alpha0 = edgeAlpha(lerp(fromPhase, toPhase, t0) - head, energy);
+                int alpha1 = edgeAlpha(lerp(fromPhase, toPhase, t1) - head, energy);
+                if (alpha0 == 0 && alpha1 == 0) continue;
+                var a = edge.from().lerp(edge.to(), t0).add(edge.offset());
+                var b = edge.from().lerp(edge.to(), t1).add(edge.offset());
+                edgeVertex(vertices, matrix, a.subtract(edge.width()), color, alpha0);
+                edgeVertex(vertices, matrix, b.subtract(edge.width()), color, alpha1);
+                edgeVertex(vertices, matrix, b.add(edge.width()), color, alpha1);
+                edgeVertex(vertices, matrix, a.add(edge.width()), color, alpha0);
+            }
+        }
+    }
+
+    private static int edgeAlpha(double distance, double energy) {
+        double pulse = Math.max(0, 1 - Math.abs(distance) / .18);
+        return (int) Math.min(255, 175 * energy * pulse * pulse);
+    }
+
+    private static void edgeVertex(VertexConsumer vertices, Matrix4f matrix, net.minecraft.world.phys.Vec3 point, int color, int alpha) {
+        vertex(vertices, matrix, color, alpha, point.x, point.y, point.z);
     }
 
     private static double lerp(double a, double b, double part) {
