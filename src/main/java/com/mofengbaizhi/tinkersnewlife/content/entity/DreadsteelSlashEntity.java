@@ -282,55 +282,17 @@ public class DreadsteelSlashEntity extends Projectile {
         return points;
     }
     private void hitInsideCrescent(Vec3 start, Vec3 end) {
-        Vec3 direction = getDeltaMovement().normalize();
-        Vec3 up = new Vec3(0, 1, 0);
-        Vec3 perpendicular = up.subtract(direction.scale(up.dot(direction)));
-        if (perpendicular.lengthSqr() < 1.0e-6) perpendicular = new Vec3(1, 0, 0).subtract(direction.scale(direction.x));
-        perpendicular = perpendicular.normalize();
-        double roll = Math.toRadians(bladeAngle());
-        Vec3 rolled = perpendicular.scale(Math.cos(roll)).add(direction.cross(perpendicular).scale(Math.sin(roll))).normalize();
-        double tilt = Math.toRadians(55);
-        Vec3 axisU = direction.scale(Math.cos(tilt)).add(rolled.scale(Math.sin(tilt))).normalize();
-        Vec3 axisV = direction.cross(axisU).normalize();
-        double radius = 1.5 * Math.max(.8, getSlashWidth());
-        double halfSpan = Math.toRadians(76);
-        double bladeHalfThickness = radius * .40;
-        var broad = getBoundingBox().inflate(radius + getSlashWidth()).expandTowards(end.subtract(start));
+        var blade = DreadsteelBlade.of(getDeltaMovement(), bladeAngle(), trailWidth());
+        Vec3 delta = end.subtract(start);
+        var broad = new AABB(start, end).inflate(blade.radius() * 1.33);
+        Entity owner = getOwner();
         for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, broad,
-                e -> e != getOwner() && e.isAlive() && !e.isSpectator() && !hitEntities.contains(e.getUUID()))) {
-            AABB box = target.getBoundingBox().inflate(.08);
-            Vec3 center = box.getCenter();
-            double tolerance = Math.sqrt(target.getBbWidth() * target.getBbWidth() * .5
-                    + target.getBbHeight() * target.getBbHeight() * .25) + bladeHalfThickness;
-            boolean struck = false;
-            // Sweep samples along the actual 152-degree blade surface from its inner edge to the tip.
-            for (int i = 0; i <= 32 && !struck; i++) {
-                double theta = -halfSpan + 2 * halfSpan * i / 32.0;
-                Vec3 radial = axisU.scale(Math.cos(theta)).add(axisV.scale(Math.sin(theta)));
-                Vec3 bladeAtStart = start.add(radial.scale(radius));
-                Vec3 bladeAtEnd = end.add(radial.scale(radius));
-                Vec3 closest = closestOnSegment(center, bladeAtStart, bladeAtEnd);
-                struck = box.distanceToSqr(closest) <= tolerance * tolerance;
-                // Include the full radial thickness, not merely the centerline of the crescent.
-                if (!struck) {
-                    Vec3 outerStart = bladeAtStart.add(radial.scale(bladeHalfThickness));
-                    Vec3 outerEnd = bladeAtEnd.add(radial.scale(bladeHalfThickness));
-                    struck = box.distanceToSqr(closestOnSegment(center, outerStart, outerEnd)) <= tolerance * tolerance;
-                }
-            }
-            if (struck) {
-                this.onHit(new EntityHitResult(target));
-                if (hitEntities.size() > getPiercingLevel()) return;
-            }
+                entity -> entity != owner && entity.isAlive() && !entity.isSpectator()
+                        && !hitEntities.contains(entity.getUUID()))) {
+            if (!blade.intersects(target.getBoundingBox(), start, delta)) continue;
+            onHit(new EntityHitResult(target));
+            if (isRemoved()) return;
         }
-    }
-
-    private static Vec3 closestOnSegment(Vec3 point, Vec3 a, Vec3 b) {
-        Vec3 ab = b.subtract(a);
-        double denom = ab.lengthSqr();
-        if (denom < 1.0e-10) return a;
-        double t = Math.max(0, Math.min(1, point.subtract(a).dot(ab) / denom));
-        return a.add(ab.scale(t));
     }
 
     protected void onHitEntity(EntityHitResult result) {
