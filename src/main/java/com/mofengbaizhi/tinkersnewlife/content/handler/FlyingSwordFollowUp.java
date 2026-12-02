@@ -61,10 +61,16 @@ public final class FlyingSwordFollowUp {
         double hover = Math.sin(player.level().getGameTime() * .12) * .10;
         sword.setPos(player.getX() + Math.sin(yaw) * .62, player.getY() + .98 + hover,
                 player.getZ() - Math.cos(yaw) * .62);
+        Vec3 backward = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
+        sword.setLaunchDirection(backward);
         sword.setFollowUpTarget(target);
-        Vec3 aim = target.getBoundingBox().getCenter().subtract(sword.position()).normalize();
-        sword.setDeltaMovement(aim.scale(.75));
-        player.level().addFreshEntity(sword);
+        sword.setDeltaMovement(launchPosition(player, backward, 1).subtract(sword.position()));
+        if (player.level().addFreshEntity(sword)) {
+            ToolDamageUtil.damage(tool, 1, player, stack);
+            tool.updateStack(stack);
+            // Publish the post-cost stack as well, including broken state and modifier absorption.
+            sword.setItemStack(stack);
+        }
     }
 
     public static boolean canContinue(Player player, ItemStack launched) {
@@ -79,11 +85,22 @@ public final class FlyingSwordFollowUp {
                 && original.getPersistentData().getString(SORTIE_ID).equals(equipped.getPersistentData().getString(SORTIE_ID));
     }
 
-    public static void damageEquippedSword(Player player, ItemStack launched) {
-        if (!canContinue(player, launched)) return;
-        ItemStack stack = FlyingSwordCuriosHandler.feetSwordOf(player);
-        var tool = ToolHelper.getToolStack(stack);
-        ToolDamageUtil.damage(tool, 1, player, stack);
-        tool.updateStack(stack);
+    /** Rise behind the shoulders, then cross above the head before target guidance begins. */
+    public static Vec3 launchPosition(Player owner, Vec3 backward, int age) {
+        double rise = Math.max(0, Math.min(1, age / 5.0));
+        rise = rise * rise * (3 - 2 * rise);
+        double advance = Math.max(0, Math.min(1, (age - 5) / 6.0));
+        advance = advance * advance * (3 - 2 * advance);
+        double distance = .62 + .43 * rise - 2.55 * advance;
+        double hover = Math.sin((owner.level().getGameTime() - age) * .12) * .10;
+        double height = (.98 + hover) * (1 - rise) + (owner.getBbHeight() + .85) * rise;
+        return owner.position().add(backward.scale(distance)).add(0, height, 0);
+    }
+
+    public static Vec3 avoidOwner(Player owner, Vec3 position, Vec3 velocity) {
+        if (owner.getBoundingBox().inflate(.65, .45, .65).clip(position, position.add(velocity)).isPresent()) {
+            return new Vec3(0, Math.max(.35, velocity.length()), 0);
+        }
+        return velocity;
     }
 }

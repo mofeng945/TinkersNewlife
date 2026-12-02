@@ -27,6 +27,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -36,8 +37,9 @@ public final class FlyingSwordTooltipRenderer {
     private static final int DEPTH = 400;
     private static final int PREVIEW_HEIGHT = 104;
     private static final int MARGIN = 5;
+    private static final float PREVIEW_TILT = 8;
     private static final Map<BakedModel, Bounds> BOUNDS = new IdentityHashMap<>();
-    private record Bounds(Vec3 center, double radius) {}
+    private record Bounds(Vec3 center, double halfWidth, double halfHeight, double halfDepth) {}
     private record Size(int width, int height) {
         static Size of(RenderTooltipEvent event) {
             int width = 0;
@@ -98,8 +100,8 @@ public final class FlyingSwordTooltipRenderer {
                 backgroundStart, backgroundEnd, borderStart, borderEnd);
         int divider = x + size.width() + 2;
         graphics.fillGradient(divider, y - 2, divider + 1, y + height + 2, DEPTH, 0x62749FAD, 0x24426871);
-        drawSword(graphics, event.getItemStack(), divider + 3, y,
-                x + size.width() + width + 2, y + Math.min(height, PREVIEW_HEIGHT));
+        drawSword(graphics, event.getItemStack(), divider + 3, Math.max(y, MARGIN),
+                x + size.width() + width + 2, Math.min(y + height, graphics.guiHeight() - MARGIN));
     }
 
     private static void drawSword(GuiGraphics graphics, ItemStack stack, int left, int top, int right, int bottom) {
@@ -107,7 +109,8 @@ public final class FlyingSwordTooltipRenderer {
         var client = Minecraft.getInstance();
         var model = FlyingSwordModels.heldPreviewModel(stack);
         var bounds = bounds(model);
-        double scale = Math.min(right - left - 8, bottom - top - 20) / (2 * bounds.radius());
+        double scale = Math.min((right - left - 8) / (2 * bounds.halfWidth()),
+                (bottom - top - 20) / (2 * bounds.halfHeight()));
         double time = client.level == null ? Util.getMillis() / 50.0 : client.level.getGameTime() + client.getFrameTime();
         double hover = Math.sin(time * .12) * 6;
         float rotation = 360f * (Util.getMillis() % 18000) / 18000;
@@ -119,9 +122,10 @@ public final class FlyingSwordTooltipRenderer {
         Lighting.setupFor3DItems();
         RenderSystem.enableDepthTest();
         try {
-            pose.translate((left + right) * .5, (top + bottom) * .5 - hover, DEPTH + 100);
+            double depth = DEPTH + Math.max(36, bounds.halfDepth() * scale + 8);
+            pose.translate((left + right) * .5, (top + bottom) * .5 - hover, depth);
             pose.scale((float) scale, (float) -scale, (float) scale);
-            pose.mulPose(Axis.XP.rotationDegrees(8));
+            pose.mulPose(Axis.XP.rotationDegrees(PREVIEW_TILT));
             pose.mulPose(Axis.YP.rotationDegrees(rotation));
             pose.mulPose(Axis.ZP.rotationDegrees(45));
             // ItemRenderer adds its own -.5 translation after selecting the NONE transform.
@@ -140,8 +144,8 @@ public final class FlyingSwordTooltipRenderer {
         var cached = BOUNDS.get(model);
         if (cached != null) return cached;
         if (BOUNDS.size() >= 256) BOUNDS.clear();
-        double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
-        double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
+        var outline = new ArrayList<Vec3>();
+        var faces = new ArrayList<Vec3>();
         var random = RandomSource.create(42);
         for (int side = 0; side <= Direction.values().length; side++) {
             Direction face = side == Direction.values().length ? null : Direction.values()[side];
@@ -149,27 +153,43 @@ public final class FlyingSwordTooltipRenderer {
             for (var quad : model.getQuads(null, face, random)) {
                 int[] data = quad.getVertices();
                 int stride = data.length / 4;
+                var points = quad.getDirection().getAxis() == Direction.Axis.Z ? faces : outline;
                 for (int corner = 0; corner < 4; corner++) {
                     int offset = corner * stride;
                     double x = Float.intBitsToFloat(data[offset]);
                     double y = Float.intBitsToFloat(data[offset + 1]);
                     double z = Float.intBitsToFloat(data[offset + 2]);
-                    minX = Math.min(minX, x);
-                    minY = Math.min(minY, y);
-                    minZ = Math.min(minZ, z);
-                    maxX = Math.max(maxX, x);
-                    maxY = Math.max(maxY, y);
-                    maxZ = Math.max(maxZ, z);
+                    // Match the upright 45-degree sword alignment before measuring its silhouette.
+                    points.add(new Vec3((x - y) / Math.sqrt(2), (x + y) / Math.sqrt(2), z));
                 }
             }
         }
-        var center = new Vec3(.5, .5, .5);
-        double radius = .75;
-        if (Double.isFinite(minX)) {
-            center = new Vec3((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
-            radius = Math.max(.05, new Vec3(maxX - minX, maxY - minY, maxZ - minZ).length() / 2);
+        // Generated sprite side faces follow the opaque outline. Front quads include transparent corners.
+        var points = outline.isEmpty() ? faces : outline;
+        double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
+        double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
+        for (var point : points) {
+            minX = Math.min(minX, point.x);
+            minY = Math.min(minY, point.y);
+            minZ = Math.min(minZ, point.z);
+            maxX = Math.max(maxX, point.x);
+            maxY = Math.max(maxY, point.y);
+            maxZ = Math.max(maxZ, point.z);
         }
-        var result = new Bounds(center, radius);
+        var center = new Vec3(.5, .5, .5);
+        double halfWidth = .75, halfHeight = .75, halfDepth = .75;
+        if (Double.isFinite(minX)) {
+            double centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2;
+            center = new Vec3((centerX + centerY) / Math.sqrt(2), (centerY - centerX) / Math.sqrt(2),
+                    (minZ + maxZ) / 2);
+            double radius = Math.hypot((maxX - minX) / 2, (maxZ - minZ) / 2);
+            double height = (maxY - minY) / 2;
+            double tilt = Math.toRadians(PREVIEW_TILT);
+            halfWidth = Math.max(.01, radius);
+            halfHeight = Math.max(.01, height * Math.cos(tilt) + radius * Math.sin(tilt));
+            halfDepth = Math.max(.01, height * Math.sin(tilt) + radius * Math.cos(tilt));
+        }
+        var result = new Bounds(center, halfWidth, halfHeight, halfDepth);
         BOUNDS.put(model, result);
         return result;
     }

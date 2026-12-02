@@ -235,11 +235,29 @@ public class FlyingSwordEntity extends Projectile {
             startReturn();
             return;
         }
+        if (chaseTicks <= 11) {
+            Vec3 backward = getLaunchDirection();
+            if (backward == null || backward.lengthSqr() < 1e-8) {
+                double yaw = Math.toRadians(owner.yBodyRot);
+                backward = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
+                setLaunchDirection(backward);
+            }
+            Vec3 next = FlyingSwordFollowUp.launchPosition(owner, backward, chaseTicks);
+            setDeltaMovement(next.subtract(position()));
+            setPos(next);
+            guidance.reset();
+            return;
+        }
         Vec3 targetPos = target.getBoundingBox().getCenter();
-        boolean contact = guidance.hitTest(position(), targetPos, hitRadiusFor(target));
         Vec3 velocity = guidance.guide(position(), getDeltaMovement(), targetPos);
-        setDeltaMovement(velocity);
-        setPos(position().add(velocity));
+        Vec3 safeVelocity = FlyingSwordFollowUp.avoidOwner(owner, position(), velocity);
+        boolean contact = guidance.hitTest(position(), targetPos, hitRadiusFor(target));
+        if (safeVelocity != velocity) {
+            guidance.reset();
+            contact = false;
+        }
+        setDeltaMovement(safeVelocity);
+        setPos(position().add(safeVelocity));
         if (contact) {
             // A melee hit has just given the target hurt resistance. Only the extra strike bypasses it.
             int previousInvulnerability = target.invulnerableTime;
@@ -250,7 +268,6 @@ public class FlyingSwordEntity extends Projectile {
                 target.invulnerableTime = Math.max(previousInvulnerability, target.invulnerableTime);
                 startReturn();
             }
-            FlyingSwordFollowUp.damageEquippedSword(owner, getItemStack());
         }
     }
 

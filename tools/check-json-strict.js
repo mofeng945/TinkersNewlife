@@ -79,7 +79,7 @@ let files = [];
 })(root);
 
 let bad = 0, skipped = 0;
-let shaped = 0, oversized = 0, fluidBad = 0, tagMissing = 0, dtBad = 0;
+let shaped = 0, oversized = 0, fluidBad = 0, tagMissing = 0, dtBad = 0, modifierAmountBad = 0;
 
 for (const p of files) {
   const raw = fs.readFileSync(p, "utf8");
@@ -93,6 +93,19 @@ for (const p of files) {
     bad++;
     console.log("  BAD  " + rel + "  ->  " + e.message);
     continue;
+  }
+
+  // Mantle SizedIngredient defaults amount_needed to 1. A count field is silently ignored.
+  if (obj && obj.type === "tconstruct:modifier" && Array.isArray(obj.inputs)) {
+    for (const input of obj.inputs) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) continue;
+      const hasCount = Object.prototype.hasOwnProperty.call(input, "count");
+      const amount = input.amount_needed;
+      if (hasCount || (amount !== undefined && (!Number.isInteger(amount) || amount < 1))) {
+        modifierAmountBad++;
+        console.log("  BAD  " + rel + "  ->  强化配方材料数量应使用正整数 amount_needed，count 会被忽略");
+      }
+    }
   }
 
   // ---- 语义校验：有序合成必须能放进 3x3 ----
@@ -176,8 +189,9 @@ console.log("checked " + files.length + ", bad " + bad + ", skipped(empty-key bl
   "; crafting_shaped " + shaped + " (超过 3x3 的 " + oversized + " 个)" +
   "; 流体成分写成 name 的 " + fluidBad + " 个" +
   "; 引用不存在的自家标签 " + tagMissing + " 个" + 
-  "; 无效的原版伤害类型 " + dtBad + " 个");
+  "; 无效的原版伤害类型 " + dtBad + " 个" +
+  "; 强化材料数量错误 " + modifierAmountBad + " 个");
 // ⚠ 退出码必须把 oversized / fluidBad / tagMissing 也算进去：它们虽然没让 JSON 解析失败，
 //   但确实都是"游戏里用不了"的真缺陷，必须挡住提交。
 //   （2026-09-25 自查发现：最初只判 bad > 0 ⇒ 反向测试时它报了 BAD 却仍然 exit 0 ✗）
-process.exit((bad > 0 || oversized > 0 || fluidBad > 0 || tagMissing > 0 || dtBad > 0) ? 1 : 0);
+process.exit((bad > 0 || oversized > 0 || fluidBad > 0 || tagMissing > 0 || dtBad > 0 || modifierAmountBad > 0) ? 1 : 0);

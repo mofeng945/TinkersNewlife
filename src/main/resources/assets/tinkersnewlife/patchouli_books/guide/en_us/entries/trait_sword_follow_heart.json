@@ -9,7 +9,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "The additional strike uses the existing projectile damage of 60% of the sword's attack damage and costs 1 durability through the normal Tinkers' durability system. The sword returns if its target dies or disappears.$(br2)Dense, aged-gold Chinese seal and talisman glyphs fade in and out on its blade faces, alongside Qi Manipulation edge flow when present.$(br2)Every Flying Sword tooltip displays its material-aware held model on the right, slowly rotating and hovering with its item rendering effects."
+      "text": "The additional strike uses the existing projectile damage of 60% of the sword's attack damage and costs 1 durability when the sword launches, through the normal Tinkers' durability system. The sword returns if its target dies or disappears.$(br2)Dense, aged-gold Chinese seal and talisman glyphs fade in and out on its blade faces, alongside Qi Manipulation edge flow when present.$(br2)Every Flying Sword tooltip displays its material-aware held model on the right, slowly rotating and hovering with its item rendering effects."
     }
   ]
 }

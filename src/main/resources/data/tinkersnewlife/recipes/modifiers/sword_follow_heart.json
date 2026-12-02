@@ -7,11 +7,11 @@
     },
     {
       "item": "minecraft:diamond",
-      "count": 2
+      "amount_needed": 2
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 4
+      "amount_needed": 4
     }
   ],
   "level": {

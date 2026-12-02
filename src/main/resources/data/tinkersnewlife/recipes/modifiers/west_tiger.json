@@ -7,7 +7,7 @@
     },
     {
       "item": "minecraft:sculk_shrieker",
-      "count": 2
+      "amount_needed": 2
     }
   ],
   "level": {
