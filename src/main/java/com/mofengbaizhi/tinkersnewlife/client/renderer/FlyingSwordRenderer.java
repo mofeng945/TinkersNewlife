@@ -73,8 +73,8 @@ public class FlyingSwordRenderer extends EntityRenderer<FlyingSwordEntity> {
 
         if (entity.isFollowUp()) {
             poseStack.scale(1.2f, 1.2f, 1.2f);
-            com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordModels.renderRiding(
-                    stack, poseStack, buffer, packedLight, 0, entity.level(), 0);
+            com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordModels.renderPhantom(
+                    stack, poseStack, buffer, packedLight, entity.level());
         } else {
             poseStack.scale(0.4f, 0.4f, 1.5f);
             var itemRenderer = Minecraft.getInstance().getItemRenderer();

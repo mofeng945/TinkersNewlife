@@ -78,8 +78,11 @@ public final class FlyingSwordFootRenderHandler {
                     pose.mulPose(Axis.XP.rotationDegrees(ridingSword ? frame.pitch() : 0));
                     pose.mulPose(Axis.ZP.rotationDegrees(bank + 45));
                     pose.scale(1.2f * swordScale, 1.2f * swordScale, 1.2f * swordScale);
-                    FlyingSwordModels.renderRiding(sword, pose, buffers, light, OverlayTexture.NO_OVERLAY,
-                            level, player.getId());
+                    if (index == base) {
+                        FlyingSwordModels.renderRiding(sword, pose, buffers, light, OverlayTexture.NO_OVERLAY, level, player.getId());
+                    } else {
+                        FlyingSwordModels.renderPhantom(sword, pose, buffers, light, level);
+                    }
                 } finally {
                     pose.popPose();
                 }

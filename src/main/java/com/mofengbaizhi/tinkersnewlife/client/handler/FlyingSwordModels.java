@@ -58,6 +58,28 @@ public final class FlyingSwordModels {
                 resolveRidingModel(stack, level, seed));
     }
 
+    public static void renderPhantom(ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, Level level) {
+        pose.pushPose();
+        try {
+            var model = resolveRidingModel(stack, level, 0).applyTransform(ItemDisplayContext.NONE, pose, false);
+            pose.translate(-.5, -.5, -.5);
+            var translucent = buffers.getBuffer(net.minecraft.client.renderer.Sheets.translucentItemSheet());
+            var ghost = new net.minecraftforge.client.model.pipeline.VertexConsumerWrapper(translucent) {
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer color(int r, int g, int b, int a) {
+                    return super.color(r, g, b, Math.round(a * .68f));
+                }
+            };
+            for (var part : model.getRenderPasses(stack, true)) {
+                Minecraft.getInstance().getItemRenderer().renderModelLists(part, stack, light,
+                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, pose, ghost);
+            }
+            com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordEdgeFlow.enqueue(stack,
+                    ItemDisplayContext.NONE, model, pose, buffers);
+        } finally {
+            pose.popPose();
+        }
+    }
+
     public static BakedModel heldPreviewModel(ItemStack stack) {
         var model = resolveRidingModel(stack, Minecraft.getInstance().level, 0);
         // Select the held material geometry without importing the camera's hand placement.

@@ -250,6 +250,10 @@ public class FlyingSwordEntity extends Projectile {
         }
     }
 
+    public void delayFollowUp(int ticks) {
+        chaseTicks = -ticks;
+    }
+
     private void tickFollowUp(Player owner) {
         chaseTicks++;
         LivingEntity target = getTarget();
@@ -267,9 +271,9 @@ public class FlyingSwordEntity extends Projectile {
                 backward = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
                 setLaunchDirection(backward);
             }
-            Vec3 next = FlyingSwordFollowUp.launchPosition(owner, backward, chaseTicks,
+            Vec3 next = FlyingSwordFollowUp.launchPosition(owner, backward, Math.max(0, chaseTicks),
                     getPhantomIndex(), getFormationCount());
-            setDeltaMovement(next.subtract(position()));
+            setDeltaMovement(chaseTicks <= 0 ? Vec3.ZERO : next.subtract(position()));
             setPos(next);
             guidance.reset();
             return;

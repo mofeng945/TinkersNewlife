@@ -60,7 +60,8 @@ public final class FlyingSwordFollowUp {
             sword.setPos(launchPosition(player, backward, 0, phantom, level + 1));
             sword.setLaunchDirection(backward);
             sword.setFollowUpTarget(target);
-            sword.setDeltaMovement(launchPosition(player, backward, 1, phantom, level + 1).subtract(sword.position()));
+            sword.delayFollowUp(phantom * 4);
+            sword.setDeltaMovement(Vec3.ZERO);
             if (player.level().addFreshEntity(sword)) {
                 ToolDamageUtil.damage(tool, 1, player, stack);
                 tool.updateStack(stack);

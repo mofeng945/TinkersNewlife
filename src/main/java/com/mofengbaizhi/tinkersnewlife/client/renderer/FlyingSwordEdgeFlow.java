@@ -61,7 +61,7 @@ public final class FlyingSwordEdgeFlow {
 
     private record Edge(Vec3 from, Vec3 to, Vec3 normal, Vec3 width) {}
     private record Mesh(List<Edge> edges, double minimum, double span) {}
-    private record Overlay(Mesh mesh, BakedModel model, Matrix4f pose, boolean edges, boolean runes) {}
+    private record Overlay(Mesh mesh, BakedModel model, Matrix4f pose, boolean edges, boolean runes, boolean lightning) {}
 
     private FlyingSwordEdgeFlow() {}
 
@@ -89,10 +89,11 @@ public final class FlyingSwordEdgeFlow {
         var tool = ToolHelper.getToolStack(stack);
         boolean edges = ToolHelper.getActiveModifierLevel(tool, Modifiers.QI_CONTROL.getId()) > 0;
         boolean runes = ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_FOLLOW_HEART.getId()) > 0;
-        if (!edges && !runes) return;
+        boolean lightning = ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_SENTIENCE.getId()) > 0;
+        if (!edges && !runes && !lightning) return;
         if (Minecraft.getInstance().level == null && view != ItemDisplayContext.GUI && !previewRendering) return;
         var mesh = edges ? mesh(model) : null;
-        var overlay = new Overlay(mesh, model, new Matrix4f(pose.last().pose()), edges, runes);
+        var overlay = new Overlay(mesh, model, new Matrix4f(pose.last().pose()), edges, runes, lightning);
         if (view == ItemDisplayContext.GUI || previewRendering) {
             render(overlay, buffers, time());
             return;
@@ -187,6 +188,7 @@ public final class FlyingSwordEdgeFlow {
 
     private static void render(Overlay overlay, MultiBufferSource buffers, double time) {
         if (overlay.runes()) FlyingSwordRunes.render(overlay.model(), overlay.pose(), buffers, time);
+        if (overlay.lightning()) lightning(overlay.pose(), buffers.getBuffer(DragonStaffSouls.LIGHT), time);
         if (!overlay.edges()) return;
         double cycle = time / PERIOD;
         double phase = cycle * 3;
@@ -211,6 +213,36 @@ public final class FlyingSwordEdgeFlow {
                 strip(vertices, overlay.pose(), a, b, edge.width().scale(.45), 0xF2FFFF, alpha0, alpha1);
             }
         }
+    }
+
+    private static void lightning(Matrix4f matrix, VertexConsumer vertices, double time) {
+        // Item-local diagonal runs from the hilt to the tip. Orbit this axis, not the camera.
+        for (int strand = 0; strand < 2; strand++) {
+            double clock = time + strand * 8;
+            int cycle = (int) (clock / 16);
+            double phase = clock % 16;
+            if (phase >= 7) continue;
+            int alpha = (int) (215 * Math.sin(Math.PI * phase / 7));
+            Vec3 previous = boltPoint(strand, cycle, 0);
+            for (int i = 1; i <= 12; i++) {
+                Vec3 next = boltPoint(strand, cycle, i);
+                Vec3 direction = next.subtract(previous).normalize();
+                Vec3 width = direction.cross(new Vec3(0, 0, 1)).normalize();
+                if (width.lengthSqr() < 1e-6) width = direction.cross(new Vec3(1, 0, 0)).normalize();
+                strip(vertices, matrix, previous, next, width.scale(.022), 0x7971ff, alpha / 3, alpha / 3);
+                strip(vertices, matrix, previous, next, width.scale(.008), 0xc4e9ff, alpha, alpha);
+                strip(vertices, matrix, previous, next, direction.cross(width).scale(.008), 0xc4e9ff, alpha, alpha);
+                previous = next;
+            }
+        }
+    }
+
+    private static Vec3 boltPoint(int strand, int cycle, int index) {
+        double part = index / 12.0;
+        double angle = part * Math.PI * 3 + cycle * 1.19 + strand * Math.PI;
+        double radial = .10 + .045 * Math.sin(index * 15.7 + cycle * 2.9 + strand);
+        double side = Math.cos(angle) * radial;
+        return new Vec3(.12 + .76 * part + side, .12 + .76 * part - side, .5 + Math.sin(angle) * radial);
     }
 
     private static int alpha(double distance) {
