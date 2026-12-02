@@ -57,7 +57,7 @@ abstract class DragonStaffInventoryGlowMixin {
 
     @Inject(method = {"renderItem" + tnl$itemArgs, "m_280405_" + tnl$itemArgs}, at = @At("RETURN"), remap = false, require = 1)
     private void tnl$drawStoredSouls(LivingEntity entity, Level level, ItemStack stack, int x, int y, int seed, int depth, CallbackInfo ci) {
-        if (!tnl$hasStaffEffects(stack)) return;
+        if (!(stack.getItem() instanceof DragonStaffItem)) return;
         var souls = DragonStaffSouls.previewOrbit(stack).stream().filter(soul -> soul.intensity() == 1).toList();
         if (souls.isEmpty()) return;
         GuiGraphics graphics = (GuiGraphics) (Object) this;

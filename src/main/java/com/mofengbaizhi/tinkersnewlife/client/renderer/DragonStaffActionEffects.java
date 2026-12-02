@@ -58,7 +58,6 @@ public final class DragonStaffActionEffects {
                     .setWriteMaskState(RenderStateAccess.COLOR_WRITE)
                     .createCompositeState(false));
     private static final double HEXAGRAM_TIP_SCALE = .72;
-    private static final double HEXAGRAM_NOTCH = 1 / Math.sqrt(3);
     private static final RenderType FLOOR_SKY = floorLayer("sky", "textures/environment/end_sky.png",
             RenderStateAccess.TRANSLUCENT_TRANSPARENCY);
     private static final RenderType FLOOR_STARS = floorLayer("stars", "textures/entity/end_portal.png",
@@ -228,7 +227,7 @@ public final class DragonStaffActionEffects {
                     release(buffers.getBuffer(LIGHT), pose, effect.radius(), progress);
                 } else {
                     RecallCircle circle = RecallCircle.at(effect.radius(), progress);
-                    drawStarFloor(buffers, pose, circle.size() * HEXAGRAM_TIP_SCALE, circle.angle(), 0, circle.alpha(), progress);
+                    drawStarFloor(buffers, pose, circle.size() * .94, circle.angle(), 0, circle.alpha(), progress);
                     VertexConsumer vertices = buffers.getBuffer(LIGHT);
                     recall(vertices, pose, effect.radius(), progress, circle);
                     if (isPrismatic(effect.action())) {
@@ -318,18 +317,13 @@ public final class DragonStaffActionEffects {
 
     private static void starFloor(VertexConsumer vertices, Matrix4f pose, double radius, double rotation,
                                   double y, int tint, int alpha, double drift) {
-        // Alternate the triangle tips and edge intersections. A single fan fills their union
-        // exactly once, so the center has the same opacity and UVs as the tips.
-        for (int i = 0; i < 12; i++) {
-            double angle = i * TAU / 12;
-            double nextAngle = (i + 1) * TAU / 12;
-            double length = i % 2 == 0 ? 1 : HEXAGRAM_NOTCH;
-            double nextLength = i % 2 == 0 ? HEXAGRAM_NOTCH : 1;
+        // Use the outer ring's segment count so the disk meets its boundary.
+        for (int i = 0; i < SEGMENTS; i++) {
+            double angle = i * TAU / SEGMENTS - rotation;
+            double nextAngle = (i + 1) * TAU / SEGMENTS - rotation;
             floorVertex(vertices, pose, radius, rotation, y, 0, 0, tint, alpha, drift);
-            floorVertex(vertices, pose, radius, rotation, y, Math.cos(angle) * length,
-                    Math.sin(angle) * length, tint, alpha, drift);
-            floorVertex(vertices, pose, radius, rotation, y, Math.cos(nextAngle) * nextLength,
-                    Math.sin(nextAngle) * nextLength, tint, alpha, drift);
+            floorVertex(vertices, pose, radius, rotation, y, Math.cos(angle), Math.sin(angle), tint, alpha, drift);
+            floorVertex(vertices, pose, radius, rotation, y, Math.cos(nextAngle), Math.sin(nextAngle), tint, alpha, drift);
         }
     }
 

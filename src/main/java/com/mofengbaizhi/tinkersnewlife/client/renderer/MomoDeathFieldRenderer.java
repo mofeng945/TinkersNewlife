@@ -36,7 +36,7 @@ public final class MomoDeathFieldRenderer {
                 var m = poses.last().pose();
                 float rad=KtuluMomo.DEATH_FIELD_RADIUS*ease(age/16),fade=.5f+.5f*ease((KtuluMomo.DEATH_FIELD_TICKS-age)/8);
                 double g=ease((age-3)/17),spin=age*.009;
-                DragonStaffActionEffects.drawStarFloor(buffers, m, rad * .81 * g, spin, .06,
+                DragonStaffActionEffects.drawStarFloor(buffers, m, rad, spin, .06,
                         (int) (190 * fade * g), age / KtuluMomo.DEATH_FIELD_TICKS);
                 var v=buffers.getBuffer(StarfallRenderTypes.ARROW_TRAIL);
                 for(int j=0;j<LAT;j++)for(int i=0;i<N;i++){

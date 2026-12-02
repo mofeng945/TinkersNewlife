@@ -36,8 +36,7 @@ public final class DragonStaffTooltipRenderer {
     private DragonStaffTooltipRenderer() {}
 
     private static boolean appliesTo(ItemStack stack) {
-        return stack.getItem() instanceof DragonStaffItem && stack.getTag() != null
-                && ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(stack), Modifiers.DRAGON_STAFF.getId()) >= 5;
+        return stack.getItem() instanceof DragonStaffItem;
     }
 
     private static int preferredPanelWidth(int screenWidth) {
@@ -91,7 +90,9 @@ public final class DragonStaffTooltipRenderer {
         TooltipRenderUtil.renderTooltipBackground(graphics, x, y, size.width + panelWidth, height, TOOLTIP_DEPTH,
                 0xF2151021, 0xF20C101B, 0xC9B8794F, 0xB04A477B);
         long time = Util.getMillis();
-        drawOrbitalBackdrop(graphics, x, y, size.width, height, DragonStaffSouls.previewOrbit(event.getItemStack()));
+        if (ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(event.getItemStack()), Modifiers.DRAGON_STAFF.getId()) >= 5) {
+            drawOrbitalBackdrop(graphics, x, y, size.width, height, DragonStaffSouls.previewOrbit(event.getItemStack()));
+        }
         if (panelWidth != 0) {
             int divider = x + size.width + 2;
             graphics.fillGradient(divider, y - 2, divider + 1, y + height + 2, TOOLTIP_DEPTH,
