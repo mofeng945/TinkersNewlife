@@ -145,10 +145,11 @@ public final class FlyingSwordFlightAnimation {
             if (!armBehind(player, model, arm)) continue;
             var part = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
             float side = arm == HumanoidArm.RIGHT ? 1 : -1;
-            part.xRot = Mth.lerp(weight, part.xRot, .50f);
+            // Arms hang lower behind the back; the forward shoulder offset sinks them partly into the torso.
+            part.xRot = Mth.lerp(weight, part.xRot, .20f);
             part.yRot = Mth.lerp(weight, part.yRot, 0);
             part.zRot = Mth.lerp(weight, part.zRot, -side * .62f);
-            part.z = Mth.lerp(weight, part.z, .75f);
+            part.z = Mth.lerp(weight, part.z, -.25f);
         }
     }
 
