@@ -37,6 +37,7 @@ public final class FlyingSwordModels {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void bake(ModelEvent.ModifyBakingResult event) {
+        com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordEdgeFlow.clearModels();
         var models = event.getModels();
         // BrokenToolModels has already wrapped this model at NORMAL priority.
         ridingModel = models.get(ITEM);

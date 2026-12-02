@@ -27,7 +27,7 @@ public final class DragonStaffSouls {
     private static final double TAU = 2 * Math.PI;
     private static final int[] COLORS = {0xff6930, 0x91ecff, 0xc19bff};
     // The light overlays follow the item model's final transform.
-    private static final RenderType LIGHT = RenderType.create("tinkersnewlife:dragon_staff_souls", DefaultVertexFormat.POSITION_COLOR,
+    static final RenderType LIGHT = RenderType.create("tinkersnewlife:dragon_staff_souls", DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS, 4096, false, true, RenderType.CompositeState.builder()
                     .setShaderState(RenderStateAccess.POSITION_COLOR_SHADER).setTransparencyState(RenderStateAccess.LIGHTNING_TRANSPARENCY)
                     // Submit after the model, but let its depth hide the far eye and rear orbit.
@@ -408,7 +408,7 @@ public final class DragonStaffSouls {
         vertex(vertices, matrix, color, alpha, x0 + dx, y0 + dy, z0);
     }
 
-    private static int flowColor(double cycle, double phase) {
+    static int flowColor(double cycle, double phase) {
         double hue = cycle + .10 * Math.sin(TAU * phase);
         double step = (hue - Math.floor(hue)) * COLORS.length;
         int index = Math.min((int) step, COLORS.length - 1);

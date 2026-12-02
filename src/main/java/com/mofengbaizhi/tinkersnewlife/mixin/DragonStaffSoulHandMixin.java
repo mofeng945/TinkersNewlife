@@ -22,5 +22,6 @@ abstract class DragonStaffSoulHandMixin {
     private void tnl$drawSoulOverlay(float partialTick, PoseStack pose, MultiBufferSource.BufferSource buffers,
                                      LocalPlayer player, int light, CallbackInfo ci) {
         DragonStaffSouls.flushHand();
+        com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordEdgeFlow.flushHand();
     }
 }
