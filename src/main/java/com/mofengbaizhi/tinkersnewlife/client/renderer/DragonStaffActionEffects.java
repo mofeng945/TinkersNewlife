@@ -59,7 +59,7 @@ public final class DragonStaffActionEffects {
     private static HeadSample handHead;
     private static ClientLevel world;
 
-    private record Effect(int action, Vec3 position, float radius, int duration, long startTick, int target, int caster, float yaw, int bitePaletteStart, int bitePaletteStep) {}
+    private record Effect(int action, Vec3 position, float radius, int duration, long startTick, int target, int caster, float yaw, int biteColor) {}
     private record HeadSample(int caster, Vec3 position) {}
 
     private DragonStaffActionEffects() {}
@@ -86,8 +86,8 @@ public final class DragonStaffActionEffects {
             yaw = dx * dx + dz * dz > .001 ? (float) Math.atan2(dx, dz) : 0;
         }
         int delay = action == DragonStaffAction.STOMP ? 5 : 0;
-        EFFECTS.addLast(new Effect(action, position, radius, duration, level.getGameTime() + delay, target, caster, yaw, action == DragonStaffAction.BITE ? level.random.nextInt(3) : 0,
-                action == DragonStaffAction.BITE && level.random.nextBoolean() ? 1 : 2));
+        int biteColor = action == DragonStaffAction.BITE ? BITE_COLORS[level.random.nextInt(BITE_COLORS.length)] : 0;
+        EFFECTS.addLast(new Effect(action, position, radius, duration, level.getGameTime() + delay, target, caster, yaw, biteColor));
     }
 
     /** Returns a normalized pulse for the caster's successful hits and dragon transitions. */
@@ -215,7 +215,7 @@ public final class DragonStaffActionEffects {
                 Matrix4f pose = poses.last().pose();
                 if (bite) {
                     poses.mulPose(Axis.YP.rotation(effect.yaw()));
-                    bite(vertices, poses, effect.radius(), progress, effect.bitePaletteStart(), effect.bitePaletteStep());
+                    bite(vertices, poses, effect.radius(), progress, effect.biteColor());
                 } else if (effect.action() == DragonStaffAction.STOMP) {
                     release(vertices, pose, effect.radius(), progress);
                 } else {
@@ -299,12 +299,11 @@ public final class DragonStaffActionEffects {
         }
     }
 
-    private static void bite(VertexConsumer v, PoseStack poses, double radius, float progress, int start, int step) {
+    private static void bite(VertexConsumer v, PoseStack poses, double radius, float progress, int tint) {
         double fade = 1 - ease(Mth.clamp((progress - .46) / .54, 0, 1));
         double rise = ease(Mth.clamp(progress / .43, 0, 1));
         int alpha = (int) (90 * fade * ease(Mth.clamp(progress / .14, 0, 1)));
         double close = ease(Mth.clamp((progress - .36) / .27, 0, 1));
-        int tint = biteTint(progress, start, step);
         Matrix4f m = poses.last().pose();
         var model = Minecraft.getInstance().getModelManager().getModel(DragonStaffMaterialColors.STUDY_MODEL);
         var parts = DragonStaffMaterialColors.skullParts(model);
@@ -335,20 +334,6 @@ public final class DragonStaffActionEffects {
     }
 
     private static final int[] BITE_COLORS = {0xe85a6b, 0x608de8, 0xa568db};
-
-    private static int biteTint(float progress, int start, int step) {
-        double phase = progress * 2.6;
-        int section = (int) phase;
-        int from = BITE_COLORS[(start + section * step) % 3];
-        int to = BITE_COLORS[(start + (section + 1) * step) % 3];
-        double blend = ease(phase - section);
-        int rgb = 0;
-        for (int shift = 0; shift < 24; shift += 8) {
-            int a = from >> shift & 255, b = to >> shift & 255;
-            rgb |= (int) Math.round(a + (b - a) * blend) << shift;
-        }
-        return rgb;
-    }
 
     private static final RandomSource SKULL_QUADS = RandomSource.create(42);
 
