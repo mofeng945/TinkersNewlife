@@ -4,7 +4,7 @@ import com.mofengbaizhi.tinkersnewlife.content.entity.DreadsteelSlashEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import net.minecraft.client.Minecraft;
+import com.mofengbaizhi.tinkersnewlife.client.StarfallRenderTypes;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
+
 
 /**
  * One flying crescent plus a starry wake behind it. The crescent plane is built in world
@@ -25,7 +25,7 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
             new ResourceLocation(TinkersNewlife.MOD_ID, "textures/entity/soldier_slash.png");
     private static final ResourceLocation TRAIL =
             new ResourceLocation(TinkersNewlife.MOD_ID, "textures/entity/dreadsteel_oracle_aurora_trail.png");
-    private static final RenderType BLADE_TYPE = RenderType.entityTranslucentEmissive(CORE);
+
     private static final RenderType WAKE_TYPE = RenderType.entityTranslucentEmissive(TRAIL);
     /** Half of the crescent's opening angle, in degrees. */
     private static final double SPAN = 76.0;
@@ -58,47 +58,41 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
         Vec3 v = dir.cross(u).normalize();
 
         float radius = 1.5f * Math.max(.7f, entity.trailWidth());
-        Vec3 anchor = entity.getPosition(partial);
-
-        pose.pushPose();
-        try {
-            pose.translate(anchor.x - entity.getX(), anchor.y - entity.getY(), anchor.z - entity.getZ());
-            Matrix4f m = pose.last().pose();
-            Minecraft.getInstance().getTextureManager().bindForSetup(CORE);
-            VertexConsumer blade = buffers.getBuffer(BLADE_TYPE);
-            // Layer a soft magenta halo, saturated body and white-hot inner edge.
-            blade(blade, m, anchor, u, v, radius * 1.13f, fade * .30f);
-            blade(blade, m, anchor, u, v, radius, fade);
-            blade(blade, m, anchor, u, v, radius * .80f, fade * .72f);
-            Minecraft.getInstance().getTextureManager().bindForSetup(TRAIL);
-            wake(buffers.getBuffer(WAKE_TYPE), m, dir, u, v, radius, fade);
-        } finally {
-            pose.popPose();
-        }
+        Matrix4f matrix = pose.last().pose();
+        wake(buffers.getBuffer(WAKE_TYPE), matrix, dir, v, radius, fade);
+        blade(buffers.getBuffer(StarfallRenderTypes.ARROW_TRAIL), matrix, u, v, radius, fade);
         super.render(entity, yaw, partial, pose, buffers, light);
     }
 
-    private static void blade(VertexConsumer out, Matrix4f m, Vec3 anchor, Vec3 u, Vec3 v,
-                              float radius, float fade) {
-        float half = (float) Math.toRadians(SPAN);
+    private static void blade(VertexConsumer out, Matrix4f matrix, Vec3 u, Vec3 v, float radius, float fade) {
+        double half = Math.toRadians(SPAN);
         for (int i = 0; i < SEGMENTS; i++) {
-            double a0 = -half + 2 * half * i / SEGMENTS;
-            double a1 = -half + 2 * half * (i + 1) / SEGMENTS;
             float t0 = i / (float) SEGMENTS, t1 = (i + 1) / (float) SEGMENTS;
-            float taper0 = taper(t0), taper1 = taper(t1);
-            // Thin at both tips, thickest in the middle, like a sword arc.
-            float w0 = radius * (.06f + .34f * taper0), w1 = radius * (.06f + .34f * taper1);
+            double a0 = -half + 2 * half * t0, a1 = -half + 2 * half * t1;
+            float w0 = radius * (.025f + .30f * taper(t0));
+            float w1 = radius * (.025f + .30f * taper(t1));
             Vec3 inner0 = u.scale(Math.cos(a0) * radius).add(v.scale(Math.sin(a0) * radius));
             Vec3 inner1 = u.scale(Math.cos(a1) * radius).add(v.scale(Math.sin(a1) * radius));
+            Vec3 crest0 = inner0.add(u.scale(w0 * .78)), crest1 = inner1.add(u.scale(w1 * .78));
             Vec3 edge0 = inner0.add(u.scale(w0)), edge1 = inner1.add(u.scale(w1));
-            emit(out, m, edge0, anchor, 255, 255, 255, fade * .98f, t0, 1f);
-            emit(out, m, edge1, anchor, 255, 255, 255, fade * .98f, t1, 1f);
-            emit(out, m, inner1, anchor, 255, 90, 255, fade * .96f, t1, 0f);
-            emit(out, m, inner0, anchor, 180, 24, 255, fade * .92f, t0, 0f);
+            // A continuous emissive strip with a bright ridge, visible from both sides.
+            bladeVertex(out, matrix, inner0, 0x8829df, fade * .28f);
+            bladeVertex(out, matrix, inner1, 0x8829df, fade * .28f);
+            bladeVertex(out, matrix, crest1, 0xe7baff, fade * .98f);
+            bladeVertex(out, matrix, crest0, 0xe7baff, fade * .98f);
+            bladeVertex(out, matrix, crest0, 0xe7baff, fade * .98f);
+            bladeVertex(out, matrix, crest1, 0xe7baff, fade * .98f);
+            bladeVertex(out, matrix, edge1, 0xc268fa, fade * .20f);
+            bladeVertex(out, matrix, edge0, 0xc268fa, fade * .20f);
         }
     }
 
-    private static void wake(VertexConsumer out, Matrix4f m, Vec3 dir, Vec3 u, Vec3 v,
+    private static void bladeVertex(VertexConsumer out, Matrix4f matrix, Vec3 position, int color, float alpha) {
+        out.vertex(matrix, (float) position.x, (float) position.y, (float) position.z)
+                .color(color >> 16 & 255, color >> 8 & 255, color & 255, (int) (alpha * 255)).endVertex();
+    }
+
+    private static void wake(VertexConsumer out, Matrix4f m, Vec3 dir, Vec3 v,
                              float radius, float fade) {
         // The wake is as wide as the crescent's chord and fades out behind it.
         float halfWidth = radius * (float) Math.sin(Math.toRadians(SPAN));
