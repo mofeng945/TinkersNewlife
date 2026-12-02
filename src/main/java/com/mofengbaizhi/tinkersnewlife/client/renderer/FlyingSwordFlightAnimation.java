@@ -4,7 +4,6 @@ import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordFlightInput;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight;
-import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight.Stage;
 import com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets;
 import net.minecraft.client.Minecraft;
@@ -92,13 +91,8 @@ public final class FlyingSwordFlightAnimation {
         float progress = (float) (elapsed / FlyingSwordFlight.LAUNCH_TICKS);
         var frame = launch(progress);
         double hover = Math.sin(flight.startedAt * .12) * .10 * (1 - smooth(progress / .72f));
-        int level = FlyingSwordFormation.level(FlyingSwordCuriosHandler.equippedSwordOf(player));
-        int base = FlyingSwordFormation.baseIndex(level);
-        var origin = FlyingSwordFormation.offset(base, level + 1, 0);
-        float fanWeight = 1 - smooth(progress / .20f);
-        return new Frame(frame.offset.add(origin.x * fanWeight, hover + (origin.y - .98) * fanWeight, 0),
-                frame.pitch + player.getViewXRot(partial) * frame.stance,
-                frame.bank + FlyingSwordFormation.bank(base, level + 1) * fanWeight, frame.stance);
+        return new Frame(frame.offset.add(0, hover, 0),
+                frame.pitch + player.getViewXRot(partial) * frame.stance, frame.bank, frame.stance);
     }
 
     private static Frame riding(Player player, float partial) {
