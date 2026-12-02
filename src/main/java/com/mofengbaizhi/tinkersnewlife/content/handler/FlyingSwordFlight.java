@@ -50,8 +50,14 @@ public final class FlyingSwordFlight {
             TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view(player, FLIGHTS.get(player.getUUID())));
             return;
         }
-        // The sword must reach the feet before this handler enables actual flight.
-        player.getAbilities().flying = false;
+        // Movement starts with the request while the sword's visual mounting path plays.
+        player.getAbilities().flying = true;
+        player.fallDistance = 0;
+        if (player.onGround()) {
+            player.setDeltaMovement(player.getDeltaMovement().add(0, .18, 0));
+            player.setOnGround(false);
+            player.hurtMarked = true;
+        }
         player.onUpdateAbilities();
         set(player, Stage.LAUNCHING);
     }
@@ -89,20 +95,13 @@ public final class FlyingSwordFlight {
             if (player.getAbilities().flying) request(player, true);
             return;
         }
-        if (flight.stage == Stage.LAUNCHING) {
-            if (player.serverLevel().getGameTime() - flight.startedAt < LAUNCH_TICKS) return;
-            player.getAbilities().flying = true;
-            player.fallDistance = 0;
-            // A grounded player needs to leave the floor to avoid vanilla immediately ending flight.
-            if (player.onGround()) {
-                player.setDeltaMovement(player.getDeltaMovement().add(0, .18, 0));
-                player.setOnGround(false);
-                player.hurtMarked = true;
-            }
-            player.onUpdateAbilities();
-            set(player, Stage.RIDING);
-        } else if (!player.getAbilities().flying) {
+        if (!player.getAbilities().flying) {
             clear(player);
+            return;
+        }
+        if (flight.stage == Stage.LAUNCHING
+                && player.serverLevel().getGameTime() - flight.startedAt >= LAUNCH_TICKS) {
+            set(player, Stage.RIDING);
         }
     }
 

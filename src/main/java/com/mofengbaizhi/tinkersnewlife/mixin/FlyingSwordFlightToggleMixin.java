@@ -9,8 +9,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
 abstract class FlyingSwordFlightToggleMixin {
-    @Inject(method = {"onUpdateAbilities()V", "m_6885_()V"}, at = @At("HEAD"), remap = false, cancellable = true, require = 1)
+    @Inject(method = {"onUpdateAbilities()V", "m_6885_()V"}, at = @At("HEAD"), remap = false, require = 1)
     private void tnl$mountSword(CallbackInfo ci) {
-        if (FlyingSwordFlightAnimation.changeFlight((LocalPlayer) (Object) this)) ci.cancel();
+        FlyingSwordFlightAnimation.changeFlight((LocalPlayer) (Object) this);
     }
 }

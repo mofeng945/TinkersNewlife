@@ -46,34 +46,30 @@ public final class FlyingSwordFlightAnimation {
     public static void update(UUID playerId, Stage stage, long startedAt) {
         checkWorld();
         if (world == null) return;
+        var previous = FLIGHTS.get(playerId);
         if (stage == Stage.IDLE) FLIGHTS.remove(playerId);
         else FLIGHTS.put(playerId, new Flight(stage, startedAt));
         var player = Minecraft.getInstance().player;
-        if (stage == Stage.RIDING && player != null && player.getUUID().equals(playerId) && player.onGround()) {
+        if (stage == Stage.LAUNCHING && previous == null && player != null
+                && player.getUUID().equals(playerId) && player.onGround()) {
             player.setDeltaMovement(player.getDeltaMovement().add(0, .18, 0));
             player.setOnGround(false);
         }
     }
 
-    /** Intercepts vanilla's double-jump toggle while an equipped sword supplies the mount sequence. */
-    public static boolean changeFlight(LocalPlayer player) {
+    /** Keeps vanilla's immediate flight toggle and starts the synchronized visual sequence. */
+    public static void changeFlight(LocalPlayer player) {
         checkWorld();
+        if (world == null) return;
         if (!player.getAbilities().flying) {
             if (FLIGHTS.containsKey(player.getUUID())) {
                 update(player.getUUID(), Stage.IDLE, 0);
                 TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(false));
             }
-            return false;
+        } else if (FlyingSwordFlight.canRide(player) && !FLIGHTS.containsKey(player.getUUID())) {
+            update(player.getUUID(), Stage.LAUNCHING, world.getGameTime());
+            TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(true));
         }
-        if (!FlyingSwordFlight.canRide(player)) return false;
-        var flight = FLIGHTS.get(player.getUUID());
-        boolean start = flight == null;
-        // During mounting a second double-jump cancels the pending request.
-        if (flight != null && flight.stage == Stage.RIDING) return false;
-        player.getAbilities().flying = false;
-        update(player.getUUID(), start ? Stage.LAUNCHING : Stage.IDLE, world.getGameTime());
-        TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(start));
-        return true;
     }
 
     public static Frame frame(Player player, float partial) {
@@ -114,6 +110,17 @@ public final class FlyingSwordFlightAnimation {
         return frame(player, partial).stance;
     }
 
+    public static float swordYaw(Player player, float partial) {
+        checkWorld();
+        float bodyYaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+        if (!FLIGHTS.containsKey(player.getUUID()) || !FlyingSwordFlight.canRide(player)) return bodyYaw;
+        return Mth.rotLerp(partial, player.yHeadRotO, player.yHeadRot);
+    }
+
+    public static float bodyTurn(Player player, float bodyYaw, float partial) {
+        return (Mth.wrapDegrees(bodyYaw - swordYaw(player, partial)) - 90) * stance(player, partial);
+    }
+
     public static boolean armBehind(Player player, HumanoidModel<?> model, HumanoidArm arm) {
         InteractionHand hand = arm == player.getMainArm() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         if (!player.getItemInHand(hand).isEmpty() || DragonManualThinking.isActive(player)) return false;
@@ -124,13 +131,14 @@ public final class FlyingSwordFlightAnimation {
     public static void pose(Player player, HumanoidModel<?> model, float partial) {
         float weight = stance(player, partial);
         if (weight <= 0) return;
-        // Player model -Z is forward. Both soles stay flat on the blade.
-        model.leftLeg.z = Mth.lerp(weight, model.leftLeg.z, -3.1f);
-        model.rightLeg.z = Mth.lerp(weight, model.rightLeg.z, 3.1f);
+        float bodyYaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+        // The renderer turns the body sideways. Counter-turn the head toward the sword's heading.
+        model.head.yRot += bodyTurn(player, bodyYaw, partial) * Mth.DEG_TO_RAD;
+        model.hat.copyFrom(model.head);
         model.leftLeg.xRot = Mth.lerp(weight, model.leftLeg.xRot, 0);
         model.rightLeg.xRot = Mth.lerp(weight, model.rightLeg.xRot, 0);
-        model.leftLeg.yRot = Mth.lerp(weight, model.leftLeg.yRot, -.12f);
-        model.rightLeg.yRot = Mth.lerp(weight, model.rightLeg.yRot, .12f);
+        model.leftLeg.yRot = Mth.lerp(weight, model.leftLeg.yRot, 0);
+        model.rightLeg.yRot = Mth.lerp(weight, model.rightLeg.yRot, 0);
         model.leftLeg.zRot = Mth.lerp(weight, model.leftLeg.zRot, 0);
         model.rightLeg.zRot = Mth.lerp(weight, model.rightLeg.zRot, 0);
         for (HumanoidArm arm : HumanoidArm.values()) {
@@ -138,8 +146,9 @@ public final class FlyingSwordFlightAnimation {
             var part = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
             float side = arm == HumanoidArm.RIGHT ? 1 : -1;
             part.xRot = Mth.lerp(weight, part.xRot, .50f);
-            part.yRot = Mth.lerp(weight, part.yRot, -side * .24f);
-            part.zRot = Mth.lerp(weight, part.zRot, -side * .28f);
+            part.yRot = Mth.lerp(weight, part.yRot, 0);
+            part.zRot = Mth.lerp(weight, part.zRot, -side * .62f);
+            part.z = Mth.lerp(weight, part.z, .75f);
         }
     }
 

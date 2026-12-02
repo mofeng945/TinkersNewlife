@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -35,11 +34,11 @@ public final class FlyingSwordFootRenderHandler {
             if (sword.isEmpty()) continue;
             var frame = FlyingSwordFlightAnimation.frame(player, partial);
             var position = player.getPosition(partial);
-            float yaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+            float yaw = FlyingSwordFlightAnimation.swordYaw(player, partial);
             pose.pushPose();
             try {
                 pose.translate(position.x - camera.x, position.y - camera.y, position.z - camera.z);
-                // Local +Z follows the player's body. Negative Z is behind the back.
+                // Local +Z follows the sword's heading, independently of the side-on player pose.
                 pose.mulPose(Axis.YP.rotationDegrees(-yaw));
                 var offset = frame.offset();
                 pose.translate(offset.x, offset.y, offset.z);

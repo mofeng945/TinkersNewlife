@@ -64,6 +64,7 @@
     "FlyingSwordStationScreenMixin",
     "FlyingSwordFlightToggleMixin",
     "FlyingSwordFlightPoseMixin",
+    "FlyingSwordFlightBodyMixin",
     "ToolkitSideInventoryMixin",
     "GhostStationMenuMixin",
     "JeiExclusionClampMixin",
