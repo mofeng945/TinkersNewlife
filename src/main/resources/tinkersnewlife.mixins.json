@@ -62,6 +62,8 @@
     "AstralLocalPlayerMixin",
     "TinkerTabsWidgetMixin",
     "FlyingSwordStationScreenMixin",
+    "FlyingSwordFlightToggleMixin",
+    "FlyingSwordFlightPoseMixin",
     "ToolkitSideInventoryMixin",
     "GhostStationMenuMixin",
     "JeiExclusionClampMixin",

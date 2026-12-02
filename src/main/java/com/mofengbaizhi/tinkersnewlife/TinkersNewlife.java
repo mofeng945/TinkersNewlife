@@ -545,6 +545,14 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView::encode,
                 com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView::new,
                 com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView::handle);
+        registerPacket(com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.Request.class,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.Request::encode,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.Request::new,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.Request::handle);
+        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View.class,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::encode,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::new,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 
