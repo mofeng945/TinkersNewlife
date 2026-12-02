@@ -34,9 +34,9 @@ public class FlyingSwordRenderer extends EntityRenderer<FlyingSwordEntity> {
     public void render(FlyingSwordEntity entity, float entityYaw, float partialTicks,
                        com.mojang.blaze3d.vertex.PoseStack poseStack,
                        net.minecraft.client.renderer.MultiBufferSource buffer, int packedLight) {
-        if (entity.isFollowUp() && entity.getDeltaMovement().lengthSqr() < 1e-8) return;
+        boolean waiting = entity.isFollowUp() && entity.isFollowUpWaiting();
         // 流光拖尾：必须在最开始调用（此时 poseStack 还是「实体本地坐标系」）
-        FlyingSwordTrailRenderer.renderTrail(entity, poseStack, buffer, partialTicks);
+        if (!waiting) FlyingSwordTrailRenderer.renderTrail(entity, poseStack, buffer, partialTicks);
 
         var stack = entity.getItemStack();
         if (stack.isEmpty()) return;
@@ -45,7 +45,9 @@ public class FlyingSwordRenderer extends EntityRenderer<FlyingSwordEntity> {
 
         Vector3f targetDir = null;
 
-        if (entity.isChaseMode() || entity.isFollowUp()) {
+        if (waiting) {
+            targetDir = new Vector3f(0, 1, 0);
+        } else if (entity.isChaseMode() || entity.isFollowUp()) {
             // 追击模式：优先用同步的运动方向（服务端每 tick 更新并同步），避免每帧实体扫描
             Vec3 motion = entity.getDeltaMovement();
             if (motion.lengthSqr() > 0.0001) {

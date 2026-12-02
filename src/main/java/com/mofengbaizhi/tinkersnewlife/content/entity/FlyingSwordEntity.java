@@ -54,6 +54,9 @@ public class FlyingSwordEntity extends Projectile {
     private static final EntityDataAccessor<Integer> FORMATION_COUNT =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.INT);
 
+    private static final EntityDataAccessor<Boolean> FOLLOW_UP_WAITING =
+            SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.BOOLEAN);
+
     private boolean returning = false;
     private Vec3 startPos;
     private int hitCount = 0;
@@ -116,6 +119,7 @@ public class FlyingSwordEntity extends Projectile {
         this.getEntityData().define(IS_CHASE_MODE, false);
         this.getEntityData().define(TARGET_UUID, "");
         this.getEntityData().define(FOLLOW_UP_OWNER, "");
+        this.getEntityData().define(FOLLOW_UP_WAITING, false);
         this.getEntityData().define(PHANTOM_INDEX, 0);
         this.getEntityData().define(FORMATION_COUNT, 2);
     }
@@ -250,21 +254,26 @@ public class FlyingSwordEntity extends Projectile {
         }
     }
 
-    public void delayFollowUp(int ticks) {
-        chaseTicks = -ticks;
+    public void beginFollowUp() {
+        chaseTicks = 0;
+        getEntityData().set(FOLLOW_UP_WAITING, true);
     }
+
+    public boolean isFollowUpWaiting() { return getEntityData().get(FOLLOW_UP_WAITING); }
 
     private void tickFollowUp(Player owner) {
         chaseTicks++;
         LivingEntity target = getTarget();
-        if (hitCount > 0 || chaseTicks > 60 || distanceTo(owner) > MAX_CHASE_DISTANCE
+        int launchAge = chaseTicks - FlyingSwordFollowUp.departureTick(getPhantomIndex());
+        getEntityData().set(FOLLOW_UP_WAITING, launchAge <= 0);
+        if (hitCount > 0 || launchAge > 60 || distanceTo(owner) > MAX_CHASE_DISTANCE
                 || target == null || !target.isAttackable() || isOwnedBy(target, owner)
                 || owner.isAlliedTo(target)
                 || (target instanceof Player other && !owner.canHarmPlayer(other))) {
             startReturn();
             return;
         }
-        if (chaseTicks <= 11) {
+        if (launchAge <= 11) {
             Vec3 backward = getLaunchDirection();
             if (backward == null || backward.lengthSqr() < 1e-8) {
                 double yaw = Math.toRadians(owner.yBodyRot);
@@ -273,7 +282,7 @@ public class FlyingSwordEntity extends Projectile {
             }
             Vec3 next = FlyingSwordFollowUp.launchPosition(owner, backward, Math.max(0, chaseTicks),
                     getPhantomIndex(), getFormationCount());
-            setDeltaMovement(chaseTicks <= 0 ? Vec3.ZERO : next.subtract(position()));
+            setDeltaMovement(next.subtract(position()));
             setPos(next);
             guidance.reset();
             return;
@@ -406,6 +415,7 @@ public class FlyingSwordEntity extends Projectile {
 
     /** 转入返航：先掉头飞回主人身边再收剑（不再原地 discard 凭空消失） */
     private void startReturn() {
+        getEntityData().set(FOLLOW_UP_WAITING, false);
         if (this.returning) return;
         this.returning = true;
         this.returnTicks = 0;
@@ -502,6 +512,7 @@ public class FlyingSwordEntity extends Projectile {
         if (isFollowUp()) {
             this.returning = tag.getBoolean("FlyingFollowUpReturning") || this.hitCount > 0;
             this.chaseTicks = tag.getInt("FlyingFollowUpAge");
+            this.getEntityData().set(FOLLOW_UP_WAITING, !returning && chaseTicks <= FlyingSwordFollowUp.departureTick(getPhantomIndex()));
             this.returnTicks = tag.getInt("FlyingFollowUpReturnAge");
         }
         if (tag.contains("FlyingTargetUUID")) {

@@ -60,7 +60,7 @@ public final class FlyingSwordFollowUp {
             sword.setPos(launchPosition(player, backward, 0, phantom, level + 1));
             sword.setLaunchDirection(backward);
             sword.setFollowUpTarget(target);
-            sword.delayFollowUp(phantom * 4);
+            sword.beginFollowUp();
             sword.setDeltaMovement(Vec3.ZERO);
             if (player.level().addFreshEntity(sword)) {
                 ToolDamageUtil.damage(tool, 1, player, stack);
@@ -84,16 +84,22 @@ public final class FlyingSwordFollowUp {
                 && original.getPersistentData().getString(SORTIE_ID).equals(equipped.getPersistentData().getString(SORTIE_ID));
     }
 
-    /** Rise behind the shoulders, retaining fan spacing, then cross above the head. */
+    public static final int FAN_TICKS = 8;
+    public static int departureTick(int phantom) { return FAN_TICKS + 3 + phantom * 4; }
+
+    /** Expand first, hold the fan slot, then rise above the head and fly forward. */
     public static Vec3 launchPosition(Player owner, Vec3 backward, int age, int phantom, int count) {
-        double rise = Math.max(0, Math.min(1, age / 5.0));
+        int launchAge = Math.max(0, age - departureTick(phantom));
+        double spread = Math.max(0, Math.min(1, age / (double) FAN_TICKS));
+        spread = spread * spread * (3 - 2 * spread);
+        double rise = Math.max(0, Math.min(1, launchAge / 5.0));
         rise = rise * rise * (3 - 2 * rise);
-        double advance = Math.max(0, Math.min(1, (age - 5) / 6.0));
+        double advance = Math.max(0, Math.min(1, (launchAge - 5) / 6.0));
         advance = advance * advance * (3 - 2 * advance);
         double time = owner.level().getGameTime();
         Vec3 base = FlyingSwordFormation.offset(0, 1, time);
         Vec3 fan = FlyingSwordFormation.offset(FlyingSwordFormation.phantomIndex(phantom, count - 1), count, time);
-        Vec3 offset = base.lerp(fan, rise);
+        Vec3 offset = base.lerp(fan, spread);
         double distance = -offset.z + .43 * rise - 2.55 * advance;
         double height = offset.y * (1 - rise) + (owner.getBbHeight() + .85) * rise;
         Vec3 right = new Vec3(-backward.z, 0, backward.x);
