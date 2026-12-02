@@ -257,7 +257,10 @@ public final class AncientDragonManualFirstPersonHandler {
         if (language != pageLanguage || font != pageFont || paper != cachedPaper || pageLines == null) {
             var lines = new java.util.ArrayList<java.util.List<net.minecraft.util.FormattedCharSequence>>();
             for (int i = 0; i < paper.textY.length; i++) {
-                lines.add(font.split(net.minecraft.network.chat.Component.translatable(paper.passagePrefix + (i + 1)), 195));
+                var passage = net.minecraft.network.chat.Component.translatable(paper.passagePrefix + (i + 1));
+                lines.add(font.split(paper == CULTIVATION
+                        ? com.mofengbaizhi.tinkersnewlife.client.renderer.CultivationManuscriptText.weather(passage.getString())
+                        : passage, 195));
             }
             pageLines = java.util.List.copyOf(lines);
             pageFont = font;
@@ -272,8 +275,14 @@ public final class AncientDragonManualFirstPersonHandler {
             for (int i = first; i < end; i++) {
                 float y = paper.textY[i] / 1.65f;
                 for (var line : pageLines.get(i)) {
-                    font.drawInBatch(line, 50 / 1.65f, y, (alpha << 24) | paper.inkColor, false, pose.last().pose(),
-                            event.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, event.getPackedLight());
+                    if (paper == CULTIVATION) {
+                        com.mofengbaizhi.tinkersnewlife.client.renderer.CultivationManuscriptText.draw(
+                                font, line, 50 / 1.65f, y, (alpha << 24) | paper.inkColor,
+                                pose, event.getMultiBufferSource(), event.getPackedLight());
+                    } else {
+                        font.drawInBatch(line, 50 / 1.65f, y, (alpha << 24) | paper.inkColor, false, pose.last().pose(),
+                                event.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, event.getPackedLight());
+                    }
                     y += 11;
                 }
             }

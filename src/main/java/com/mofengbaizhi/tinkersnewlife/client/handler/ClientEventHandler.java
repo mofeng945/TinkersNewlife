@@ -50,6 +50,9 @@ public class ClientEventHandler {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            if (com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader.isPatchouli()) {
+                com.mofengbaizhi.tinkersnewlife.client.screen.CultivationManuscriptPage.register();
+            }
             // ⭐ 「心」的物品图标**随善恶变色** ✓（饰品槽 / 物品栏 / 手上 / 地上全生效 ✓）
             //    做法：模型 `item/conscience.json` 自带 10 条 `overrides` ✓ 这里的谓词给出 0..1 的值 ✓
             //      = 物品 NBT 镜像 `tn_alignment` / 100 ✓（50 ⇒ 0.5 ⇒ 落在"中性 = 底图原样"那一档 ✓）

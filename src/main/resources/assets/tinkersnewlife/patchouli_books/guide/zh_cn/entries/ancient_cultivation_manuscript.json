@@ -1,0 +1,25 @@
+{
+  "name": "《古修真诀·残卷》",
+  "category": "tinkersnewlife:tools",
+  "icon": "tinkersnewlife:ancient_cultivation_page",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "tinkersnewlife:cultivation_manuscript",
+      "title": "《古修真诀·残卷》",
+      "text": "$(damaged:24)御剑者，非驭铁，驭气也$(damaged:8)$(br2)剑者，心之锋也。气御则剑行，心定则剑止。初学者多执着于剑之利钝、钢之精粗，殊不知$(damaged:20)故曰：剑在掌中，道在剑外。"
+    },
+    {
+      "type": "tinkersnewlife:cultivation_manuscript",
+      "text": "$(damaged:48)"
+    },
+    {
+      "type": "tinkersnewlife:cultivation_manuscript",
+      "text": "昔年$(damaged:3)于$(damaged:2)得此诀，闭关九载，始成飞剑一式。后$(damaged:36)遂将此诀分抄数卷，散于各处，以待有缘。"
+    },
+    {
+      "type": "tinkersnewlife:cultivation_manuscript",
+      "text": "凡读此卷者，当知：飞剑非杀伐之器，乃$(damaged:2)之器。心不静者，剑必反噬；德不配者，诀亦无用。$(br2)$(damaged:8)后世小子，若得全卷$(damaged:20)"
+    }
+  ]
+}
