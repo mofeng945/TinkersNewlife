@@ -22,19 +22,27 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
 public final class DragonManualStudy {
     public static final int DURATION = 90;
-    private record Study(ServerLevel world, InteractionHand hand, ItemStack page, long end) {}
+    private record Study(ServerLevel world, InteractionHand hand, ItemStack page, long end,
+                         FlyingSwordUnlock.Manual manual) {}
     private static final Map<UUID, Study> STUDIES = new HashMap<>();
     private static final String MESSAGE = "message.tinkersnewlife.dragon_staff.";
     private DragonManualStudy() {}
 
     public static void use(Player entity, InteractionHand hand, ItemStack page) {
+        use(entity, hand, page, FlyingSwordUnlock.Manual.DRAGON_STAFF);
+    }
+
+    public static void use(Player entity, InteractionHand hand, ItemStack page, FlyingSwordUnlock.Manual manual) {
+        if (manual != FlyingSwordUnlock.Manual.DRAGON_STAFF && manual != FlyingSwordUnlock.Manual.FLYING_SWORD) return;
+        if (manual == FlyingSwordUnlock.Manual.DRAGON_STAFF
+                && !com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader.isIceAndFire()) return;
         if (!(entity instanceof ServerPlayer player) || player instanceof FakePlayer || player.isSpectator()
-                || !com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader.isIceAndFire()
                 || !player.isAlive() || page.isEmpty() || STUDIES.containsKey(player.getUUID())) return;
         // Learned players can replay the demonstration without consuming a fragment.
         var level = player.serverLevel();
-        STUDIES.put(player.getUUID(), new Study(level, hand, page, level.getGameTime() + DURATION));
-        sync(player, DURATION);
+        var study = new Study(level, hand, page, level.getGameTime() + DURATION, manual);
+        STUDIES.put(player.getUUID(), study);
+        sync(player, study, DURATION);
     }
 
     @SubscribeEvent
@@ -48,22 +56,27 @@ public final class DragonManualStudy {
             if (player == null || player.serverLevel() != study.world || !player.isAlive() || player.isSpectator()
                     || player.getItemInHand(study.hand) != study.page || study.page.isEmpty()) {
                 tasks.remove();
-                if (player != null) sync(player, 0);
+                if (player != null) sync(player, study, 0);
                 continue;
             }
             if (study.world.getGameTime() < study.end) continue;
             tasks.remove();
-            if (FlyingSwordUnlock.unlock(player, FlyingSwordUnlock.Manual.DRAGON_STAFF)) {
+            if (FlyingSwordUnlock.unlock(player, study.manual)) {
                 if (!player.getAbilities().instabuild) study.page.shrink(1);
-                player.displayClientMessage(Component.translatable(MESSAGE + "unlocked"), true);
-                player.sendSystemMessage(Component.translatable(MESSAGE + "anvil_hint"));
+                player.displayClientMessage(Component.translatable(
+                        "message.tinkersnewlife." + study.manual.messageKey + ".unlocked"), true);
+                if (study.manual == FlyingSwordUnlock.Manual.DRAGON_STAFF) {
+                    player.sendSystemMessage(Component.translatable(MESSAGE + "anvil_hint"));
+                }
             }
         }
     }
 
-    private static void sync(ServerPlayer player, int duration) {
-        TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),
-                new com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView(player.getId(), duration));
+    private static void sync(ServerPlayer player, Study study, int duration) {
+        Object packet = study.manual == FlyingSwordUnlock.Manual.FLYING_SWORD
+                ? new com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView(player.getId(), duration, study.hand)
+                : new com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView(player.getId(), duration);
+        TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), packet);
     }
 
     private static final net.minecraft.resources.ResourceLocation FIRST_DRAGON = TinkersNewlife.prefix("achievements/dragon_taming_start");

@@ -21,8 +21,8 @@ public final class AncientCultivationPageItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack page = player.getItemInHand(hand);
-        if (manual == FlyingSwordUnlock.Manual.DRAGON_STAFF) {
-            com.mofengbaizhi.tinkersnewlife.content.unlock.DragonManualStudy.use(player, hand, page);
+        if (manual == FlyingSwordUnlock.Manual.DRAGON_STAFF || manual == FlyingSwordUnlock.Manual.FLYING_SWORD) {
+            com.mofengbaizhi.tinkersnewlife.content.unlock.DragonManualStudy.use(player, hand, page, manual);
             return InteractionResultHolder.sidedSuccess(page, level.isClientSide);
         }
         if (player instanceof ServerPlayer serverPlayer && !player.isSpectator()) {

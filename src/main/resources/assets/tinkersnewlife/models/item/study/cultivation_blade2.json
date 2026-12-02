@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "tinkersnewlife:item/tool/flying_sword/blade2_tconstruct_iron"
+  }
+}

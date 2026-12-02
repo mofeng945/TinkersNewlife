@@ -11,6 +11,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -35,8 +36,10 @@ public final class DragonManualThinking {
     private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new BufferBuilder(4096));
     private static final float[] APPEAR = {.06f, .22f, .38f};
     private static ClientLevel world;
+    private static boolean renderingFirstPersonHand;
 
-    private record Scene(Player player, long began, int duration, ItemStack renderToken) {
+    private record Scene(Player player, long began, int duration, ItemStack renderToken,
+                         boolean cultivation, net.minecraft.world.InteractionHand hand) {
         float progress(float partial) {
             return Mth.clamp((world.getGameTime() - began + partial) / duration, 0, 1);
         }
@@ -46,6 +49,14 @@ public final class DragonManualThinking {
 
     /** Main-thread entry point for the server's start/stop visual packet. */
     public static void start(int playerEntityId, int duration) {
+        start(playerEntityId, duration, false, net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
+    public static void startCultivation(int playerEntityId, int duration, net.minecraft.world.InteractionHand hand) {
+        start(playerEntityId, duration, true, hand);
+    }
+
+    private static void start(int playerEntityId, int duration, boolean cultivation, net.minecraft.world.InteractionHand hand) {
         ClientLevel level = Minecraft.getInstance().level;
         if (world != level) {
             SCENES.clear();
@@ -56,7 +67,7 @@ public final class DragonManualThinking {
         } else if (level != null && level.getEntity(playerEntityId) instanceof Player player) {
             // The token only selects the baked model. Its wood variants are resolved independently of tool stats.
             SCENES.put(playerEntityId, new Scene(player, level.getGameTime(), duration,
-                    new ItemStack(ModItems.DRAGON_STAFF.get())));
+                    new ItemStack(ModItems.DRAGON_STAFF.get()), cultivation, hand));
         }
     }
 
@@ -78,11 +89,48 @@ public final class DragonManualThinking {
         }
         long now = world.getGameTime();
         SCENES.values().removeIf(scene -> now - scene.began >= scene.duration || !scene.player.isAlive()
-                || world.getEntity(scene.player.getId()) != scene.player);
+                || world.getEntity(scene.player.getId()) != scene.player
+                || scene.cultivation && !scene.player.getItemInHand(scene.hand).is(ModItems.ANCIENT_CULTIVATION_PAGE.get()));
     }
 
     public static boolean isActive(Player player) {
         return sceneFor(player) != null;
+    }
+
+    public static boolean isCultivation(Player player) {
+        Scene scene = sceneFor(player);
+        return scene != null && scene.cultivation;
+    }
+
+    public static net.minecraft.world.InteractionHand readingHand(Player player) {
+        Scene scene = sceneFor(player);
+        return scene == null ? net.minecraft.world.InteractionHand.MAIN_HAND : scene.hand;
+    }
+
+    public static HumanoidArm workingArm(Player player) {
+        HumanoidArm holding = readingHand(player) == net.minecraft.world.InteractionHand.MAIN_HAND
+                ? player.getMainArm() : player.getMainArm().getOpposite();
+        return holding.getOpposite();
+    }
+
+    public static void renderWorkingHand(net.minecraftforge.client.event.RenderHandEvent event,
+                                         net.minecraft.client.player.LocalPlayer player) {
+        Scene scene = sceneFor(player);
+        if (scene != null && scene.cultivation) {
+            CultivationManualAssembly.renderHand(event, player, scene.progress(event.getPartialTick()), workingArm(player));
+        }
+    }
+
+    public static void renderNeutralHand(PlayerRenderer renderer, net.minecraft.client.player.LocalPlayer player,
+                                         HumanoidArm arm, PoseStack pose, MultiBufferSource buffers, int light) {
+        boolean previous = renderingFirstPersonHand;
+        renderingFirstPersonHand = true;
+        try {
+            if (arm == HumanoidArm.RIGHT) renderer.renderRightHand(pose, buffers, light, player);
+            else renderer.renderLeftHand(pose, buffers, light, player);
+        } finally {
+            renderingFirstPersonHand = previous;
+        }
     }
 
     /** Normalized thinking progress, or -1 when this player has no active scene. */
@@ -94,14 +142,25 @@ public final class DragonManualThinking {
     private static Scene sceneFor(Player player) {
         if (world == null || player.level() != world || !player.isAlive()) return null;
         Scene scene = SCENES.get(player.getId());
+        if (scene != null && scene.cultivation
+                && !player.getItemInHand(scene.hand).is(ModItems.ANCIENT_CULTIVATION_PAGE.get())) return null;
         return scene != null && scene.player == player && scene.progress(0) < 1 ? scene : null;
     }
 
     /** Invoked after vanilla humanoid posing, before player sleeve and headwear transforms are copied. */
     public static void pose(Player player, HumanoidModel<?> model, float partial) {
+        if (renderingFirstPersonHand) {
+            model.rightArm.setRotation(0, 0, 0);
+            model.leftArm.setRotation(0, 0, 0);
+            return;
+        }
         Scene scene = sceneFor(player);
         if (scene == null) return;
         float t = scene.progress(partial);
+        if (scene.cultivation) {
+            CultivationManualAssembly.pose(player, model, t, workingArm(player));
+            return;
+        }
         float blend = smooth(t / .12f) * (1 - smooth((t - .88f) / .12f));
         boolean right = player.getMainArm() == HumanoidArm.RIGHT;
         var chin = right ? model.rightArm : model.leftArm;
@@ -127,7 +186,7 @@ public final class DragonManualThinking {
         float partial = event.getPartialTick();
         for (Scene scene : SCENES.values()) {
             Player player = scene.player;
-            if (!player.isAlive() || player.distanceToSqr(camera.getPosition()) > 48 * 48) continue;
+            if (sceneFor(player) != scene || player.distanceToSqr(camera.getPosition()) > 48 * 48) continue;
             float t = scene.progress(partial);
             if (t >= 1) continue;
 
@@ -138,9 +197,13 @@ public final class DragonManualThinking {
             pose.pushPose();
             try {
                 Vec3 base = player.getPosition(partial).subtract(camera.getPosition());
-                pose.translate(base.x, base.y + player.getEyeHeight() + .32, base.z);
+                Vec3 origin = scene.cultivation
+                        ? CultivationManualAssembly.worldOrigin(player, t, workingArm(player))
+                        : new Vec3(0, player.getEyeHeight() + .32, .72);
+                pose.translate(base.x, base.y + origin.y, base.z);
                 pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-                pose.translate(0, 0, .72);
+                pose.translate(0, 0, origin.z);
+                if (scene.cultivation) pose.mulPose(Axis.YP.rotationDegrees(180));
                 drawParts(scene, t, pose, false);
             } finally {
                 pose.popPose();
@@ -154,7 +217,7 @@ public final class DragonManualThinking {
         if (scene == null) return;
         pose.pushPose();
         try {
-            pose.translate(0, .03, -1.58);
+            pose.translate(0, .03, scene.cultivation ? -1.12 : -1.58);
             drawParts(scene, scene.progress(partial), pose, true);
         } finally {
             pose.popPose();
@@ -163,6 +226,10 @@ public final class DragonManualThinking {
     }
 
     private static void drawParts(Scene scene, float t, PoseStack pose, boolean eye) {
+        if (scene.cultivation) {
+            CultivationManualAssembly.draw(t, workingArm(scene.player), pose, BUFFERS, eye);
+            return;
+        }
         var mc = Minecraft.getInstance();
         var renderer = mc.getItemRenderer();
         var model = mc.getModelManager().getModel(DragonStaffMaterialColors.STUDY_MODEL);

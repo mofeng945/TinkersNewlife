@@ -2,6 +2,9 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
+import com.mofengbaizhi.tinkersnewlife.client.renderer.CultivationManualAssembly;
+import com.mofengbaizhi.tinkersnewlife.client.renderer.DragonManualThinking;
+import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -24,17 +27,31 @@ import org.joml.Quaternionf;
 /** Draw the parchment in hand space without treating it as a filled map or creating map data. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class AncientDragonManualFirstPersonHandler {
-    private static final ResourceLocation PAGE = new ResourceLocation(TinkersNewlife.MOD_ID,
-            "textures/item/ancient_dragon_taming_manual_localized.png");
-    private static final ResourceLocation REVERSE = TinkersNewlife.prefix("textures/item/ancient_dragon_taming_manual_reverse.png");
-    private static final int[] TEXT_Y = {79, 354, 426, 475};
+    private record Paper(ResourceLocation front, ResourceLocation reverse, String passagePrefix,
+                         int[] textY, int inkColor) {}
+    private static final Paper DRAGON = new Paper(
+            TinkersNewlife.prefix("textures/item/ancient_dragon_taming_manual_localized.png"),
+            TinkersNewlife.prefix("textures/item/ancient_dragon_taming_manual_reverse.png"),
+            "item.tinkersnewlife.ancient_dragon_taming_manual.passage_", new int[]{79, 354, 426, 475}, 0x56514B);
+    private static final Paper CULTIVATION = new Paper(
+            TinkersNewlife.prefix("textures/item/ancient_cultivation_cyan_page.png"),
+            TinkersNewlife.prefix("textures/item/ancient_cultivation_cyan_reverse.png"),
+            "item.tinkersnewlife.ancient_cultivation_page.passage_", new int[]{48, 360, 426, 505}, 0x293F3B);
+    private static Paper cachedPaper;
     private static net.minecraft.locale.Language pageLanguage;
     private static net.minecraft.client.gui.Font pageFont;
     private static java.util.List<java.util.List<net.minecraft.util.FormattedCharSequence>> pageLines;
     private static final float ASPECT = 832f / 1220f;
     private static PoseProvider poseProvider = (player, hand, partialTick) -> {
-        float p = com.mofengbaizhi.tinkersnewlife.client.renderer.DragonManualThinking.progress(player, partialTick);
+        float p = DragonManualThinking.progress(player, partialTick);
         if (p < 0) return ReadingPose.IDLE;
+        if (DragonManualThinking.isCultivation(player)) {
+            float ease = CultivationManualAssembly.blend(p);
+            HumanoidArm holding = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+            float side = holding == HumanoidArm.RIGHT ? 1 : -1;
+            return new ReadingPose(side * .22f * ease, -.22f * ease, .12f * ease,
+                    -12 * ease, side * 12 * ease, side * -7 * ease, 0);
+        }
         float phase = Math.min(Mth.clamp(p / .18f, 0, 1), Mth.clamp((1 - p) / .23f, 0, 1));
         float ease = phase * phase * (3 - 2 * phase);
         return new ReadingPose(0, -.28f * ease, 0, -8 * ease, 0, 0, .7f * ease);
@@ -43,6 +60,12 @@ public final class AncientDragonManualFirstPersonHandler {
     private static LocalPlayer reader;
     private static int readySince, openingTick;
     private static boolean held, openingStarted, rustled;
+    private static Paper equippedPaper;
+    private static boolean cultivationDrawn;
+
+    public static void beginHandFrame() {
+        cultivationDrawn = false;
+    }
 
     private AncientDragonManualFirstPersonHandler() {}
 
@@ -50,18 +73,25 @@ public final class AncientDragonManualFirstPersonHandler {
     public static void trackEquip(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
         if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         var player = Minecraft.getInstance().player;
-        boolean eligible = player != null && player.getOffhandItem().isEmpty()
-                && player.getMainHandItem().is(ModItems.ANCIENT_DRAGON_TAMING_MANUAL.get());
-        if (player != reader || eligible != held) {
+        Paper paper = player == null ? null : paperFor(player.getMainHandItem());
+        boolean eligible = player != null && player.getOffhandItem().isEmpty() && paper != null;
+        if (player != reader || eligible != held || paper != equippedPaper) {
             reader = player;
             held = eligible;
+            equippedPaper = paper;
+            readySince = player == null ? 0 : player.tickCount;
             openingStarted = rustled = false;
         }
         if (eligible && openingStarted && !rustled && player.tickCount - openingTick >= 4) {
             rustled = true;
             player.playSound(net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, .8f, 1f);
-            if (eligible) readySince = player.tickCount;
         }
+    }
+
+    private static Paper paperFor(ItemStack stack) {
+        if (stack.is(ModItems.ANCIENT_DRAGON_TAMING_MANUAL.get())) return DRAGON;
+        if (stack.is(ModItems.ANCIENT_CULTIVATION_PAGE.get())) return CULTIVATION;
+        return null;
     }
 
     private static float smooth(float t) {
@@ -89,9 +119,21 @@ public final class AncientDragonManualFirstPersonHandler {
     public static void renderHeldManual(RenderHandEvent event) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null || player.isScoping() || !event.getItemStack().is(ModItems.ANCIENT_DRAGON_TAMING_MANUAL.get())) return;
-
+        if (player == null || player.isScoping()) return;
+        boolean cultivationThinking = DragonManualThinking.isCultivation(player);
         InteractionHand hand = event.getHand();
+        Paper paper;
+        if (cultivationThinking) {
+            event.setCanceled(true);
+            if (cultivationDrawn) return;
+            cultivationDrawn = true;
+            hand = DragonManualThinking.readingHand(player);
+            paper = paperFor(player.getItemInHand(hand));
+        } else {
+            paper = paperFor(event.getItemStack());
+        }
+        if (paper == null) return;
+
         boolean main = hand == InteractionHand.MAIN_HAND;
         HumanoidArm arm = main ? player.getMainArm() : player.getMainArm().getOpposite();
         boolean twoHands = main && player.getOffhandItem().isEmpty();
@@ -99,8 +141,10 @@ public final class AncientDragonManualFirstPersonHandler {
         float tilt = 0.5f - 0.5f * Mth.cos(Mth.clamp(1.1f - event.getInterpolatedPitch() / 45f, 0, 1) * Mth.PI);
         float swing = event.getSwingProgress();
         float swingArc = Mth.sin(Mth.sqrt(swing) * Mth.PI);
-        float equip = event.getEquipProgress();
-        float pageHeight = twoHands ? 0.88f : 0.51f;
+        float equip = cultivationThinking ? 0 : event.getEquipProgress();
+        float participation = cultivationThinking
+                ? CultivationManualAssembly.blend(DragonManualThinking.progress(player, event.getPartialTick())) : 0;
+        float pageHeight = twoHands ? Mth.lerp(participation, .88f, .60f) : .51f;
         float pageWidth = pageHeight * ASPECT;
         ReadingPose animation = poseProvider.sample(player, hand, event.getPartialTick());
         float opening = 1f;
@@ -138,23 +182,24 @@ public final class AncientDragonManualFirstPersonHandler {
 
             if (!player.isInvisible() && minecraft.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer) {
                 Quaternionf backToHandSpace = new Quaternionf(pageRotation).conjugate();
-                if (twoHands && opening < 1f) {
-                    renderGrip(event, player, renderer, HumanoidArm.LEFT, pageWidth, pageHeight, 0, backToHandSpace);
+                if (twoHands && opening < 1f && !cultivationThinking) {
+                    renderGrip(event, player, renderer, arm.getOpposite(), pageWidth, pageHeight, 0, backToHandSpace);
                     float reach = smooth(opening / .16f) * (1 - smooth((opening - .73f) / .27f));
-                    renderGrip(event, player, renderer, HumanoidArm.RIGHT, pageWidth, pageHeight, 0, backToHandSpace,
+                    renderGrip(event, player, renderer, arm, pageWidth, pageHeight, 0, backToHandSpace,
                             reach * (pageHeight * .48f + pageHeight * .5f * Mth.cos(fold * Mth.DEG_TO_RAD)),
                             reach * (.08f + pageHeight * .5f * Mth.sin(fold * Mth.DEG_TO_RAD)));
                 } else {
                     renderGrip(event, player, renderer, arm, pageWidth, pageHeight, 0, backToHandSpace);
-                    if (twoHands) renderGrip(event, player, renderer, arm.getOpposite(), pageWidth, pageHeight,
+                    if (twoHands && !cultivationThinking) renderGrip(event, player, renderer, arm.getOpposite(), pageWidth, pageHeight,
                             Mth.clamp(animation.supportHandLift(), 0, 1), backToHandSpace);
                 }
             }
-            renderPage(event, pageWidth, pageHeight, fold);
+            renderPage(event, paper, pageWidth, pageHeight, fold);
         } finally {
             pose.popPose();
         }
-        com.mofengbaizhi.tinkersnewlife.client.renderer.DragonManualThinking.renderInHand(player, event.getPartialTick(), pose);
+        DragonManualThinking.renderInHand(player, event.getPartialTick(), pose);
+        DragonManualThinking.renderWorkingHand(event, player);
     }
 
     private static void renderGrip(RenderHandEvent event, LocalPlayer player, PlayerRenderer renderer,
@@ -175,54 +220,54 @@ public final class AncientDragonManualFirstPersonHandler {
             pose.translate(side * -lift * .07f, lift * .22f, lift * .27f);
             pose.mulPose(new Quaternionf().rotationTo(0, -1, 0, side * .25f, -.45f - lift * .25f, .86f));
             pose.translate(side * 5f / 16f, -10f / 16f, 0);
-            if (arm == HumanoidArm.RIGHT) renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
-            else renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
+            DragonManualThinking.renderNeutralHand(renderer, player, arm, pose,
+                    event.getMultiBufferSource(), event.getPackedLight());
         } finally {
             pose.popPose();
         }
     }
 
-    private static void renderPage(RenderHandEvent event, float width, float height, float fold) {
+    private static void renderPage(RenderHandEvent event, Paper paper, float width, float height, float fold) {
         var pose = event.getPoseStack();
         float x = width * .5f, y = height * .5f;
         // The folded flap exposes its blank reverse. Reveal the lower face first,
         // then reveal the upper face as it turns toward the reader.
         float lowerInk = smooth((158f - fold) / 108f);
         float upperInk = smooth((90f - fold) / 80f);
-        drawHalf(event, width, height, x, 0, -y, .5f, 1, 1, TEXT_Y.length, lowerInk);
+        drawHalf(event, paper, width, height, x, 0, -y, .5f, 1, 1, paper.textY.length, lowerInk);
         pose.pushPose();
         try {
             pose.mulPose(Axis.XP.rotationDegrees(fold));
-            drawHalf(event, width, height, x, y, 0, 0, .5f, 0, 1, upperInk);
+            drawHalf(event, paper, width, height, x, y, 0, 0, .5f, 0, 1, upperInk);
         } finally { pose.popPose(); }
     }
 
-    private static void drawHalf(RenderHandEvent event, float width, float height, float x,
+    private static void drawHalf(RenderHandEvent event, Paper paper, float width, float height, float x,
                                  float top, float bottom, float vTop, float vBottom, int first, int end, float ink) {
         var pose = event.getPoseStack();
-        if (ink < 1f) quad(event, REVERSE, x, top, bottom, vTop, vBottom, 255);
+        if (ink < 1f) quad(event, paper.reverse, x, top, bottom, vTop, vBottom, 255);
         int alpha = Math.round(255 * ink);
         if (alpha < 5) return;
         pose.pushPose();
         try {
             pose.translate(0, 0, .0007);
-            quad(event, PAGE, x, top, bottom, vTop, vBottom, alpha);
-            drawWriting(event, width, height, first, end, alpha);
+            quad(event, paper.front, x, top, bottom, vTop, vBottom, alpha);
+            drawWriting(event, paper, width, height, first, end, alpha);
         } finally { pose.popPose(); }
     }
 
-    private static void drawWriting(RenderHandEvent event, float width, float height, int first, int end, int alpha) {
+    private static void drawWriting(RenderHandEvent event, Paper paper, float width, float height, int first, int end, int alpha) {
         var font = Minecraft.getInstance().font;
         var language = net.minecraft.locale.Language.getInstance();
-        if (language != pageLanguage || font != pageFont || pageLines == null) {
+        if (language != pageLanguage || font != pageFont || paper != cachedPaper || pageLines == null) {
             var lines = new java.util.ArrayList<java.util.List<net.minecraft.util.FormattedCharSequence>>();
-            for (int i = 0; i < TEXT_Y.length; i++) {
-                lines.add(font.split(net.minecraft.network.chat.Component.translatable(
-                        "item.tinkersnewlife.ancient_dragon_taming_manual.passage_" + (i + 1)), 195));
+            for (int i = 0; i < paper.textY.length; i++) {
+                lines.add(font.split(net.minecraft.network.chat.Component.translatable(paper.passagePrefix + (i + 1)), 195));
             }
             pageLines = java.util.List.copyOf(lines);
             pageFont = font;
             pageLanguage = language;
+            cachedPaper = paper;
         }
         var pose = event.getPoseStack();
         pose.pushPose();
@@ -230,9 +275,9 @@ public final class AncientDragonManualFirstPersonHandler {
             pose.translate(-width * .5f, height * .5f, .0015);
             pose.scale(width / 416f * 1.65f, -height / 610f * 1.65f, 1);
             for (int i = first; i < end; i++) {
-                float y = TEXT_Y[i] / 1.65f;
+                float y = paper.textY[i] / 1.65f;
                 for (var line : pageLines.get(i)) {
-                    font.drawInBatch(line, 50 / 1.65f, y, (alpha << 24) | 0x56514B, false, pose.last().pose(),
+                    font.drawInBatch(line, 50 / 1.65f, y, (alpha << 24) | paper.inkColor, false, pose.last().pose(),
                             event.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, event.getPackedLight());
                     y += 11;
                 }
