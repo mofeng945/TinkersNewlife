@@ -54,7 +54,10 @@ public final class DragonCardsScreen extends Screen {
     }
 
     public boolean updateStoredHealth(List<CompoundTag> updated, UUID token) {
-        if (!session.equals(token)) return false;
+        if (!session.equals(token) || cards.size() != updated.size()) return false;
+        for (int i = 0; i < cards.size(); i++) {
+            if (!cards.get(i).getString("uuid").equals(updated.get(i).getString("uuid"))) return false;
+        }
         for (var card : cards) for (var next : updated) {
             if (!card.getString("uuid").equals(next.getString("uuid"))) continue;
             for (String key : List.of("hp", "maxHp", "state", "reviveAt", "name", "renameAvailable")) {

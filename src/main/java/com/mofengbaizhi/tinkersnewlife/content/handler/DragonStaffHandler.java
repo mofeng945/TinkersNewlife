@@ -50,6 +50,7 @@ public class DragonStaffHandler {
     // NBT 键
     private static final ResourceLocation KEY_SLOTS = new ResourceLocation(TinkersNewlife.MOD_ID, "dragon_staff_slots");
     private static final ResourceLocation KEY_OWNER = new ResourceLocation(TinkersNewlife.MOD_ID, "staff_owner");
+    private static final ResourceLocation KEY_STAFF_ID = TinkersNewlife.prefix("dragon_staff_id");
 
     // 常量
     private static final int SKILL_XP_COST = 88;
@@ -217,6 +218,68 @@ public class DragonStaffHandler {
         checkRosterMilestones(player, tool, getSlots(tool));
     }
 
+    private static UUID staffId(ToolStack tool) {
+        Tag tag = tool.getPersistentData().get(KEY_STAFF_ID);
+        if (tag instanceof net.minecraft.nbt.IntArrayTag id && id.size() == 4) {
+            return net.minecraft.nbt.NbtUtils.loadUUID(id);
+        }
+        UUID id = UUID.randomUUID();
+        tool.getPersistentData().put(KEY_STAFF_ID, net.minecraft.nbt.NbtUtils.createUUID(id));
+        return id;
+    }
+
+    private static boolean reconcileBindings(ToolStack tool, ListTag slots, DragonStaffBindings bindings) {
+        if (slots.isEmpty()) return false;
+        UUID id = staffId(tool);
+        boolean changed = false;
+        for (int i = slots.size() - 1; i >= 0; i--) {
+            CompoundTag entry = slots.getCompound(i);
+            UUID dragon;
+            try {
+                dragon = UUID.fromString(entry.getString("uuid"));
+            } catch (IllegalArgumentException ignored) {
+                continue;
+            }
+            UUID bound = bindings.staffOf(dragon);
+            if (bound == null && entry.getInt("state") == 1) {
+                // Upgrade existing stored records. A legacy out-of-staff card cannot claim a binding.
+                bindings.bind(dragon, id);
+            } else if (bound != null && !bound.equals(id)) {
+                slots.remove(i);
+                changed = true;
+            }
+        }
+        if (changed) tool.getPersistentData().remove(PIT_END);
+        return changed;
+    }
+
+    private static ListTag refreshStaffBindings(Player player, ItemStack stack, ToolStack tool, DragonStaffBindings bindings) {
+        ListTag slots = getSlots(tool);
+        boolean needsId = !(tool.getPersistentData().get(KEY_STAFF_ID) instanceof net.minecraft.nbt.IntArrayTag id) || id.size() != 4;
+        if (reconcileBindings(tool, slots, bindings)) {
+            setSlots(player, tool, slots);
+            tool.updateStack(stack);
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.syncStoredHealth(serverPlayer, stack, slots);
+            }
+        } else if (needsId && !slots.isEmpty()) {
+            // Persist a newly assigned staff ID even when no roster entry was removed.
+            tool.updateStack(stack);
+        }
+        return slots;
+    }
+
+    private static void refreshCarriedBindings(Player player, ItemStack destination, DragonStaffBindings bindings) {
+        for (ItemStack stack : player.getInventory().items) refreshOtherStaff(player, stack, destination, bindings);
+        refreshOtherStaff(player, player.getOffhandItem(), destination, bindings);
+    }
+
+    private static void refreshOtherStaff(Player player, ItemStack stack, ItemStack destination, DragonStaffBindings bindings) {
+        if (stack == destination || !(stack.getItem() instanceof DragonStaffItem)) return;
+        ToolStack tool = ToolHelper.getToolStack(stack);
+        if (tool != null && isOwner(tool, player)) refreshStaffBindings(player, stack, tool, bindings);
+    }
+
     // ---------- 主人绑定 ----------
     private static void ensureOwner(IToolStackView tool, Player player) {
         if (!tool.getPersistentData().contains(KEY_OWNER)) {
@@ -237,7 +300,10 @@ public class DragonStaffHandler {
         ToolStack tool = ToolHelper.getToolStack(stack);
         if (tool == null) return null;
         if (ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID) <= 0) return null;
-        if (!player.level().isClientSide) ensureOwner(tool, player);
+        if (player.level() instanceof ServerLevel level) {
+            ensureOwner(tool, player);
+            if (isOwner(tool, player)) refreshStaffBindings(player, stack, tool, DragonStaffBindings.get(level));
+        }
         return tool;
     }
 
@@ -437,66 +503,58 @@ public class DragonStaffHandler {
             return;
         }
 
+        if (!(player.level() instanceof ServerLevel level)) return;
         ListTag slots = getSlots(tool);
         UUID uuid = target.getUUID();
-        boolean found = false;
-
+        String dragonId = uuid.toString();
+        CompoundTag entry = null;
         for (int i = 0; i < slots.size(); i++) {
-            CompoundTag entry = slots.getCompound(i);
-            if (entry.getString("uuid").equals(uuid.toString())) {
-                CompoundTag data = new CompoundTag();
-                com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.stripReleaseBonus(tamable);
-                DragonSpirit.mark(tamable, false);
-                DragonSpellMagic.mark(tamable, false);
-                DragonViltrum.mark(tamable, false);
-                DragonFrenzy.mark(tamable, false);
-                target.save(data);
-                if (com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.isWinner(tamable)) entry.putBoolean(PIT_WINNER, true);
-                entry.put("data", data);
-                entry.putInt("state", 1);
-                if (target.hasCustomName()) {
-                    entry.putString("name", target.getCustomName().getString());
-                }
-                entry.putString("dimension", target.level().dimension().location().toString());
-                entry.putInt("posX", target.getBlockX());
-                entry.putInt("posY", target.getBlockY());
-                entry.putInt("posZ", target.getBlockZ());
-                found = true;
+            if (dragonId.equals(slots.getCompound(i).getString("uuid"))) {
+                entry = slots.getCompound(i);
                 break;
             }
         }
+        if (entry == null && slots.size() >= DragonStaffTrait.getMaxSlots(ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID))) {
+            player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.slots_full"), true);
+            return;
+        }
+        ResourceLocation type = ForgeRegistries.ENTITY_TYPES.getKey(target.getType());
+        if (type == null) return;
 
-        if (!found) {
-            int level = ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID);
-            int maxSlots = DragonStaffTrait.getMaxSlots(level);
-            if (slots.size() >= maxSlots) {
-                player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.slots_full"), true);
-                return;
-            }
-            CompoundTag entry = new CompoundTag();
-            CompoundTag data = new CompoundTag();
-            com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.stripReleaseBonus(tamable);
-            DragonSpirit.mark(tamable, false);
-            DragonSpellMagic.mark(tamable, false);
-            DragonViltrum.mark(tamable, false);
-            DragonFrenzy.mark(tamable, false);
-            target.save(data);
-            if (com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.isWinner(tamable)) entry.putBoolean(PIT_WINNER, true);
-            entry.putString("uuid", uuid.toString());
-            entry.putString("type", ForgeRegistries.ENTITY_TYPES.getKey(target.getType()).toString());
-            String name = target.hasCustomName() ? target.getCustomName().getString() : target.getName().getString();
-            entry.putString("name", name);
-            entry.put("data", data);
-            entry.putInt("state", 1);
-            entry.putString("dimension", target.level().dimension().location().toString());
-            entry.putInt("posX", target.getBlockX());
-            entry.putInt("posY", target.getBlockY());
-            entry.putInt("posZ", target.getBlockZ());
+        com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.stripReleaseBonus(tamable);
+        DragonSpirit.mark(tamable, false);
+        DragonSpellMagic.mark(tamable, false);
+        DragonViltrum.mark(tamable, false);
+        DragonFrenzy.mark(tamable, false);
+        CompoundTag data = new CompoundTag();
+        if (!target.save(data)) return;
+        if (entry == null) {
+            entry = new CompoundTag();
+            entry.putString("uuid", dragonId);
             slots.add(entry);
         }
+        entry.putString("type", type.toString());
+        entry.putString("name", target.getName().getString());
+        entry.put("data", data);
+        entry.putInt("state", 1);
+        entry.remove(REVIVE_AT);
+        if (com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.isWinner(tamable)) entry.putBoolean(PIT_WINNER, true);
+        entry.putString("dimension", level.dimension().location().toString());
+        entry.putInt("posX", target.getBlockX());
+        entry.putInt("posY", target.getBlockY());
+        entry.putInt("posZ", target.getBlockZ());
 
-        target.remove(Entity.RemovalReason.DISCARDED);
+        ItemStack destination = player.getMainHandItem();
+        UUID destinationId = staffId(tool);
+        target.discard();
         setSlots(player, tool, slots);
+        tool.updateStack(destination);
+        var bindings = DragonStaffBindings.get(level);
+        bindings.bind(uuid, destinationId);
+        refreshCarriedBindings(player, destination, bindings);
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.syncStoredHealth(serverPlayer, destination, slots);
+        }
         player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.recycled"), true);
     }
 
@@ -627,6 +685,7 @@ public class DragonStaffHandler {
                         DragonMilestones.earn(player, DragonMilestones.Goal.NEST);
                     DragonMilestones.released(player, livingDragon);
                 }
+                DragonStaffBindings.get(player.serverLevel()).bind(selected, staffId(tool));
                 entry.putInt("state", 0);
                 entry.putString("dimension", player.level().dimension().location().toString());
                 entry.putInt("posX", dragon.getBlockX());
@@ -760,6 +819,7 @@ public class DragonStaffHandler {
         entry.putInt("posY", target.getBlockY());
         entry.putInt("posZ", target.getBlockZ());
         slots.add(entry);
+        if (player.level() instanceof ServerLevel level) DragonStaffBindings.get(level).bind(target.getUUID(), staffId(tool));
         setSlots(player, tool, slots);
         if (target instanceof LivingEntity dragon) DragonGrowthNest.markReleased(dragon, ToolHelper.getActiveModifierLevel(tool, GROWTH));
         tool.updateStack(player.getMainHandItem());
@@ -811,11 +871,15 @@ public class DragonStaffHandler {
         if (owner == null) return null;
         var inventory = new java.util.ArrayList<>(owner.getInventory().items);
         inventory.add(owner.getOffhandItem());
+        UUID bound = DragonStaffBindings.get(level).staffOf(entity.getUUID());
         for (var stack : inventory) {
             if (!(stack.getItem() instanceof com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem)) continue;
             var tool = ToolHelper.getToolStack(stack);
             if (tool == null || !isOwner(tool, owner) || ToolHelper.getActiveModifierLevel(tool, BROTHERHOOD) <= 0) continue;
             var roster = getSlots(tool);
+            var id = tool.getPersistentData().get(KEY_STAFF_ID);
+            if (bound != null && (!(id instanceof net.minecraft.nbt.IntArrayTag staff) || staff.size() != 4
+                    || !bound.equals(net.minecraft.nbt.NbtUtils.loadUUID(staff)))) continue;
             for (int i = 0; i < roster.size(); i++) {
                 var entry = roster.getCompound(i);
                 if (entry.getInt("state") == 0 && entry.getString("uuid").equals(entity.getStringUUID())) {
@@ -873,8 +937,9 @@ public class DragonStaffHandler {
         for (var stack : inventory) {
             if (!(stack.getItem() instanceof com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem)) continue;
             var tool = ToolHelper.getToolStack(stack);
-            if (tool == null || !isOwner(tool, player) || pitLocked(tool)) continue;
-            var roster = getSlots(tool);
+            if (tool == null || !isOwner(tool, player)) continue;
+            var roster = refreshStaffBindings(player, stack, tool, DragonStaffBindings.get(player.serverLevel()));
+            if (pitLocked(tool)) continue;
             boolean changed = false;
             for (int i = 0; i < roster.size(); i++) {
                 var entry = roster.getCompound(i);
@@ -948,6 +1013,7 @@ public class DragonStaffHandler {
     private static void checkAndCleanSlots(Player player) {
         Level level = player.level();
         if (!(level instanceof ServerLevel serverLevel)) return;
+        refreshCarriedBindings(player, ItemStack.EMPTY, DragonStaffBindings.get(serverLevel));
         ResourceLocation currentDim = level.dimension().location();
 
         for (ItemStack stack : player.getInventory().items) {
