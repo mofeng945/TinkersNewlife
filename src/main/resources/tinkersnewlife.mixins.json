@@ -81,6 +81,7 @@
     "DragonStaffRecallRenderMixin",
     "DragonStaffSoulRenderMixin",
     "DragonStaffSoulHandMixin",
+    "DragonStaffInventoryGlowMixin",
     "DragonStaffArmPoseMixin",
     "DragonStaffHeldItemMixin",
     "GuiSmelteryTankSearchMixin",
