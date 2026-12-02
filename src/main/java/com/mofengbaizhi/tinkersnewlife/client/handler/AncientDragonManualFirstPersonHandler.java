@@ -34,7 +34,7 @@ public final class AncientDragonManualFirstPersonHandler {
             TinkersNewlife.prefix("textures/item/ancient_dragon_taming_manual_reverse.png"),
             "item.tinkersnewlife.ancient_dragon_taming_manual.passage_", new int[]{79, 354, 426, 475}, 0x56514B);
     private static final Paper CULTIVATION = new Paper(
-            TinkersNewlife.prefix("textures/item/ancient_cultivation_cyan_page.png"),
+            TinkersNewlife.prefix("textures/item/ancient_cultivation_cyan_silhouette_page.png"),
             TinkersNewlife.prefix("textures/item/ancient_cultivation_cyan_reverse.png"),
             "item.tinkersnewlife.ancient_cultivation_page.passage_", new int[]{48, 360, 426, 505}, 0x293F3B);
     private static Paper cachedPaper;

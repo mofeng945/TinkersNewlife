@@ -14,8 +14,8 @@ import java.util.List;
 /** Registers the new paper and the five independently movable sword layers. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class CultivationManualModels {
-    private static final ResourceLocation ICON = TinkersNewlife.prefix("item/ancient_cultivation_cyan_icon");
-    private static final ResourceLocation HELD = TinkersNewlife.prefix("item/ancient_cultivation_cyan_held");
+    private static final ResourceLocation ICON = TinkersNewlife.prefix("item/ancient_cultivation_cyan_silhouette_icon");
+    private static final ResourceLocation HELD = TinkersNewlife.prefix("item/ancient_cultivation_cyan_silhouette_held");
     public static final List<ResourceLocation> PARTS = List.of(
             TinkersNewlife.prefix("item/study/cultivation_blade1"),
             TinkersNewlife.prefix("item/study/cultivation_blade2"),
