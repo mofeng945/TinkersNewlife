@@ -77,10 +77,11 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
             arc[i] = geometry.inner(fraction);
             opacity[i] = fade * (.48f + .42f * DreadsteelBlade.taper(fraction));
         }
-        Vec3 normal = geometry.forward().cross(geometry.across());
+        // The projectile travels along a straight axis. Roll changes the blade's width axis only.
+        Vec3 wakeDirection = geometry.forward().scale(-3.4);
         for (int row = 0; row < TRAIL_STEPS; row++) {
             float near = row / (float) TRAIL_STEPS, far = (row + 1) / (float) TRAIL_STEPS;
-            Vec3 nearOffset = wakeOffset(geometry, normal, near), farOffset = wakeOffset(geometry, normal, far);
+            Vec3 nearOffset = wakeDirection.scale(near), farOffset = wakeDirection.scale(far);
             float nearFade = (1 - near) * (1 - near), farFade = (1 - far) * (1 - far);
             int nearColor = wakeColor(near), farColor = wakeColor(far);
             for (int i = 0; i < SEGMENTS; i++) {
@@ -90,12 +91,6 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
                 bladeVertex(out, matrix, arc[i].scale(1 - .58 * far).add(farOffset), farColor, opacity[i] * farFade);
             }
         }
-    }
-
-    private static Vec3 wakeOffset(DreadsteelBlade geometry, Vec3 normal, float progress) {
-        // Start exactly on the blade. Lift only the trailing mesh out of the cutting plane.
-        return geometry.forward().scale(-3.4 * progress)
-                .add(normal.scale(geometry.radius() * 1.05 * progress * (2 - progress)));
     }
 
     private static int wakeColor(float progress) {
