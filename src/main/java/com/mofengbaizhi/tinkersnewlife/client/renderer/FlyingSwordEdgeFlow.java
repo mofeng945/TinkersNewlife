@@ -39,6 +39,7 @@ public final class FlyingSwordEdgeFlow {
     private static final List<Overlay> HAND = new ArrayList<>();
     private static final List<Overlay> WORLD = new ArrayList<>();
     private static final Map<BakedModel, Mesh> MESHES = new IdentityHashMap<>();
+    private static boolean previewRendering;
 
     private record Point(int x, int y, int z) {
         static Point from(int[] data, int offset) {
@@ -60,22 +61,39 @@ public final class FlyingSwordEdgeFlow {
 
     private record Edge(Vec3 from, Vec3 to, Vec3 normal, Vec3 width) {}
     private record Mesh(List<Edge> edges, double minimum, double span) {}
-    private record Overlay(Mesh mesh, Matrix4f pose) {}
+    private record Overlay(Mesh mesh, BakedModel model, Matrix4f pose, boolean edges, boolean runes) {}
 
     private FlyingSwordEdgeFlow() {}
 
-    public static void clearModels() { MESHES.clear(); HAND.clear(); WORLD.clear(); }
+    public static void clearModels() {
+        MESHES.clear();
+        HAND.clear();
+        WORLD.clear();
+        FlyingSwordRunes.clearModels();
+    }
+
+    /** Tooltip models use the held geometry while drawing their effects in the current GUI pass. */
+    public static void renderPreview(Runnable draw) {
+        boolean previous = previewRendering;
+        previewRendering = true;
+        try {
+            draw.run();
+        } finally {
+            previewRendering = previous;
+        }
+    }
 
     public static void enqueue(ItemStack stack, ItemDisplayContext view, BakedModel model,
                                PoseStack pose, MultiBufferSource buffers) {
-        if (!(stack.getItem() instanceof FlyingSwordItem)
-                || ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(stack), Modifiers.QI_CONTROL.getId()) <= 0) return;
-        var client = Minecraft.getInstance();
-        if (client.level == null) return;
-        var mesh = mesh(model);
-        if (mesh.edges().isEmpty()) return;
-        var overlay = new Overlay(mesh, new Matrix4f(pose.last().pose()));
-        if (view == ItemDisplayContext.GUI) {
+        if (!(stack.getItem() instanceof FlyingSwordItem)) return;
+        var tool = ToolHelper.getToolStack(stack);
+        boolean edges = ToolHelper.getActiveModifierLevel(tool, Modifiers.QI_CONTROL.getId()) > 0;
+        boolean runes = ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_FOLLOW_HEART.getId()) > 0;
+        if (!edges && !runes) return;
+        if (Minecraft.getInstance().level == null && view != ItemDisplayContext.GUI && !previewRendering) return;
+        var mesh = edges ? mesh(model) : null;
+        var overlay = new Overlay(mesh, model, new Matrix4f(pose.last().pose()), edges, runes);
+        if (view == ItemDisplayContext.GUI || previewRendering) {
             render(overlay, buffers, time());
             return;
         }
@@ -113,7 +131,8 @@ public final class FlyingSwordEdgeFlow {
 
     private static double time() {
         var client = Minecraft.getInstance();
-        return client.level == null ? 0 : client.level.getGameTime() % PERIOD + client.getFrameTime();
+        return client.level == null ? (net.minecraft.Util.getMillis() / 50.0) % PERIOD
+                : client.level.getGameTime() % PERIOD + client.getFrameTime();
     }
 
     private static Mesh mesh(BakedModel model) {
@@ -167,6 +186,8 @@ public final class FlyingSwordEdgeFlow {
     }
 
     private static void render(Overlay overlay, MultiBufferSource buffers, double time) {
+        if (overlay.runes()) FlyingSwordRunes.render(overlay.model(), overlay.pose(), buffers, time);
+        if (!overlay.edges()) return;
         double cycle = time / PERIOD;
         double phase = cycle * 3;
         double head = (phase - Math.floor(phase)) * 1.36 - .18;

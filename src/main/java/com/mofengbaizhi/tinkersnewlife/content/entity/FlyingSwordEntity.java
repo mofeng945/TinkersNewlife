@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
+import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFollowUp;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -40,6 +41,8 @@ public class FlyingSwordEntity extends Projectile {
     private static final EntityDataAccessor<Boolean> IS_CHASE_MODE =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> TARGET_UUID =
+            SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<String> FOLLOW_UP_OWNER =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.STRING);
 
     private boolean returning = false;
@@ -103,6 +106,7 @@ public class FlyingSwordEntity extends Projectile {
         this.getEntityData().define(HIT_COUNT, 0);
         this.getEntityData().define(IS_CHASE_MODE, false);
         this.getEntityData().define(TARGET_UUID, "");
+        this.getEntityData().define(FOLLOW_UP_OWNER, "");
     }
 
     public void setDamage(float damage) { this.getEntityData().set(DAMAGE, damage); }
@@ -116,6 +120,20 @@ public class FlyingSwordEntity extends Projectile {
     public void setTargetUUID(String uuid) { this.getEntityData().set(TARGET_UUID, uuid); }
     public String getTargetUUID() { return this.getEntityData().get(TARGET_UUID); }
     public void setReturnCallback(Consumer<Integer> callback) { this.returnCallback = callback; }
+
+    public boolean isFollowUp() { return !this.getEntityData().get(FOLLOW_UP_OWNER).isEmpty(); }
+
+    public boolean isFollowUpFor(Player player) {
+        return player.getUUID().toString().equals(this.getEntityData().get(FOLLOW_UP_OWNER));
+    }
+
+    public void setFollowUpTarget(LivingEntity target) {
+        if (getOwner() == null) return;
+        this.getEntityData().set(FOLLOW_UP_OWNER, getOwner().getUUID().toString());
+        setTargetUUID(target.getUUID().toString());
+        setChaseMode(true);
+        guidance.reset();
+    }
 
     // 新增方法
     public void setLaunchDirection(Vec3 dir) { this.launchDirection = dir; }
@@ -193,10 +211,46 @@ public class FlyingSwordEntity extends Projectile {
 
         LivingEntity owner = (LivingEntity) this.getOwner();
 
-        if (isChaseMode()) {
+        if (isFollowUp()) {
+            if (!(owner instanceof Player player) || !FlyingSwordFollowUp.canContinue(player, getItemStack())) {
+                discard();
+                return;
+            }
+            if (returning) tickNormalMode(owner);
+            else tickFollowUp(player);
+        } else if (isChaseMode()) {
             tickChaseMode(owner);
         } else {
             tickNormalMode(owner);
+        }
+    }
+
+    private void tickFollowUp(Player owner) {
+        chaseTicks++;
+        LivingEntity target = getTarget();
+        if (hitCount > 0 || chaseTicks > 60 || distanceTo(owner) > MAX_CHASE_DISTANCE
+                || target == null || !target.isAttackable() || isOwnedBy(target, owner)
+                || owner.isAlliedTo(target)
+                || (target instanceof Player other && !owner.canHarmPlayer(other))) {
+            startReturn();
+            return;
+        }
+        Vec3 targetPos = target.getBoundingBox().getCenter();
+        boolean contact = guidance.hitTest(position(), targetPos, hitRadiusFor(target));
+        Vec3 velocity = guidance.guide(position(), getDeltaMovement(), targetPos);
+        setDeltaMovement(velocity);
+        setPos(position().add(velocity));
+        if (contact) {
+            // A melee hit has just given the target hurt resistance. Only the extra strike bypasses it.
+            int previousInvulnerability = target.invulnerableTime;
+            target.invulnerableTime = 0;
+            try {
+                attackEntity(owner, target);
+            } finally {
+                target.invulnerableTime = Math.max(previousInvulnerability, target.invulnerableTime);
+                startReturn();
+            }
+            FlyingSwordFollowUp.damageEquippedSword(owner, getItemStack());
         }
     }
 
@@ -332,7 +386,7 @@ public class FlyingSwordEntity extends Projectile {
 
         // ⭐ 追击模式：每次命中后尝试转移攻击其他目标
         // （16 格内还有别的敌人就换目标，没有则继续攻击当前目标）
-        if (this.isChaseMode()) {
+        if (this.isChaseMode() && !this.isFollowUp()) {
             retargetAfterAttack(owner, target);
         }
 
@@ -383,6 +437,12 @@ public class FlyingSwordEntity extends Projectile {
         }
         this.setHitCount(tag.getInt("FlyingHitCount"));
         this.setChaseMode(tag.getBoolean("FlyingChaseMode"));
+        this.getEntityData().set(FOLLOW_UP_OWNER, tag.getString("FlyingFollowUpOwner"));
+        if (isFollowUp()) {
+            this.returning = tag.getBoolean("FlyingFollowUpReturning") || this.hitCount > 0;
+            this.chaseTicks = tag.getInt("FlyingFollowUpAge");
+            this.returnTicks = tag.getInt("FlyingFollowUpReturnAge");
+        }
         if (tag.contains("FlyingTargetUUID")) {
             this.setTargetUUID(tag.getString("FlyingTargetUUID"));
         }
@@ -419,6 +479,12 @@ public class FlyingSwordEntity extends Projectile {
         }
         tag.putInt("FlyingHitCount", this.getHitCount());
         tag.putBoolean("FlyingChaseMode", this.isChaseMode());
+        if (isFollowUp()) {
+            tag.putString("FlyingFollowUpOwner", this.getEntityData().get(FOLLOW_UP_OWNER));
+            tag.putBoolean("FlyingFollowUpReturning", this.returning);
+            tag.putInt("FlyingFollowUpAge", this.chaseTicks);
+            tag.putInt("FlyingFollowUpReturnAge", this.returnTicks);
+        }
         if (!this.getTargetUUID().isEmpty()) {
             tag.putString("FlyingTargetUUID", this.getTargetUUID());
         }

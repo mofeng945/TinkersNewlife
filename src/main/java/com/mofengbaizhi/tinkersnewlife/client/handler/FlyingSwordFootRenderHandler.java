@@ -3,6 +3,7 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordFlightAnimation;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordTrailRenderer;
+import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordEntity;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -19,6 +20,11 @@ import net.minecraftforge.fml.common.Mod;
 public final class FlyingSwordFootRenderHandler {
     private FlyingSwordFootRenderHandler() {}
 
+    private static boolean hasFollowUpSword(net.minecraft.world.entity.player.Player player) {
+        return !player.level().getEntitiesOfClass(FlyingSwordEntity.class,
+                player.getBoundingBox().inflate(96), sword -> sword.isAlive() && sword.isFollowUpFor(player)).isEmpty();
+    }
+
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
@@ -33,7 +39,7 @@ public final class FlyingSwordFootRenderHandler {
         for (var player : level.players()) {
             if (!player.isAlive() || player.isSpectator() || player.isInvisible()) continue;
             var sword = FlyingSwordCuriosHandler.feetSwordOf(player);
-            if (sword.isEmpty()) continue;
+            if (sword.isEmpty() || hasFollowUpSword(player)) continue;
             var frame = FlyingSwordFlightAnimation.frame(player, partial);
             var position = player.getPosition(partial);
             float yaw = FlyingSwordFlightAnimation.swordYaw(player, partial);

@@ -38,6 +38,7 @@ public final class FlyingSwordModels {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void bake(ModelEvent.ModifyBakingResult event) {
         com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordEdgeFlow.clearModels();
+        com.mofengbaizhi.tinkersnewlife.client.tooltip.FlyingSwordTooltipRenderer.clearModels();
         var models = event.getModels();
         // BrokenToolModels has already wrapped this model at NORMAL priority.
         ridingModel = models.get(ITEM);
@@ -53,10 +54,20 @@ public final class FlyingSwordModels {
     public static void renderRiding(ItemStack stack, PoseStack pose, MultiBufferSource buffers,
                                     int light, int overlay, Level level, int seed) {
         var renderer = Minecraft.getInstance().getItemRenderer();
+        renderer.render(stack, ItemDisplayContext.NONE, false, pose, buffers, light, overlay,
+                resolveRidingModel(stack, level, seed));
+    }
+
+    public static BakedModel heldPreviewModel(ItemStack stack) {
+        var model = resolveRidingModel(stack, Minecraft.getInstance().level, 0);
+        // Select the held material geometry without importing the camera's hand placement.
+        return model.applyTransform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, new PoseStack(), false);
+    }
+
+    private static BakedModel resolveRidingModel(ItemStack stack, Level level, int seed) {
         var model = ridingModel;
         if (model == null) model = Minecraft.getInstance().getModelManager().getMissingModel();
         var resolved = model.getOverrides().resolve(model, stack, level instanceof ClientLevel client ? client : null, null, seed);
-        renderer.render(stack, ItemDisplayContext.NONE, false, pose, buffers, light, overlay,
-                resolved != null ? resolved : model);
+        return resolved != null ? resolved : model;
     }
 }

@@ -44,7 +44,7 @@ public class FlyingSwordRenderer extends EntityRenderer<FlyingSwordEntity> {
 
         Vector3f targetDir = null;
 
-        if (entity.isChaseMode()) {
+        if (entity.isChaseMode() || entity.isFollowUp()) {
             // 追击模式：优先用同步的运动方向（服务端每 tick 更新并同步），避免每帧实体扫描
             Vec3 motion = entity.getDeltaMovement();
             if (motion.lengthSqr() > 0.0001) {
@@ -71,11 +71,16 @@ public class FlyingSwordRenderer extends EntityRenderer<FlyingSwordEntity> {
         Quaternionf quat = new Quaternionf().rotateTo(DEFAULT_FORWARD, targetDir);
         poseStack.mulPose(quat);
 
-        poseStack.scale(0.4f, 0.4f, 1.5f);
-
-        var itemRenderer = Minecraft.getInstance().getItemRenderer();
-        itemRenderer.renderStatic(stack, ItemDisplayContext.NONE, packedLight, 0,
-                poseStack, buffer, entity.level(), 0);
+        if (entity.isFollowUp()) {
+            poseStack.scale(1.2f, 1.2f, 1.2f);
+            com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordModels.renderRiding(
+                    stack, poseStack, buffer, packedLight, 0, entity.level(), 0);
+        } else {
+            poseStack.scale(0.4f, 0.4f, 1.5f);
+            var itemRenderer = Minecraft.getInstance().getItemRenderer();
+            itemRenderer.renderStatic(stack, ItemDisplayContext.NONE, packedLight, 0,
+                    poseStack, buffer, entity.level(), 0);
+        }
 
         poseStack.popPose();
     }
