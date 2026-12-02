@@ -6,10 +6,8 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.StarfallRenderTypes;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -22,10 +20,6 @@ import org.joml.Matrix4f;
 public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntity> {
     private static final ResourceLocation CORE =
             new ResourceLocation(TinkersNewlife.MOD_ID, "textures/entity/soldier_slash.png");
-    private static final ResourceLocation TRAIL =
-            new ResourceLocation(TinkersNewlife.MOD_ID, "textures/entity/dreadsteel_oracle_aurora_trail.png");
-
-    private static final RenderType WAKE_TYPE = RenderType.entityTranslucentEmissive(TRAIL);
     /** Half of the crescent's opening angle, in degrees. */
     private static final double SPAN = 76.0;
     private static final int SEGMENTS = 24;
@@ -55,20 +49,19 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
 
         float radius = 1.5f * Math.max(.7f, entity.trailWidth());
         Matrix4f matrix = pose.last().pose();
-        wake(buffers.getBuffer(WAKE_TYPE), matrix, dir, v, radius, fade);
-        blade(buffers.getBuffer(StarfallRenderTypes.ARROW_TRAIL), matrix, dir, v, radius, fade);
+        VertexConsumer vertices = buffers.getBuffer(StarfallRenderTypes.ARROW_TRAIL);
+        wake(vertices, matrix, dir, v, radius, fade);
+        blade(vertices, matrix, dir, v, radius, fade);
         super.render(entity, yaw, partial, pose, buffers, light);
     }
 
     private static void blade(VertexConsumer out, Matrix4f matrix, Vec3 u, Vec3 v, float radius, float fade) {
-        double half = Math.toRadians(SPAN);
         for (int i = 0; i < SEGMENTS; i++) {
             float t0 = i / (float) SEGMENTS, t1 = (i + 1) / (float) SEGMENTS;
-            double a0 = -half + 2 * half * t0, a1 = -half + 2 * half * t1;
             float w0 = radius * (.025f + .30f * taper(t0));
             float w1 = radius * (.025f + .30f * taper(t1));
-            Vec3 inner0 = u.scale(Math.cos(a0) * radius).add(v.scale(Math.sin(a0) * radius));
-            Vec3 inner1 = u.scale(Math.cos(a1) * radius).add(v.scale(Math.sin(a1) * radius));
+            Vec3 inner0 = arcPoint(u, v, radius, t0);
+            Vec3 inner1 = arcPoint(u, v, radius, t1);
             Vec3 crest0 = inner0.add(u.scale(w0 * .78)), crest1 = inner1.add(u.scale(w1 * .78));
             Vec3 edge0 = inner0.add(u.scale(w0)), edge1 = inner1.add(u.scale(w1));
             // A continuous emissive strip with a bright ridge, visible from both sides.
@@ -88,39 +81,42 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
                 .color(color >> 16 & 255, color >> 8 & 255, color & 255, (int) (alpha * 255)).endVertex();
     }
 
-    private static void wake(VertexConsumer out, Matrix4f m, Vec3 dir, Vec3 v,
+    private static Vec3 arcPoint(Vec3 forward, Vec3 across, float radius, float fraction) {
+        double angle = Math.toRadians(SPAN) * (2.0 * fraction - 1);
+        return forward.scale(radius * Math.cos(angle)).add(across.scale(radius * Math.sin(angle)));
+    }
+
+    private static void wake(VertexConsumer out, Matrix4f matrix, Vec3 forward, Vec3 across,
                              float radius, float fade) {
-        // The wake is as wide as the crescent's chord and fades out behind it.
-        float halfWidth = radius * (float) Math.sin(Math.toRadians(SPAN));
-        float length = 3.4f;
-        for (int i = 0; i < TRAIL_STEPS; i++) {
-            float t0 = i / (float) TRAIL_STEPS, t1 = (i + 1) / (float) TRAIL_STEPS;
-            float w0 = halfWidth * (1f - t0) * .92f, w1 = halfWidth * (1f - t1) * .92f;
-            float a0 = fade * (1f - t0) * .90f, a1 = fade * (1f - t1) * .90f;
-            Vec3 back0 = dir.scale(-length * t0), back1 = dir.scale(-length * t1);
-            Vec3 l0 = back0.subtract(v.scale(w0)), r0 = back0.add(v.scale(w0));
-            Vec3 l1 = back1.subtract(v.scale(w1)), r1 = back1.add(v.scale(w1));
-            emit(out, m, l0, Vec3.ZERO, 255, 255, 255, a0, t0, 0f);
-            emit(out, m, r0, Vec3.ZERO, 255, 255, 255, a0, t0, 1f);
-            emit(out, m, r1, Vec3.ZERO, 255, 255, 255, a1, t1, 1f);
-            emit(out, m, l1, Vec3.ZERO, 255, 255, 255, a1, t1, 0f);
-            float coreW0 = w0 * .18f, coreW1 = w1 * .18f;
-            emit(out, m, back0.subtract(v.scale(coreW0)), Vec3.ZERO, 255, 255, 255, a0 * .75f, t0, .42f);
-            emit(out, m, back0.add(v.scale(coreW0)), Vec3.ZERO, 255, 255, 255, a0 * .75f, t0, .58f);
-            emit(out, m, back1.add(v.scale(coreW1)), Vec3.ZERO, 255, 255, 255, a1 * .75f, t1, .58f);
-            emit(out, m, back1.subtract(v.scale(coreW1)), Vec3.ZERO, 255, 255, 255, a1 * .75f, t1, .42f);
+        Vec3[] arc = new Vec3[SEGMENTS + 1];
+        float[] opacity = new float[SEGMENTS + 1];
+        for (int i = 0; i <= SEGMENTS; i++) {
+            float fraction = i / (float) SEGMENTS;
+            arc[i] = arcPoint(forward, across, radius, fraction);
+            opacity[i] = fade * (.48f + .42f * taper(fraction));
         }
+        for (int row = 0; row < TRAIL_STEPS; row++) {
+            float near = row / (float) TRAIL_STEPS, far = (row + 1) / (float) TRAIL_STEPS;
+            Vec3 nearOffset = forward.scale(-3.4 * near), farOffset = forward.scale(-3.4 * far);
+            float nearFade = (1 - near) * (1 - near), farFade = (1 - far) * (1 - far);
+            int nearColor = wakeColor(near), farColor = wakeColor(far);
+            for (int i = 0; i < SEGMENTS; i++) {
+                bladeVertex(out, matrix, arc[i].scale(1 - .58 * near).add(nearOffset), nearColor, opacity[i] * nearFade);
+                bladeVertex(out, matrix, arc[i + 1].scale(1 - .58 * near).add(nearOffset), nearColor, opacity[i + 1] * nearFade);
+                bladeVertex(out, matrix, arc[i + 1].scale(1 - .58 * far).add(farOffset), farColor, opacity[i + 1] * farFade);
+                bladeVertex(out, matrix, arc[i].scale(1 - .58 * far).add(farOffset), farColor, opacity[i] * farFade);
+            }
+        }
+    }
+
+    private static int wakeColor(float progress) {
+        return Mth.lerpInt(progress, 0xa1, 0x37) << 16
+                | Mth.lerpInt(progress, 0x5e, 0x29) << 8
+                | Mth.lerpInt(progress, 0xe8, 0x86);
     }
 
     private static float taper(float t) {
         return (float) Math.pow(Math.sin(Math.PI * Mth.clamp(t, 0f, 1f)), .55);
     }
 
-    private static void emit(VertexConsumer out, Matrix4f m, Vec3 world, Vec3 anchor,
-                             int r, int g, int b, float alpha, float u, float v) {
-        out.vertex(m, (float)(world.x-anchor.x), (float)(world.y-anchor.y), (float)(world.z-anchor.z))
-                .color(r, g, b, (int)(Mth.clamp(alpha, 0f, 1f)*255))
-                .uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(15728880)
-                .normal(0, 0, 1).endVertex();
-    }
 }
