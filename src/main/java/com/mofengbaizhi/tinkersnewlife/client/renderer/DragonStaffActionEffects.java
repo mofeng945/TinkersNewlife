@@ -228,12 +228,7 @@ public final class DragonStaffActionEffects {
                     release(buffers.getBuffer(LIGHT), pose, effect.radius(), progress);
                 } else {
                     RecallCircle circle = RecallCircle.at(effect.radius(), progress);
-                    if (circle.alpha() > 0) {
-                        starFloor(buffers.getBuffer(FLOOR_SKY), pose, circle, 0, 0x9ca6fb, .04 + progress * .045);
-                        buffers.endBatch(FLOOR_SKY);
-                        starFloor(buffers.getBuffer(FLOOR_STARS), pose, circle, .002, 0xafbfff, -.08 + progress * .085);
-                        buffers.endBatch(FLOOR_STARS);
-                    }
+                    drawStarFloor(buffers, pose, circle.size() * HEXAGRAM_TIP_SCALE, circle.angle(), 0, circle.alpha(), progress);
                     VertexConsumer vertices = buffers.getBuffer(LIGHT);
                     recall(vertices, pose, effect.radius(), progress, circle);
                     if (isPrismatic(effect.action())) {
@@ -312,9 +307,17 @@ public final class DragonStaffActionEffects {
         }
     }
 
-    private static void starFloor(VertexConsumer vertices, Matrix4f pose, RecallCircle circle,
-                                  double y, int tint, double drift) {
-        double radius = circle.size() * HEXAGRAM_TIP_SCALE;
+    static void drawStarFloor(net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, Matrix4f pose,
+                              double radius, double rotation, double y, int alpha, double progress) {
+        if (radius <= 0 || alpha <= 0) return;
+        starFloor(buffers.getBuffer(FLOOR_SKY), pose, radius, rotation, y, 0x9ca6fb, alpha, .04 + progress * .045);
+        buffers.endBatch(FLOOR_SKY);
+        starFloor(buffers.getBuffer(FLOOR_STARS), pose, radius, rotation, y + .002, 0xafbfff, alpha, -.08 + progress * .085);
+        buffers.endBatch(FLOOR_STARS);
+    }
+
+    private static void starFloor(VertexConsumer vertices, Matrix4f pose, double radius, double rotation,
+                                  double y, int tint, int alpha, double drift) {
         // Alternate the triangle tips and edge intersections. A single fan fills their union
         // exactly once, so the center has the same opacity and UVs as the tips.
         for (int i = 0; i < 12; i++) {
@@ -322,11 +325,11 @@ public final class DragonStaffActionEffects {
             double nextAngle = (i + 1) * TAU / 12;
             double length = i % 2 == 0 ? 1 : HEXAGRAM_NOTCH;
             double nextLength = i % 2 == 0 ? HEXAGRAM_NOTCH : 1;
-            floorVertex(vertices, pose, radius, circle.angle(), y, 0, 0, tint, circle.alpha(), drift);
-            floorVertex(vertices, pose, radius, circle.angle(), y, Math.cos(angle) * length,
-                    Math.sin(angle) * length, tint, circle.alpha(), drift);
-            floorVertex(vertices, pose, radius, circle.angle(), y, Math.cos(nextAngle) * nextLength,
-                    Math.sin(nextAngle) * nextLength, tint, circle.alpha(), drift);
+            floorVertex(vertices, pose, radius, rotation, y, 0, 0, tint, alpha, drift);
+            floorVertex(vertices, pose, radius, rotation, y, Math.cos(angle) * length,
+                    Math.sin(angle) * length, tint, alpha, drift);
+            floorVertex(vertices, pose, radius, rotation, y, Math.cos(nextAngle) * nextLength,
+                    Math.sin(nextAngle) * nextLength, tint, alpha, drift);
         }
     }
 
