@@ -36,7 +36,6 @@ import com.mofengbaizhi.tinkersnewlife.network.tools.PacketOpenBag;
 import com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenShikigamiScreen;
 import com.mofengbaizhi.tinkersnewlife.network.tools.PacketSortBag;
 import com.mofengbaizhi.tinkersnewlife.network.curse.PacketSummonShikigami;
-import com.mofengbaizhi.tinkersnewlife.network.tools.PacketSwitchFlyingSwordMode;
 import net.minecraft.world.item.ItemStack;
 import com.mofengbaizhi.tinkersnewlife.network.curse.PacketSwitchTechnique;
 import com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCurse;
@@ -276,7 +275,8 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCurseVault::new,
                 com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCurseVault::handle);
         registerPacket(PacketSortBag.class, PacketSortBag::toBytes, PacketSortBag::new, PacketSortBag::handle);
-        registerPacket(PacketSwitchFlyingSwordMode.class, PacketSwitchFlyingSwordMode::toBytes, PacketSwitchFlyingSwordMode::new, PacketSwitchFlyingSwordMode::handle);
+        // 保留已删除的飞剑切换包编号，避免现有通道将新旧版本的后续包解码成不同类型。
+        packetId++;
         registerPacket(PacketToggleDomain.class, PacketToggleDomain::toBytes, PacketToggleDomain::new, PacketToggleDomain::handle);
         registerPacket(PacketUseTechnique.class, PacketUseTechnique::toBytes, PacketUseTechnique::new, PacketUseTechnique::handle);
         registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSync.class, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSync::toBytes, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSync::new, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSync::handle);

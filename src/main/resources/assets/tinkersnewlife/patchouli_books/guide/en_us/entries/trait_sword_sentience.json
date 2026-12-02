@@ -1,0 +1,15 @@
+{
+  "name": "Sword Sentience",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:echo_shard",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A Flying Sword ability with no displayed level, installed once. Costs one ability slot.$(br2)At a Tinker Station or Tinker Anvil, combine the sword with 1 Ghast Tear, 2 Eyes of Ender, 8 Amethyst Shards and 1 Echo Shard."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Once upgraded, right-click launches a sword that automatically pursues targets.$(br2)Only targets hostile toward the player or attacked by the player are acquired. This ability automatically replaces basic projectile behavior.$(br2)Can be installed alongside $(l:trait_sword_follow_heart)Sword Follows the Heart$() and $(l:trait_qi_control)Qi Sword Control$()."
+    }
+  ]
+}

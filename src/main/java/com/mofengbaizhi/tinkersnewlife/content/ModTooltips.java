@@ -94,17 +94,30 @@ public class ModTooltips {
         }
 
         if (stack.getItem() instanceof FlyingSwordItem) {
-            int mode = FlyingSwordItem.getMode(stack);
-            String modeKey = mode == 0 ?
-                "tooltip.tinkersnewlife.flying_sword.mode.normal" :
-                "tooltip.tinkersnewlife.flying_sword.mode.chase";
-            event.getToolTip().add(Component.translatable(modeKey).withStyle(ChatFormatting.GOLD));
-            // ⭐ §813：键位提示**实时读当前按键**（用户口径：改了快捷键，提示也跟着变 ✓）
-            //    —— 原来写死"按 R 键"，而实际绑定早就改成 Z 了 ✗（KeyBindings 里 Z 才是飞剑切换 ✓）
-            event.getToolTip().add(Component.translatable("tooltip.tinkersnewlife.flying_sword.switch_hint",
-                    com.mofengbaizhi.tinkersnewlife.client.input.KeyBindings.SWITCH_FLYING_SWORD_MODE.get()
-                            .getTranslatedKeyMessage())
-                .withStyle(ChatFormatting.GRAY));
+            ToolStack tool = ToolHelper.getToolStack(stack);
+            var tooltip = event.getToolTip();
+            var slotName = Component.translatable("curios.identifier.flying_sword");
+            if (tool == null || tool.isBroken()) {
+                tooltip.add(Component.translatable("tooltip.tinkersnewlife.flying_sword.slot", slotName)
+                        .withStyle(ChatFormatting.GRAY));
+                return;
+            }
+
+            String modeKey = FlyingSwordItem.getMode(stack) == 1
+                    ? "tooltip.tinkersnewlife.flying_sword.mode.chase"
+                    : "tooltip.tinkersnewlife.flying_sword.mode.normal";
+            tooltip.add(Component.translatable(modeKey).withStyle(ChatFormatting.GOLD));
+
+            String flightKey = ToolHelper.getActiveModifierLevel(tool, Modifiers.QI_CONTROL.getId()) > 0
+                    ? "tooltip.tinkersnewlife.flying_sword.flight.free"
+                    : "tooltip.tinkersnewlife.flying_sword.flight.guided";
+            tooltip.add(Component.translatable(flightKey, slotName).withStyle(ChatFormatting.GRAY));
+
+            int followUpLevel = com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation.level(stack);
+            if (followUpLevel > 0) {
+                tooltip.add(Component.translatable("tooltip.tinkersnewlife.flying_sword.follow_up", followUpLevel)
+                        .withStyle(ChatFormatting.GRAY));
+            }
             return;
         }
 

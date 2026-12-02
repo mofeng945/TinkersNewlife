@@ -1,11 +1,11 @@
 {
-  "name": "Qi Manipulation",
+  "name": "Qi Sword Control",
   "category": "tinkersnewlife:traits",
   "icon": "minecraft:nether_star",
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "A Flying Sword ability modifier with one level.$(br2)At a Tinker Station or Tinker Anvil, combine a Flying Sword with 1 Nether Star, 4 Phantom Membranes and 4 Ender Pearls. Requires one ability slot.$(br2)While equipped in the feet curio slot, the sword grants creative-style free flight. Double-tap jump to toggle flight, use movement controls to move horizontally, jump to ascend and sneak to descend.$(br2)An ordinary sword starts guided flight after holding jump for 0.5 seconds. Release jump to keep flying along your view direction, and sneak to end flight. Both modes retain the existing durability cost."
+      "text": "A Flying Sword ability with no displayed level, installed once.$(br2)At a Tinker Station or Tinker Anvil, combine the sword with 1 Nether Star, 4 Phantom Membranes and 4 Ender Pearls. Costs one ability slot.$(br2)Equip it in the dedicated Flying Sword curio slot for creative-style free flight. Double-tap jump to toggle flight, move to fly horizontally, jump to ascend and sneak to descend.$(br2)Basic sword riding starts after holding jump for 0.5 seconds, continues along your view after release, and ends when sneaking. Both forms of flight retain their durability cost."
     }
   ]
 }

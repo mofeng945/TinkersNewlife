@@ -24,13 +24,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Maintains session-scoped flight permission for the equipped feet sword. */
+/** Maintains session-scoped flight permission for the equipped flying sword. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class FlyingSwordCuriosHandler {
 
     private static int tickCounter = 0;
-    /** 飞剑所在的脚部饰品槽标识 */
-    private static final String FEET_SLOT = "feet";
+    /** 飞剑所在的飞剑饰品槽标识 */
+    public static final String SWORD_SLOT = "flying_sword";
 
     /** 旧版本写进**持久数据**的键（遗留：登录时清理 ✓） */
     private static final String LEGACY_ACTIVE = "flying_sword_active";
@@ -49,14 +49,14 @@ public class FlyingSwordCuriosHandler {
     }
 
     /**
-     * 飞剑是否<b>确实装备在脚部饰品位</b>（严格版）。
+     * 飞剑是否<b>确实装备在飞剑饰品位</b>（严格版）。
      * 不使用 {@code findFirstCurio}——它会无视槽位类型，是"飞行被错误开启"的根源。
      */
-    public static boolean hasFlyingSwordInFeet(Player player) {
+    public static boolean hasEquippedSword(Player player) {
         try {
             var curios = CuriosApi.getCuriosInventory(player).resolve();
             if (curios.isEmpty()) return false;
-            var handler = curios.get().getStacksHandler(FEET_SLOT);
+            var handler = curios.get().getStacksHandler(SWORD_SLOT);
             if (handler.isEmpty()) return false;
             var stacks = handler.get().getStacks();
             for (int i = 0; i < stacks.getSlots(); i++) {
@@ -69,12 +69,12 @@ public class FlyingSwordCuriosHandler {
         return false;
     }
 
-    /** 脚部槽位里的那把飞剑（没有则 EMPTY） */
-    private static ItemStack getFeetSword(Player player) {
+    /** 飞剑槽位里的那把飞剑（没有则 EMPTY） */
+    private static ItemStack getEquippedSword(Player player) {
         try {
             var curios = CuriosApi.getCuriosInventory(player).resolve();
             if (curios.isEmpty()) return ItemStack.EMPTY;
-            var handler = curios.get().getStacksHandler(FEET_SLOT);
+            var handler = curios.get().getStacksHandler(SWORD_SLOT);
             if (handler.isEmpty()) return ItemStack.EMPTY;
             var stacks = handler.get().getStacks();
             for (int i = 0; i < stacks.getSlots(); i++) {
@@ -86,20 +86,41 @@ public class FlyingSwordCuriosHandler {
         return ItemStack.EMPTY;
     }
 
-    /** 脚部槽里那把飞剑（客户端渲染层也要用，见 FlyingSwordFootRenderHandler） */
-    public static ItemStack feetSwordOf(Player player) {
-        return getFeetSword(player);
+    /** 飞剑槽里那把飞剑（客户端渲染层也要用，见 FlyingSwordFootRenderHandler） */
+    public static ItemStack equippedSwordOf(Player player) {
+        return getEquippedSword(player);
+    }
+
+    /** Move an old equipped sword when the new slot has space, preserving the actual stack. */
+    private static void migrateLegacySlot(Player player) {
+        var inventory = CuriosApi.getCuriosInventory(player).resolve();
+        if (inventory.isEmpty()) return;
+        var legacy = inventory.get().getStacksHandler("feet");
+        var current = inventory.get().getStacksHandler(SWORD_SLOT);
+        if (legacy.isEmpty() || current.isEmpty()) return;
+        var source = legacy.get().getStacks();
+        var destination = current.get().getStacks();
+        for (int slot = 0; slot < destination.getSlots(); slot++) {
+            if (!destination.getStackInSlot(slot).isEmpty()) continue;
+            for (int oldSlot = 0; oldSlot < source.getSlots(); oldSlot++) {
+                ItemStack stack = source.getStackInSlot(oldSlot);
+                if (!(stack.getItem() instanceof FlyingSwordItem)) continue;
+                source.setStackInSlot(oldSlot, ItemStack.EMPTY);
+                destination.setStackInSlot(slot, stack);
+                return;
+            }
+        }
     }
 
     public static boolean usesCreativeFlight(Player player) {
         if (player.isCreative() || player.isSpectator()) return true;
-        return ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(getFeetSword(player)),
+        return ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(getEquippedSword(player)),
                 Modifiers.QI_CONTROL.getId()) > 0;
     }
 
     /** Guided flight borrows vanilla's no-gravity permission only for its active session. */
     public static void updateFlightPermission(Player player) {
-        ItemStack sword = getFeetSword(player);
+        ItemStack sword = getEquippedSword(player);
         if (!sword.isEmpty() && !isFlyingSwordBroken(sword)
                 && (usesCreativeFlight(player) || FlyingSwordFlight.isActive(player))) {
             grantFlight(player);
@@ -122,7 +143,7 @@ public class FlyingSwordCuriosHandler {
         if (!player.getAbilities().mayfly) {
             player.getAbilities().mayfly = true;
             player.onUpdateAbilities();
-            TinkersNewlife.LOGGER.info("[飞剑] 授予飞行能力（脚部饰品）：玩家={}", player.getName().getString());
+            TinkersNewlife.LOGGER.info("[飞剑] 授予飞行能力（飞剑饰品）：玩家={}", player.getName().getString());
         }
     }
 
@@ -146,7 +167,7 @@ public class FlyingSwordCuriosHandler {
     public static void onCurioEquip(CurioEquipEvent event) {
         ItemStack stack = event.getStack();
         if (!(stack.getItem() instanceof FlyingSwordItem)) return;
-        if (!FEET_SLOT.equals(event.getSlotContext().identifier())) return;   // 只认脚部槽
+        if (!SWORD_SLOT.equals(event.getSlotContext().identifier())) return;   // 只认飞剑槽
 
         Player player = (Player) event.getEntity();
         if (player.level().isClientSide) return;
@@ -166,7 +187,7 @@ public class FlyingSwordCuriosHandler {
     public static void onCurioUnequip(CurioUnequipEvent event) {
         ItemStack stack = event.getStack();
         if (!(stack.getItem() instanceof FlyingSwordItem)) return;
-        if (!FEET_SLOT.equals(event.getSlotContext().identifier())) return;
+        if (!SWORD_SLOT.equals(event.getSlotContext().identifier())) return;
 
         Player player = (Player) event.getEntity();
         if (!player.level().isClientSide) {
@@ -182,8 +203,8 @@ public class FlyingSwordCuriosHandler {
         // 死亡复活后先清空遗留的飞行状态（避免 curios 重放 equip 造成状态错乱）
         clearFlyingState(player);
 
-        // 若脚部仍装备着未损坏的飞剑，重新授予飞行权限（不强制起飞 ✓）
-        ItemStack stack = getFeetSword(player);
+        // 若飞剑槽仍装备着未损坏的飞剑，重新授予飞行权限（不强制起飞 ✓）
+        ItemStack stack = getEquippedSword(player);
         if (stack.isEmpty() || isFlyingSwordBroken(stack)) return;
         updateFlightPermission(player);
         player.getAbilities().flying = false;
@@ -209,6 +230,7 @@ public class FlyingSwordCuriosHandler {
         // 脚部飞剑的渲染已改为客户端直接画（见 FlyingSwordFootRenderHandler），
         // 这里清掉旧存档可能残留的实体，免得和新渲染叠成两把 ✓
         removeFootEntity(player);
+        migrateLegacySlot(player);
     }
 
     /** 登出：丢掉会话表条目（下次登录重新按当次状态取快照 ✓） */
@@ -223,6 +245,7 @@ public class FlyingSwordCuriosHandler {
         if (event.phase != TickEvent.Phase.END) return;
         Player player = event.player;
         if (player.level().isClientSide) return;
+        if (player.tickCount % 20 == 0) migrateLegacySlot(player);
         if (player.isCreative()) return; // 创造性玩家不干预
 
         updateFlightPermission(player);
@@ -236,8 +259,8 @@ public class FlyingSwordCuriosHandler {
 
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             if (!player.isAlive() || !player.getAbilities().flying) continue;
-            // ⭐ 只有脚部饰品槽的飞剑才消耗耐久（手持的不消耗）
-            ItemStack stack = getFeetSword(player);
+            // ⭐ 只有飞剑饰品槽的飞剑才消耗耐久（手持的不消耗）
+            ItemStack stack = getEquippedSword(player);
             if (stack.isEmpty()) continue;
             if (isFlyingSwordBroken(stack)) {
                 clearFlyingState(player);

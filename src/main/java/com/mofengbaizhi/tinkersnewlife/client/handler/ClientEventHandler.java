@@ -16,11 +16,9 @@ import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordRenderer;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.YoYoRenderer;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import com.mofengbaizhi.tinkersnewlife.content.ModMenus;
-import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.QuantumBagModifier;
 import com.mofengbaizhi.tinkersnewlife.network.tools.PacketDragonStaffUse;
 import com.mofengbaizhi.tinkersnewlife.network.tools.PacketOpenBag;
-import com.mofengbaizhi.tinkersnewlife.network.tools.PacketSwitchFlyingSwordMode;
 import com.mofengbaizhi.tinkersnewlife.network.curse.PacketSwitchTechnique;
 import com.mofengbaizhi.tinkersnewlife.network.curse.PacketToggleDomain;
 import com.mofengbaizhi.tinkersnewlife.network.curse.PacketUseTechnique;
@@ -445,18 +443,6 @@ public class ClientEventHandler {
                 }
             }
             lastBagKeyDown = bagKeyDown;
-
-            if (KeyBindings.SWITCH_FLYING_SWORD_MODE.get().consumeClick()) {
-                ItemStack mainHand = player.getMainHandItem();
-                if (mainHand.getItem() instanceof FlyingSwordItem) {
-                    TinkersNewlife.CHANNEL.sendToServer(new PacketSwitchFlyingSwordMode(0));
-                } else {
-                    ItemStack offHand = player.getOffhandItem();
-                    if (offHand.getItem() instanceof FlyingSwordItem) {
-                        TinkersNewlife.CHANNEL.sendToServer(new PacketSwitchFlyingSwordMode(1));
-                    }
-                }
-            }
 
             // ✅ 坐杀搏徒：展开/关闭领域
             if (KeyBindings.TOGGLE_DOMAIN.get().consumeClick()) {

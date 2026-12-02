@@ -10,8 +10,7 @@ import javax.annotation.Nullable;
  * <b>§813 键位提示助手</b>：把「当前实际绑定的按键」取出来给提示文案用 ✓。
  *
  * <p>用户口径：「<b>我希望快捷键配置改变后键位工具提示也跟着变</b>」✓ —— 所以**任何**提示里
- * 需要写按键的地方，都不要再写死字母 ✗（本仓就踩过：飞剑切换键早就从 R 改成 Z，
- * 提示里却还写着"按 R 键切换模式" ✗），一律走这里 ✓。
+ * 需要写按键的地方，都不要再写死字母 ✗，一律走这里 ✓。
  *
  * <h2>⚠ 为什么不能直接引用 KeyMapping（重要）</h2>
  * {@code KeyMapping} / {@code KeyBindings} 都是<b>客户端类</b> ✗：从公共代码里直接引用，
@@ -32,7 +31,6 @@ public final class KeyHintHelper {
     public static final String REVERSE = "reverse";
     public static final String SWITCH_TECHNIQUE = "switch_technique";
     public static final String FORM = "form";
-    public static final String FLY_SWITCH = "fly_switch";
     public static final String DOMAIN = "domain";
     public static final String DRAGON_STAFF = "dragon_staff";
     public static final String OPEN_BAG = "open_bag";

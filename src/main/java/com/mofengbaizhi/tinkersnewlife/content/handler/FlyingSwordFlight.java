@@ -33,7 +33,7 @@ public final class FlyingSwordFlight {
     public static boolean canRide(Player player) {
         if (!player.isAlive() || player.isSpectator() || player.isPassenger() || player.isSleeping()
                 || player.isFallFlying() || player.isSwimming()) return false;
-        var tool = ToolHelper.getToolStack(FlyingSwordCuriosHandler.feetSwordOf(player));
+        var tool = ToolHelper.getToolStack(FlyingSwordCuriosHandler.equippedSwordOf(player));
         return tool != null && !tool.isBroken();
     }
 

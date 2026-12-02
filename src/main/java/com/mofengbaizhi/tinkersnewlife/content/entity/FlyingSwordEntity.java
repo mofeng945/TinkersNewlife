@@ -2,6 +2,9 @@ package com.mofengbaizhi.tinkersnewlife.content.entity;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFollowUp;
+import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
+import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordTargets;
+import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -31,6 +34,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public class FlyingSwordEntity extends Projectile {
+    /** Keeps automated sword damage out of the owner's deliberate attack marks. */
+    public static final ThreadLocal<Boolean> DEALING_DAMAGE = ThreadLocal.withInitial(() -> false);
 
     private static final EntityDataAccessor<Float> DAMAGE =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.FLOAT);
@@ -44,6 +49,10 @@ public class FlyingSwordEntity extends Projectile {
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> FOLLOW_UP_OWNER =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> PHANTOM_INDEX =
+            SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> FORMATION_COUNT =
+            SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.INT);
 
     private boolean returning = false;
     private Vec3 startPos;
@@ -107,6 +116,8 @@ public class FlyingSwordEntity extends Projectile {
         this.getEntityData().define(IS_CHASE_MODE, false);
         this.getEntityData().define(TARGET_UUID, "");
         this.getEntityData().define(FOLLOW_UP_OWNER, "");
+        this.getEntityData().define(PHANTOM_INDEX, 0);
+        this.getEntityData().define(FORMATION_COUNT, 2);
     }
 
     public void setDamage(float damage) { this.getEntityData().set(DAMAGE, damage); }
@@ -127,6 +138,14 @@ public class FlyingSwordEntity extends Projectile {
         return player.getUUID().toString().equals(this.getEntityData().get(FOLLOW_UP_OWNER));
     }
 
+    public int getPhantomIndex() { return this.getEntityData().get(PHANTOM_INDEX); }
+    public int getFormationCount() { return this.getEntityData().get(FORMATION_COUNT); }
+
+    public void setFollowUpFormation(int phantom, int count) {
+        this.getEntityData().set(PHANTOM_INDEX, Math.max(0, Math.min(FlyingSwordFormation.MAX_LEVEL - 1, phantom)));
+        this.getEntityData().set(FORMATION_COUNT, Math.max(2, Math.min(FlyingSwordFormation.MAX_LEVEL + 1, count)));
+    }
+
     public void setFollowUpTarget(LivingEntity target) {
         if (getOwner() == null) return;
         this.getEntityData().set(FOLLOW_UP_OWNER, getOwner().getUUID().toString());
@@ -144,7 +163,7 @@ public class FlyingSwordEntity extends Projectile {
 
     public void findAndSetTarget() {
         if (this.level().isClientSide) return;
-        LivingEntity owner = (LivingEntity) this.getOwner();
+        Player owner = this.getOwner() instanceof Player player ? player : null;
         if (owner == null) return;
 
         double searchRange = 32.0;
@@ -154,10 +173,14 @@ public class FlyingSwordEntity extends Projectile {
         );
 
         List<LivingEntity> enemies = this.level().getEntitiesOfClass(LivingEntity.class, searchBox,
-                e -> e != owner && e.isAlive() && e.isAttackable() && !(e instanceof Player)
-                        && !isOwnedBy(e, owner));
+                e -> FlyingSwordTargets.canPursue(owner, e));
 
-        if (enemies.isEmpty()) return;
+        if (enemies.isEmpty()) {
+            this.target = null;
+            this.setTargetUUID("");
+            this.guidance.reset();
+            return;
+        }
         enemies.sort(Comparator.comparingDouble(e -> e.distanceTo(owner)));
         this.target = enemies.get(0);
         this.setTargetUUID(this.target.getUUID().toString());
@@ -212,14 +235,16 @@ public class FlyingSwordEntity extends Projectile {
         LivingEntity owner = (LivingEntity) this.getOwner();
 
         if (isFollowUp()) {
-            if (!(owner instanceof Player player) || !FlyingSwordFollowUp.canContinue(player, getItemStack())) {
+            if (!(owner instanceof Player player)
+                    || !FlyingSwordFollowUp.canContinue(player, getItemStack(), getPhantomIndex())) {
                 discard();
                 return;
             }
             if (returning) tickNormalMode(owner);
             else tickFollowUp(player);
-        } else if (isChaseMode()) {
-            tickChaseMode(owner);
+        } else if (isChaseMode() && !returning) {
+            if (FlyingSwordItem.getMode(getItemStack()) == 1) tickChaseMode(owner);
+            else startReturn();
         } else {
             tickNormalMode(owner);
         }
@@ -242,7 +267,8 @@ public class FlyingSwordEntity extends Projectile {
                 backward = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
                 setLaunchDirection(backward);
             }
-            Vec3 next = FlyingSwordFollowUp.launchPosition(owner, backward, chaseTicks);
+            Vec3 next = FlyingSwordFollowUp.launchPosition(owner, backward, chaseTicks,
+                    getPhantomIndex(), getFormationCount());
             setDeltaMovement(next.subtract(position()));
             setPos(next);
             guidance.reset();
@@ -253,8 +279,8 @@ public class FlyingSwordEntity extends Projectile {
         Vec3 safeVelocity = FlyingSwordFollowUp.avoidOwner(owner, position(), velocity);
         boolean contact = guidance.hitTest(position(), targetPos, hitRadiusFor(target));
         if (safeVelocity != velocity) {
+            // The swept contact belongs to the already completed, body-safe segment.
             guidance.reset();
-            contact = false;
         }
         setDeltaMovement(safeVelocity);
         setPos(position().add(safeVelocity));
@@ -300,6 +326,10 @@ public class FlyingSwordEntity extends Projectile {
         }
 
         attackNearbyEntities(owner);
+        if (this.hitCount > 0) {
+            startReturn();
+            return;
+        }
 
         if (!this.level().getBlockState(this.blockPosition()).isAir()) {
             this.returning = true;
@@ -321,7 +351,7 @@ public class FlyingSwordEntity extends Projectile {
         }
 
         LivingEntity target = getTarget();
-        if (target == null || !target.isAlive() || isOwnedBy(target, owner)) {
+        if (!(owner instanceof Player player) || target == null || !FlyingSwordTargets.canPursue(player, target)) {
             findAndSetTarget();
             target = getTarget();
             if (target == null) {
@@ -385,7 +415,7 @@ public class FlyingSwordEntity extends Projectile {
                 e -> e instanceof LivingEntity && e != owner && e.isAlive())) {
             if (this.getBoundingBox().intersects(target.getBoundingBox())) {
                 if (target instanceof LivingEntity living) {
-                    if (isOwnedBy(living, owner)) continue;
+                    if (!(owner instanceof Player player) || !FlyingSwordTargets.canAttack(player, living)) continue;
                     attackEntity(owner, living);
                     break;
                 }
@@ -396,7 +426,13 @@ public class FlyingSwordEntity extends Projectile {
     private void attackEntity(LivingEntity owner, LivingEntity target) {
         float damage = this.getDamage();
         DamageSource source = this.damageSources().playerAttack((Player) owner);
-        target.hurt(source, damage);
+        boolean previousSwordDamage = DEALING_DAMAGE.get();
+        DEALING_DAMAGE.set(true);
+        try {
+            target.hurt(source, damage);
+        } finally {
+            DEALING_DAMAGE.set(previousSwordDamage);
+        }
         target.invulnerableTime = 0;
         this.hitCount++;
         this.setHitCount(this.hitCount);
@@ -426,8 +462,7 @@ public class FlyingSwordEntity extends Projectile {
     private void retargetAfterAttack(LivingEntity owner, LivingEntity current) {
         AABB box = this.getBoundingBox().inflate(RETARGET_RANGE);
         List<LivingEntity> others = this.level().getEntitiesOfClass(LivingEntity.class, box,
-                e -> e != owner && e != current && e.isAlive() && e.isAttackable()
-                        && !(e instanceof Player) && !isOwnedBy(e, owner));
+                e -> e != current && owner instanceof Player player && FlyingSwordTargets.canPursue(player, e));
         if (others.isEmpty()) return;   // 16 格内没有其他目标 → 继续攻击原目标
         others.sort(Comparator.comparingDouble(this::distanceToSqr));
         LivingEntity next = others.get(0);
@@ -454,6 +489,11 @@ public class FlyingSwordEntity extends Projectile {
         }
         this.setHitCount(tag.getInt("FlyingHitCount"));
         this.setChaseMode(tag.getBoolean("FlyingChaseMode"));
+        this.setFollowUpFormation(tag.getInt("FlyingPhantomIndex"),
+                tag.contains("FlyingFormationCount") ? tag.getInt("FlyingFormationCount") : 2);
+        this.returning = tag.getBoolean("FlyingReturning");
+        this.chaseTicks = Math.max(0, tag.getInt("FlyingChaseAge"));
+        this.returnTicks = Math.max(0, tag.getInt("FlyingReturnAge"));
         this.getEntityData().set(FOLLOW_UP_OWNER, tag.getString("FlyingFollowUpOwner"));
         if (isFollowUp()) {
             this.returning = tag.getBoolean("FlyingFollowUpReturning") || this.hitCount > 0;
@@ -496,11 +536,16 @@ public class FlyingSwordEntity extends Projectile {
         }
         tag.putInt("FlyingHitCount", this.getHitCount());
         tag.putBoolean("FlyingChaseMode", this.isChaseMode());
+        tag.putBoolean("FlyingReturning", this.returning);
+        tag.putInt("FlyingChaseAge", this.chaseTicks);
+        tag.putInt("FlyingReturnAge", this.returnTicks);
         if (isFollowUp()) {
             tag.putString("FlyingFollowUpOwner", this.getEntityData().get(FOLLOW_UP_OWNER));
             tag.putBoolean("FlyingFollowUpReturning", this.returning);
             tag.putInt("FlyingFollowUpAge", this.chaseTicks);
             tag.putInt("FlyingFollowUpReturnAge", this.returnTicks);
+            tag.putInt("FlyingPhantomIndex", getPhantomIndex());
+            tag.putInt("FlyingFormationCount", getFormationCount());
         }
         if (!this.getTargetUUID().isEmpty()) {
             tag.putString("FlyingTargetUUID", this.getTargetUUID());

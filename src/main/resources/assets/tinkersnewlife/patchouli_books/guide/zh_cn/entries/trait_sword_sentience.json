@@ -1,0 +1,15 @@
+{
+  "name": "剑器有灵",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:echo_shard",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "飞剑专用能力强化，无等级，仅能安装一次，消耗一个能力槽。$(br2)在工匠站或工匠砧中放入飞剑、恶魂之泪 ×1、末影之眼 ×2、紫水晶碎片 ×8、回响碎片 ×1。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "强化后，右键发射的飞剑会自动追击目标。$(br2)索敌仅限对玩家怀有仇恨的目标，以及玩家攻击的目标。剑器有灵自动替换基础投射行为。$(br2)可与$(l:trait_sword_follow_heart)剑随心动$()和$(l:trait_qi_control)以气御剑$()共同安装。"
+    }
+  ]
+}

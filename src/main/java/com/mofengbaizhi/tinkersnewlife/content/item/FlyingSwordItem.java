@@ -2,6 +2,8 @@ package com.mofengbaizhi.tinkersnewlife.content.item;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordEntity;
+import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
+import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -57,9 +59,6 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
     private static final ModifierId UNBREAKABLE_MODIFIER =
             new ModifierId(new ResourceLocation("tconstruct", "unbreakable"));
 
-    public static final ResourceLocation MODE_KEY =
-            new ResourceLocation(TinkersNewlife.MOD_ID, "flying_sword_mode");
-
     /** 发射冷却键（工具持久数据，每把飞剑独立）：记录上次发射的世界 tick */
     private static final ResourceLocation KEY_LAST_FIRE =
             new ResourceLocation(TinkersNewlife.MOD_ID, "flying_sword_last_fire");
@@ -99,7 +98,7 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
                 // 达到上限时直接拒绝发射（不消耗耐久、也不进入冷却）。
                 int activeSwords = level.getEntitiesOfClass(FlyingSwordEntity.class,
                         player.getBoundingBox().inflate(96.0),
-                        e -> e.isAlive() && e.getOwner() != null && player.getUUID().equals(e.getOwner().getUUID())
+                        e -> e.isAlive() && !e.isFollowUp() && e.getOwner() != null && player.getUUID().equals(e.getOwner().getUUID())
                 ).size();
                 if (activeSwords >= MAX_ACTIVE_SWORDS) {
                     player.displayClientMessage(Component.translatable(
@@ -129,9 +128,7 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
                     actualCost = 20;
                 }
 
-                ToolDataNBT persistentData = tool.getPersistentData();
-                int mode = persistentData.getInt(MODE_KEY);
-                boolean isChaseMode = mode == 1;
+                boolean isChaseMode = getMode(stack) == 1;
 
                 float mainDamage = tool.getStats().get(ToolStats.ATTACK_DAMAGE);
                 float projectileDamage = mainDamage * 0.6f;
@@ -216,13 +213,13 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
         // ✅ 使用 ToolHelper 安全获取
         ToolStack tool = ToolHelper.getToolStack(stack);
         if (tool == null) return 0;
-        return tool.getPersistentData().getInt(MODE_KEY);
+        return ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_SENTIENCE.getId()) > 0 ? 1 : 0;
     }
 
     // ---- ICurioItem ----
     @Override
     public boolean canEquip(SlotContext context, ItemStack stack) {
-        return "feet".equals(context.identifier());
+        return FlyingSwordCuriosHandler.SWORD_SLOT.equals(context.identifier());
     }
 
     @Override

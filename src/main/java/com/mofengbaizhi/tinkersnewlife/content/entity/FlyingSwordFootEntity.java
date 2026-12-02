@@ -87,7 +87,7 @@ public class FlyingSwordFootEntity extends Entity {
         // 检查飞剑是否仍**装备在脚部饰品位**（严格判定：手持 / 其他饰品槽都不算）
         boolean hasFlyingSword =
                 com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler
-                        .hasFlyingSwordInFeet(owner);
+                        .hasEquippedSword(owner);
         if (!hasFlyingSword) {
             this.discard();
             return;

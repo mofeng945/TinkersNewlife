@@ -238,11 +238,22 @@ public class Modifiers {
     public static final StaticModifier<ModularStaffModifier> MODULAR_STAFF_MODIFIER =
         MODIFIERS.register("modular_staff", ModularStaffModifier::new);
 
+    /** Flight and sentience are single-install abilities with no displayed level. */
+    private static final class FlyingSwordAbilityModifier extends Modifier {
+        @Override
+        public net.minecraft.network.chat.Component getDisplayName(int level) {
+            return getDisplayName();
+        }
+    }
+
     public static final StaticModifier<Modifier> QI_CONTROL =
-        MODIFIERS.register("qi_control", Modifier::new);
+        MODIFIERS.register("qi_control", FlyingSwordAbilityModifier::new);
 
     public static final StaticModifier<Modifier> SWORD_FOLLOW_HEART =
         MODIFIERS.register("sword_follow_heart", Modifier::new);
+
+    public static final StaticModifier<Modifier> SWORD_SENTIENCE =
+        MODIFIERS.register("sword_sentience", FlyingSwordAbilityModifier::new);
 
     public static final StaticModifier<FlyingSwordTrait> FLYING_SWORD =
         MODIFIERS.register("flying_sword", FlyingSwordTrait::new);

@@ -1,9 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordEntity;
-import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,9 +16,10 @@ import net.minecraftforge.fml.common.Mod;
 import slimeknights.tconstruct.library.tools.helper.ToolDamageUtil;
 import slimeknights.tconstruct.library.tools.stat.ToolStats;
 
+import java.util.ArrayList;
 import java.util.UUID;
 
-/** Server-authoritative, single-strike sortie of the sword in the feet curio slot. */
+/** Each equipped sword's phantoms share one server-authoritative attack and return cycle. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
 public final class FlyingSwordFollowUp {
     private static final ResourceLocation SWORD_ID = TinkersNewlife.prefix("heart_sword_id");
@@ -36,65 +35,66 @@ public final class FlyingSwordFollowUp {
     public static void attack(AttackEntityEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || isFlying(player)
                 || player.isSpectator() || !player.isAlive()
-                || !(event.getTarget() instanceof LivingEntity target) || !target.isAlive()
-                || !target.isAttackable() || target == player || player.isAlliedTo(target)
-                || com.mofengbaizhi.tinkersnewlife.content.entity.PuppetUtil.isAllyOf(target, player)
-                || (target instanceof Player other && !player.canHarmPlayer(other))) return;
-        ItemStack stack = FlyingSwordCuriosHandler.feetSwordOf(player);
-        var tool = ToolHelper.getToolStack(stack);
-        if (ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_FOLLOW_HEART.getId()) <= 0) return;
+                || !(event.getTarget() instanceof LivingEntity target)
+                || !FlyingSwordTargets.canAttack(player, target)) return;
+        ItemStack stack = FlyingSwordCuriosHandler.equippedSwordOf(player);
+        int level = FlyingSwordFormation.level(stack);
+        if (level <= 0) return;
         var active = player.level().getEntitiesOfClass(FlyingSwordEntity.class,
-                player.getBoundingBox().inflate(96), sword -> sword.isAlive() && player.equals(sword.getOwner()));
-        if (active.size() >= FlyingSwordItem.MAX_ACTIVE_SWORDS
-                || active.stream().anyMatch(sword -> sword.isFollowUpFor(player))) return;
-
+                player.getBoundingBox().inflate(96), sword -> sword.isAlive() && sword.isFollowUpFor(player));
+        if (!active.isEmpty()) return;
+        var tool = ToolHelper.getToolStack(stack);
         if (tool.getPersistentData().getString(SWORD_ID).isEmpty()) {
             tool.getPersistentData().putString(SWORD_ID, UUID.randomUUID().toString());
         }
-        // A fresh token also invalidates an earlier sortie left in an unloaded or distant chunk.
+        // A fresh group token invalidates an older cycle restored from a distant/unloaded chunk.
         tool.getPersistentData().putString(SORTIE_ID, UUID.randomUUID().toString());
         tool.updateStack(stack);
         float damage = tool.getStats().get(ToolStats.ATTACK_DAMAGE) * .6f;
-        var sword = new FlyingSwordEntity(player.level(), player, damage, stack);
-        // Match the idle sword's back position so the visible sword leaves its attachment.
         double yaw = Math.toRadians(player.yBodyRot);
-        double hover = Math.sin(player.level().getGameTime() * .12) * .10;
-        sword.setPos(player.getX() + Math.sin(yaw) * .62, player.getY() + .98 + hover,
-                player.getZ() - Math.cos(yaw) * .62);
         Vec3 backward = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
-        sword.setLaunchDirection(backward);
-        sword.setFollowUpTarget(target);
-        sword.setDeltaMovement(launchPosition(player, backward, 1).subtract(sword.position()));
-        if (player.level().addFreshEntity(sword)) {
-            ToolDamageUtil.damage(tool, 1, player, stack);
-            tool.updateStack(stack);
-            // Publish the post-cost stack as well, including broken state and modifier absorption.
-            sword.setItemStack(stack);
+        var launched = new ArrayList<FlyingSwordEntity>();
+        for (int phantom = 0; phantom < level && !tool.isBroken(); phantom++) {
+            var sword = new FlyingSwordEntity(player.level(), player, damage, stack);
+            sword.setFollowUpFormation(phantom, level + 1);
+            sword.setPos(launchPosition(player, backward, 0, phantom, level + 1));
+            sword.setLaunchDirection(backward);
+            sword.setFollowUpTarget(target);
+            sword.setDeltaMovement(launchPosition(player, backward, 1, phantom, level + 1).subtract(sword.position()));
+            if (player.level().addFreshEntity(sword)) {
+                ToolDamageUtil.damage(tool, 1, player, stack);
+                tool.updateStack(stack);
+                launched.add(sword);
+            }
         }
+        // Every phantom carries the final real stack, including modifier absorption and broken state.
+        for (var sword : launched) sword.setItemStack(stack);
     }
 
-    public static boolean canContinue(Player player, ItemStack launched) {
+    public static boolean canContinue(Player player, ItemStack launched, int phantom) {
         if (isFlying(player)) return false;
-        var equipped = ToolHelper.getToolStack(FlyingSwordCuriosHandler.feetSwordOf(player));
+        ItemStack stack = FlyingSwordCuriosHandler.equippedSwordOf(player);
+        var equipped = ToolHelper.getToolStack(stack);
         var original = ToolHelper.getToolStack(launched);
-        return original != null
-                && ToolHelper.getActiveModifierLevel(equipped, Modifiers.SWORD_FOLLOW_HEART.getId()) > 0
+        return original != null && phantom >= 0 && phantom < FlyingSwordFormation.level(stack)
                 && !original.getPersistentData().getString(SWORD_ID).isEmpty()
                 && original.getPersistentData().getString(SWORD_ID).equals(equipped.getPersistentData().getString(SWORD_ID))
                 && !original.getPersistentData().getString(SORTIE_ID).isEmpty()
                 && original.getPersistentData().getString(SORTIE_ID).equals(equipped.getPersistentData().getString(SORTIE_ID));
     }
 
-    /** Rise behind the shoulders, then cross above the head before target guidance begins. */
-    public static Vec3 launchPosition(Player owner, Vec3 backward, int age) {
+    /** Rise behind the shoulders, retaining fan spacing, then cross above the head. */
+    public static Vec3 launchPosition(Player owner, Vec3 backward, int age, int phantom, int count) {
         double rise = Math.max(0, Math.min(1, age / 5.0));
         rise = rise * rise * (3 - 2 * rise);
         double advance = Math.max(0, Math.min(1, (age - 5) / 6.0));
         advance = advance * advance * (3 - 2 * advance);
-        double distance = .62 + .43 * rise - 2.55 * advance;
-        double hover = Math.sin((owner.level().getGameTime() - age) * .12) * .10;
-        double height = (.98 + hover) * (1 - rise) + (owner.getBbHeight() + .85) * rise;
-        return owner.position().add(backward.scale(distance)).add(0, height, 0);
+        Vec3 offset = FlyingSwordFormation.offset(FlyingSwordFormation.phantomIndex(phantom, count - 1),
+                count, owner.level().getGameTime() - age);
+        double distance = -offset.z + .43 * rise - 2.55 * advance;
+        double height = offset.y * (1 - rise) + (owner.getBbHeight() + .85) * rise;
+        Vec3 right = new Vec3(-backward.z, 0, backward.x);
+        return owner.position().add(backward.scale(distance)).add(right.scale(offset.x)).add(0, height, 0);
     }
 
     public static Vec3 avoidOwner(Player owner, Vec3 position, Vec3 velocity) {

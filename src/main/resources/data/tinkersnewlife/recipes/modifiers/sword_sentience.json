@@ -1,0 +1,30 @@
+{
+  "type": "tconstruct:modifier",
+  "allow_crystal": false,
+  "inputs": [
+    {
+      "item": "minecraft:ghast_tear"
+    },
+    {
+      "item": "minecraft:ender_eye",
+      "amount_needed": 2
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "amount_needed": 8
+    },
+    {
+      "item": "minecraft:echo_shard"
+    }
+  ],
+  "level": {
+    "max": 1
+  },
+  "result": "tinkersnewlife:sword_sentience",
+  "slots": {
+    "abilities": 1
+  },
+  "tools": {
+    "item": "tinkersnewlife:flying_sword"
+  }
+}

@@ -7,15 +7,15 @@
                   {
                       "type":  "patchouli:spotlight",
                       "item":  "tinkersnewlife:flying_sword",
-                      "text":  "$(bold)Flying Sword$()$(br2)Obtaining: get a guaranteed Ancient Cultivation Manual Fragment from the first unopened Bastion Remnant chest you open and right-click to read and consume it. Once unlocked for your player, craft it at the $(bold)Tinker Station or Tinker Anvil$() — combining parts such as a Broad Sword Blade + a Tough Handle.$(br2)Features: a blade forged with Tinkers' Construct for sword-riding flight.$(li)$(bold)right-click to launch$() the flying sword; it automatically returns after striking an enemy$(li)equipping it in the $(bold)feet curio slot$() (Curios) grants $(bold)flight$()$(li)press the bound key to switch between $(bold)Normal / Tracking$() modes"
+                      "text":  "$(bold)Flying Sword$()$(br2)Obtain a guaranteed Ancient Cultivation Manual Fragment from your first unopened Bastion Remnant chest. Right-click to read and consume it, permanently unlocking crafting at a $(bold)Tinker Station or Tinker Anvil$() with Broad Blades and handles.$(br2)$(li)Right-click to launch. The sword returns after hitting.$(li)Equip it in the dedicated $(bold)Flying Sword curio slot$(), with one slot per player.$(li)$(l:trait_sword_sentience)Sword Sentience$() enables automatic pursuit when launched."
                   },
                   {
                       "type":  "patchouli:text",
-                      "text":  "$(bold)Tracking Mode$(): the launched sword automatically locks onto and attacks nearby enemies — the go-to mode for clearing mobs at range.$(br2)The Flying Sword is the only weapon that combines ranged attacks with aerial mobility, making it very handy for exploring high-altitude ruins (such as the Yellow Robe event)."
+                      "text":  "$(bold)Pursuit and Follow-up Attacks$()$(br2)$(l:trait_sword_sentience)Sword Sentience$() makes launched swords automatically pursue targets. Only targets hostile toward you or attacked by you are acquired.$(br2)$(l:trait_sword_follow_heart)Sword Follows the Heart$() has five levels. While equipped and outside flight, it triggers melee follow-ups. Each level adds one attack and one phantom sword. Level I costs one ability slot. Each later level costs one upgrade slot."
                   },
                   {
                       "type": "patchouli:text",
-                      "text": "$(bold)Sword Riding$()$(br2)Equip the sword in the feet curio slot and hold jump for 0.5 seconds to take off. After releasing jump, keep flying along your view direction at 12 blocks per second. Look up or down to climb or descend, turn to steer, and sneak to end flight.$(br2)The sword grows to 1.25 times its original size before sliding under your feet. Its tip follows your view pitch during flight.$(br2)Apply $(l:trait_qi_control)Qi Manipulation$() to use creative-style free flight."
+                      "text": "$(bold)Sword Riding$()$(br2)Equip it in the Flying Sword curio slot and hold jump for 0.5 seconds to take off. After releasing jump, continue along your view at 12 blocks per second. Look up or down to climb or descend, turn to steer, and sneak to end flight.$(br2)The sword grows to 1.25 times its original size before sliding under your feet. Its tip follows your view pitch.$(br2)Apply $(l:trait_qi_control)Qi Sword Control$() for creative-style free flight."
                   }
               ]
 }
