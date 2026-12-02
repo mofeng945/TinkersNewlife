@@ -299,7 +299,9 @@ public class DreadsteelSlashEntity extends Projectile {
         Entity target = result.getEntity();
         if (target == null) return;
         Entity owner = this.getOwner();
-        if (owner != null && target == owner) return;
+        UUID attackerId = owner != null ? owner.getUUID() : getOwnerUUID();
+        if (target.getUUID().equals(attackerId) || com.mofengbaizhi.tinkersnewlife.content.handler.DragonStaffHandler
+                .isProtectedFromOwner(target, attackerId)) return;
         UUID targetUUID = target.getUUID();
         if (hitEntities.contains(targetUUID)) return;
         if (target instanceof LivingEntity living) {

@@ -1153,18 +1153,21 @@ public class DragonStaffHandler {
         server.sendParticles(ParticleTypes.HAPPY_VILLAGER, pos.x, pos.y, pos.z, 20, 0.5, 0.5, 0.5, 0.1);
     }
 
-    /** A recorded dragon cannot be damaged by its owner, regardless of damage type or delivery method. */
+    /** Protect tamed dragons from damage attributed to their owner. */
+    public static boolean isProtectedFromOwner(Entity target, @Nullable UUID attacker) {
+        return attacker != null && target instanceof TamableAnimal dragon && dragon.isTame()
+                && attacker.equals(dragon.getOwnerUUID()) && isDragon(dragon);
+    }
+
     @SubscribeEvent
     public static void protectOwnerDragon(LivingAttackEvent event) {
-        if (!(event.getEntity() instanceof TamableAnimal dragon) || !isDragon(dragon)
-                || !dragon.isTame() || dragon.getOwnerUUID() == null) return;
-        Entity source = event.getSource().getEntity();
-        Entity direct = event.getSource().getDirectEntity();
-        UUID owner = dragon.getOwnerUUID();
-        boolean fromOwner = source != null && owner.equals(source.getUUID());
-        boolean fromOwnedProjectile = direct instanceof net.minecraft.world.entity.projectile.Projectile projectile
-                && owner.equals(projectile.getOwner() == null ? null : projectile.getOwner().getUUID());
-        if (fromOwner || fromOwnedProjectile) event.setCanceled(true);
+        Entity attacker = event.getSource().getEntity();
+        if (event.getSource().getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile
+                && isProtectedFromOwner(event.getEntity(), projectile.getOwner() == null ? null : projectile.getOwner().getUUID())) {
+            event.setCanceled(true);
+        } else if (attacker != null && isProtectedFromOwner(event.getEntity(), attacker.getUUID())) {
+            event.setCanceled(true);
+        }
     }
 
     // ---------- 龙识别与死亡状态 ----------

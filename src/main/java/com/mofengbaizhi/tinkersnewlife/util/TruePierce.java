@@ -616,6 +616,8 @@ public final class TruePierce {
         }
         if (target == null || damage <= 0.0F) return 0.0F;
         if (target.level().isClientSide || target.isRemoved()) return 0.0F;
+        if (attacker != null && com.mofengbaizhi.tinkersnewlife.content.handler.DragonStaffHandler
+                .isProtectedFromOwner(target, attacker.getUUID())) return 0.0F;
         if (target instanceof net.minecraft.server.level.ServerPlayer p && com.mofengbaizhi.tinkersnewlife.content.modifier.SandSeaHunterModifier.burrowed(p)) return 0.0F;
         if (target instanceof net.minecraft.server.level.ServerPlayer player && MomoMercy.boss(attacker))
             damage *= MomoMercy.multiplier(player);
