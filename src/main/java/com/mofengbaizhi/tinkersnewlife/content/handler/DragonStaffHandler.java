@@ -444,7 +444,7 @@ public class DragonStaffHandler {
         RECALLS.put(player.getUUID(), new PendingRecall(player.getMainHandItem(), level, dragon.getUUID(), level.getGameTime() + RECALL_TICKS));
         player.getCooldowns().addCooldown(player.getMainHandItem().getItem(), RECALL_TICKS);
         DragonStaffAction.send(player, hasEnhancedEffects(tool) ? DragonStaffAction.PRISMATIC_RECALL : DragonStaffAction.RECALL, dragon.position(),
-                Math.max(1, dragon.getBbWidth() * .75f), RECALL_TICKS, dragon.getId());
+                DragonStaffCircleBounds.radius(dragon), RECALL_TICKS, dragon.getId());
     }
 
     @SubscribeEvent
@@ -662,6 +662,7 @@ public class DragonStaffHandler {
                     spawnPos = player.blockPosition().above(2);
                 }
                 dragon.setPos(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5);
+                dragon.refreshDimensions();
                 if (dragon instanceof LivingEntity livingDragon) {
                     com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.stripReleaseBonus(livingDragon);
                      float healthRatio = livingDragon.getHealth() / Math.max(1f, livingDragon.getMaxHealth());
@@ -695,7 +696,7 @@ public class DragonStaffHandler {
                 tool.updateStack(player.getMainHandItem());
                 player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.released"), true);
                 DragonStaffAction.send(player, hasEnhancedEffects(tool) ? DragonStaffAction.PRISMATIC_RELEASE : DragonStaffAction.RELEASE, dragon.position(),
-                        Math.max(1f, dragon.getBbWidth() * .75f), RECALL_TICKS, dragon.getId());
+                        DragonStaffCircleBounds.radius(dragon), RECALL_TICKS, dragon.getId());
                 return;
             }
         }

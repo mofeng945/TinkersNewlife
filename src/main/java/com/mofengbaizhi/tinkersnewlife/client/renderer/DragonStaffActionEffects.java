@@ -11,8 +11,11 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.HumanoidArm;
@@ -54,6 +57,12 @@ public final class DragonStaffActionEffects {
                     .setDepthTestState(RenderStateAccess.LEQUAL_DEPTH_TEST)
                     .setWriteMaskState(RenderStateAccess.COLOR_WRITE)
                     .createCompositeState(false));
+    private static final double HEXAGRAM_TIP_SCALE = .72;
+    private static final double HEXAGRAM_NOTCH = 1 / Math.sqrt(3);
+    private static final RenderType FLOOR_SKY = floorLayer("sky", "textures/environment/end_sky.png",
+            RenderStateAccess.TRANSLUCENT_TRANSPARENCY);
+    private static final RenderType FLOOR_STARS = floorLayer("stars", "textures/entity/end_portal.png",
+            RenderStateAccess.LIGHTNING_TRANSPARENCY);
     private static final Deque<Effect> EFFECTS = new ArrayDeque<>();
     private static final Map<Integer, Vec3> WORLD_HEADS = new HashMap<>();
     private static HeadSample handHead;
@@ -207,7 +216,6 @@ public final class DragonStaffActionEffects {
             if (location.distanceToSqr(camera) > range * range) continue;
             float progress = Mth.clamp((tick - effect.startTick() + event.getPartialTick()) / effect.duration(), 0f, 1f);
             if (progress >= 1f) continue;
-            VertexConsumer vertices = buffers.getBuffer(bite ? BITE_LIGHT : LIGHT);
             poses.pushPose();
             try {
                 Vec3 offset = location.subtract(camera);
@@ -215,12 +223,19 @@ public final class DragonStaffActionEffects {
                 Matrix4f pose = poses.last().pose();
                 if (bite) {
                     poses.mulPose(Axis.YP.rotation(effect.yaw()));
-                    bite(vertices, poses, effect.radius(), progress, effect.biteColor());
+                    bite(buffers.getBuffer(BITE_LIGHT), poses, effect.radius(), progress, effect.biteColor());
                 } else if (effect.action() == DragonStaffAction.STOMP) {
-                    release(vertices, pose, effect.radius(), progress);
+                    release(buffers.getBuffer(LIGHT), pose, effect.radius(), progress);
                 } else {
-                    // Preserve the established spell circle and scale animation for both transitions.
-                    recall(vertices, pose, effect.radius(), progress);
+                    RecallCircle circle = RecallCircle.at(effect.radius(), progress);
+                    if (circle.alpha() > 0) {
+                        starFloor(buffers.getBuffer(FLOOR_SKY), pose, circle, 0, 0x9ca6fb, .04 + progress * .045);
+                        buffers.endBatch(FLOOR_SKY);
+                        starFloor(buffers.getBuffer(FLOOR_STARS), pose, circle, .002, 0xafbfff, -.08 + progress * .085);
+                        buffers.endBatch(FLOOR_STARS);
+                    }
+                    VertexConsumer vertices = buffers.getBuffer(LIGHT);
+                    recall(vertices, pose, effect.radius(), progress, circle);
                     if (isPrismatic(effect.action())) {
                         boolean release = DragonStaffAction.isRelease(effect.action());
                         prismatic(vertices, pose, effect.radius(), progress, release);
@@ -276,21 +291,67 @@ public final class DragonStaffActionEffects {
         }
     }
 
-    private static void recall(VertexConsumer v, Matrix4f m, double radius, float progress) {
-        double fade = 1 - ease(Mth.clamp((progress - .30f) / .70f, 0f, 1f));
-        double rise = ease(Math.min(1f, .25f + progress * 5));
-        double size = radius * (.74 + .26 * rise);
-        int alpha = (int) (210 * fade * (.45 + .55 * rise));
+    private static RenderType floorLayer(String name, String texture, RenderStateShard.TransparencyStateShard transparency) {
+        return RenderType.create("tinkersnewlife:dragon_staff_floor_" + name, DefaultVertexFormat.POSITION_COLOR_TEX,
+                VertexFormat.Mode.TRIANGLES, 512, false, false, RenderType.CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionColorTexShader))
+                        .setTextureState(new RenderStateShard.TextureStateShard(new ResourceLocation("minecraft", texture), true, false))
+                        .setTransparencyState(transparency)
+                        .setDepthTestState(RenderStateAccess.LEQUAL_DEPTH_TEST)
+                        .setCullState(RenderStateAccess.NO_CULL)
+                        .setWriteMaskState(RenderStateAccess.COLOR_WRITE)
+                        .createCompositeState(false));
+    }
+
+    private record RecallCircle(double size, double rise, double angle, int alpha) {
+        static RecallCircle at(double radius, float progress) {
+            double fade = 1 - ease(Mth.clamp((progress - .30f) / .70f, 0f, 1f));
+            double rise = ease(Math.min(1f, .25f + progress * 5));
+            return new RecallCircle(radius * (.74 + .26 * rise), rise, -progress * .85,
+                    (int) (210 * fade * (.45 + .55 * rise)));
+        }
+    }
+
+    private static void starFloor(VertexConsumer vertices, Matrix4f pose, RecallCircle circle,
+                                  double y, int tint, double drift) {
+        double radius = circle.size() * HEXAGRAM_TIP_SCALE;
+        // Alternate the triangle tips and edge intersections. A single fan fills their union
+        // exactly once, so the center has the same opacity and UVs as the tips.
+        for (int i = 0; i < 12; i++) {
+            double angle = i * TAU / 12;
+            double nextAngle = (i + 1) * TAU / 12;
+            double length = i % 2 == 0 ? 1 : HEXAGRAM_NOTCH;
+            double nextLength = i % 2 == 0 ? HEXAGRAM_NOTCH : 1;
+            floorVertex(vertices, pose, radius, circle.angle(), y, 0, 0, tint, circle.alpha(), drift);
+            floorVertex(vertices, pose, radius, circle.angle(), y, Math.cos(angle) * length,
+                    Math.sin(angle) * length, tint, circle.alpha(), drift);
+            floorVertex(vertices, pose, radius, circle.angle(), y, Math.cos(nextAngle) * nextLength,
+                    Math.sin(nextAngle) * nextLength, tint, circle.alpha(), drift);
+        }
+    }
+
+    private static void floorVertex(VertexConsumer vertices, Matrix4f pose, double radius, double rotation, double y,
+                                    double x, double z, int tint, int alpha, double drift) {
+        double cos = Math.cos(rotation), sin = Math.sin(rotation);
+        vertices.vertex(pose, (float) (radius * (x * cos - z * sin)), (float) y, (float) (radius * (x * sin + z * cos)))
+                .color(tint >> 16, tint >> 8 & 255, tint & 255, alpha)
+                .uv((float) (.5 + x * .40 + drift), (float) (.5 + z * .40 - drift * .6)).endVertex();
+    }
+
+    private static void recall(VertexConsumer v, Matrix4f m, double radius, float progress, RecallCircle circle) {
+        double size = circle.size();
+        int alpha = circle.alpha();
         ring(v, m, size * .94, size * .095, 0, 0x7ed8ff, alpha);
         ring(v, m, size * .79, size * .04, .016, 0xd5f9ff, alpha);
         ring(v, m, size * .39, size * .055, .024, 0x9c9bff, alpha);
         for (int i = 0; i < 6; i++) {
-            double a = i * TAU / 6 - progress * .85;
-            stroke(v, m, size * .72, a, size * .72, a + TAU / 3, .035, size * .014, 0xb3eaff, alpha * 3 / 4);
+            double a = i * TAU / 6 + circle.angle();
+            double tip = size * HEXAGRAM_TIP_SCALE;
+            stroke(v, m, tip, a, tip, a + TAU / 3, .035, size * .014, 0xb3eaff, alpha * 3 / 4);
             double b = i * TAU / 6 + progress * .45;
             stroke(v, m, size * .88, b, size, b, .047, size * .018, 0xe3faff, alpha);
         }
-        double height = radius * (1.4 + .9 * rise);
+        double height = radius * (1.4 + .9 * circle.rise());
         for (int i = 0; i < SEGMENTS; i++) {
             double a = TAU * i / SEGMENTS, b = TAU * (i + 1) / SEGMENTS;
             int nearA = columnAlpha(a, progress, alpha), nearB = columnAlpha(b, progress, alpha);
