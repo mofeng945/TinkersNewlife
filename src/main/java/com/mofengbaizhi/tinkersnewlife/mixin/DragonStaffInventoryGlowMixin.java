@@ -43,10 +43,10 @@ abstract class DragonStaffInventoryGlowMixin {
         for (int i = 0; i < 24; i++) {
             double start = Math.PI * i / 12, end = Math.PI * (i + 1) / 12;
             for (int ring = 0; ring < 4; ring++) {
-                tnl$haloVertex(vertices, matrix, x, y, end, ring, color);
                 tnl$haloVertex(vertices, matrix, x, y, start, ring, color);
-                tnl$haloVertex(vertices, matrix, x, y, start, ring + 1, color);
+                tnl$haloVertex(vertices, matrix, x, y, end, ring, color);
                 tnl$haloVertex(vertices, matrix, x, y, end, ring + 1, color);
+                tnl$haloVertex(vertices, matrix, x, y, start, ring + 1, color);
             }
         }
         graphics.flush();
@@ -54,8 +54,9 @@ abstract class DragonStaffInventoryGlowMixin {
 
     @Unique
     private static void tnl$haloVertex(VertexConsumer vertices, Matrix4f matrix, int x, int y, double angle, int ring, int color) {
-        float radius = ring * 1.98f;
-        int alpha = Math.round(178 * (1 - ring / 4f) * (1 - ring / 4f));
+        float radius = ring * 2.65f;
+        float fade = 1 - ring / 4f;
+        int alpha = Math.round(204 * fade * (.65f + .35f * fade));
         vertices.vertex(matrix, x + 8 + (float) Math.cos(angle) * radius, y + 8 + (float) Math.sin(angle) * radius, 1)
                 .color(color >> 16 & 255, color >> 8 & 255, color & 255, alpha).endVertex();
     }

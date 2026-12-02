@@ -93,6 +93,40 @@ public final class DragonStaffSouls {
         }
     }
 
+    public record OrbitSoul(int color, double intensity, double angle) {}
+
+    public static java.util.List<OrbitSoul> previewOrbit(ItemStack stack) {
+        var tool = ToolHelper.getToolStack(stack);
+        var client = Minecraft.getInstance();
+        if (tool == null || client.level == null || !(tool.getPersistentData().get(SLOTS) instanceof ListTag slots)) {
+            return java.util.List.of();
+        }
+        int count = Math.min(slots.size(), 128);
+        long tick = client.level.getGameTime();
+        double time = tick % 24000 + client.getFrameTime();
+        var data = tool.getPersistentData();
+        int lost = species(data.getString(DragonStaffHandler.DRAGON_SOUL_LOSS));
+        long lossAge = data.get(DragonStaffHandler.DRAGON_SOUL_LOSS_TIME) instanceof LongTag loss ? tick - loss.getAsLong() : -1;
+        boolean echo = lost >= 0 && lossAge >= 0 && lossAge < 30;
+        int total = count + (echo ? 1 : 0);
+        var souls = new java.util.ArrayList<OrbitSoul>(total);
+        for (int i = 0; i < count; i++) {
+            var entry = slots.getCompound(i);
+            int kind = species(entry.getString("type"));
+            if (kind >= 0) souls.add(new OrbitSoul(COLORS[kind], stored(entry) ? 1 : .42, orbitAngle(time, i, total)));
+        }
+        if (echo) souls.add(new OrbitSoul(COLORS[lost], .48 * (1 - lossAge / 30.0), orbitAngle(time, count, total)));
+        return souls;
+    }
+
+    public static void renderPreview(ItemStack stack, PoseStack pose, MultiBufferSource buffers) {
+        render(new Overlay(stack, pose, null, false, false), buffers);
+    }
+
+    private static double orbitAngle(double time, int index, int count) {
+        return time * .11 + index * TAU / count;
+    }
+
     private static void render(Overlay overlay, MultiBufferSource buffers) {
         ItemStack stack = overlay.stack();
         PoseStack pose = overlay.pose();
@@ -140,7 +174,7 @@ public final class DragonStaffSouls {
             int kind = i == count ? lost : species(entry.getString("type"));
             if (kind < 0) continue;
             boolean bright = i < count && stored(entry);
-            double a = time * .11 + i * Math.PI * 2 / total;
+            double a = orbitAngle(time, i, total);
             int opacity = i == count ? (int)(125 * (1 - lossAge / 30)) : bright ? 245 : 168;
             // Orbit the iron collar at the neck, outside the skull and the upper mounting wrap.
             double x = 7.92 + 3.65 * Math.cos(a), y = 21.93 + .12 * Math.sin(a * 2), z = 8 + 3.65 * Math.sin(a);

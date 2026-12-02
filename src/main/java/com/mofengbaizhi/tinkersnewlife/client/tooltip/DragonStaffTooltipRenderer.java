@@ -2,6 +2,8 @@ package com.mofengbaizhi.tinkersnewlife.client.tooltip;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
+import com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffSouls;
+import java.util.List;
 import com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -27,10 +29,9 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class DragonStaffTooltipRenderer {
     private static final int TOOLTIP_DEPTH = 400;
-    private static final int PREVIEW_HEIGHT = 56;
+    private static final int PREVIEW_HEIGHT = 104;
     private static final int EDGE_MARGIN = 5;
     private static final double TAU = Math.PI * 2;
-    private static final int[] ORB_COLORS = {0xFF6930, 0x91ECFF, 0xC19BFF};
 
     private DragonStaffTooltipRenderer() {}
 
@@ -40,7 +41,7 @@ public final class DragonStaffTooltipRenderer {
     }
 
     private static int preferredPanelWidth(int screenWidth) {
-        return Mth.clamp(screenWidth / 4, 34, 64);
+        return Mth.clamp(screenWidth / 3, 52, 100);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -90,7 +91,7 @@ public final class DragonStaffTooltipRenderer {
         TooltipRenderUtil.renderTooltipBackground(graphics, x, y, size.width + panelWidth, height, TOOLTIP_DEPTH,
                 0xF2151021, 0xF20C101B, 0xC9B8794F, 0xB04A477B);
         long time = Util.getMillis();
-        drawOrbitalBackdrop(graphics, x, y, size.width, height, time);
+        drawOrbitalBackdrop(graphics, x, y, size.width, height, DragonStaffSouls.previewOrbit(event.getItemStack()));
         if (panelWidth != 0) {
             int divider = x + size.width + 2;
             graphics.fillGradient(divider, y - 2, divider + 1, y + height + 2, TOOLTIP_DEPTH,
@@ -111,36 +112,35 @@ public final class DragonStaffTooltipRenderer {
         }
     }
 
-    private static void drawOrbitalBackdrop(GuiGraphics graphics, int x, int y, int width, int height, long time) {
+    private static void drawOrbitalBackdrop(GuiGraphics graphics, int x, int y, int width, int height, List<DragonStaffSouls.OrbitSoul> souls) {
         float radius = Math.min(47, Math.min((width + 2) * .41F, (height + 4) * .41F));
         if (radius < 3) return;
         float centerX = x + width * .52F;
         float centerY = y + height * .5F;
-        double spin = TAU * (time % 6700) / 6700.0;
         VertexConsumer vertices = graphics.bufferSource().getBuffer(RenderType.gui());
         Matrix4f matrix = graphics.pose().last().pose();
 
-        // Straight down the shaft: the collar is central and the three charges orbit in the X/Z plane.
+        // Overhead view of the collar and the current orbit.
         arc(vertices, matrix, centerX, centerY, 0, radius * .29F, 0, TAU, 24, 0x42547862, 0x00547862);
         arc(vertices, matrix, centerX, centerY, radius * .18F, radius * .23F, Math.PI / 8, TAU, 8, 0x427B758F, 0x7A9F889F);
         arc(vertices, matrix, centerX, centerY, radius * .61F, radius * .61F + .65F, 0, TAU, 36, 0x255B5390, 0x345B5390);
         arc(vertices, matrix, centerX, centerY, radius * .69F, radius * .69F + .55F, 0, TAU, 36, 0x26535F90, 0x16535F90);
 
         float orbit = radius * .66F;
-        for (int i = 0; i < ORB_COLORS.length; i++) {
-            int rgb = ORB_COLORS[i];
-            double angle = spin + TAU * i / ORB_COLORS.length;
+        for (var soul : souls) {
+            int rgb = soul.color();
+            double angle = soul.angle();
             for (int segment = 1; segment <= 10; segment++) {
                 float thickness = radius * .049F * (1.15F - .09F * segment);
-                int alpha = 75 - 6 * segment;
+                int alpha = (int) ((75 - 6 * segment) * soul.intensity());
                 arc(vertices, matrix, centerX, centerY, orbit - thickness, orbit + thickness,
                         angle - .10 * segment, .10, 1, alpha << 24 | rgb, alpha / 2 << 24 | rgb);
             }
             float orbX = centerX + orbit * (float) Math.cos(angle);
             float orbY = centerY + orbit * (float) Math.sin(angle);
-            float core = Math.max(1F, radius * (.072F + .009F * (float) Math.sin(spin * 2 + i)));
-            arc(vertices, matrix, orbX, orbY, 0, core * 3.2F, 0, TAU, 20, 0x85000000 | rgb, rgb);
-            arc(vertices, matrix, orbX, orbY, 0, core, 0, TAU, 16, 0xAEDBD9FA, 0x93000000 | rgb);
+            float core = Math.max(1F, radius * (.065F + .012F * (float) soul.intensity()));
+            arc(vertices, matrix, orbX, orbY, 0, core * 3.2F, 0, TAU, 20, ((int) (133 * soul.intensity()) << 24) | rgb, rgb);
+            arc(vertices, matrix, orbX, orbY, 0, core, 0, TAU, 16, ((int) (174 * soul.intensity()) << 24) | 0xDBD9FA, ((int) (147 * soul.intensity()) << 24) | rgb);
         }
     }
 
@@ -169,7 +169,7 @@ public final class DragonStaffTooltipRenderer {
         var renderer = mc.getItemRenderer();
         var model = renderer.getModel(stack, mc.level, null, 0);
         var pose = graphics.pose();
-        float scale = Math.min((right - left) * .54F, (bottom - top) * .36F);
+        float scale = Math.min((right - left) * .76F, (bottom - top) * .39F);
         graphics.enableScissor(left, top, right, bottom);
         pose.pushPose();
         try {
@@ -183,6 +183,9 @@ public final class DragonStaffTooltipRenderer {
             pose.translate(0, -.242, 0);
             renderer.render(stack, ItemDisplayContext.NONE, false, pose, graphics.bufferSource(),
                     LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, model);
+            graphics.bufferSource().endBatch();
+            pose.translate(-.5, -.5, -.5);
+            DragonStaffSouls.renderPreview(stack, pose, graphics.bufferSource());
             graphics.bufferSource().endBatch();
         } finally {
             pose.popPose();
