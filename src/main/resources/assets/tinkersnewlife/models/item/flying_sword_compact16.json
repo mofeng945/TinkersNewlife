@@ -1,6 +1,6 @@
 {
   "loader": "tconstruct:tool",
-  "parent": "minecraft:item/handheld",
+  "parent": "tinkersnewlife:item/flying_sword_compact16_base",
   "textures": {
     "blade1": "tinkersnewlife:item/tool/flying_sword/compact16/blade1",
     "blade2": "tinkersnewlife:item/tool/flying_sword/compact16/blade2",
