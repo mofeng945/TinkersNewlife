@@ -42,4 +42,7 @@ public final class ModParticles {
      */
     public static final RegistryObject<SimpleParticleType> EXECUTE_SLASH =
             PARTICLES.register("execute_slash", () -> new SimpleParticleType(false));
+
+    public static final RegistryObject<SimpleParticleType> DREADSTEEL_SNOWFLAKE =
+            PARTICLES.register("dreadsteel_snowflake", () -> new SimpleParticleType(false));
 }

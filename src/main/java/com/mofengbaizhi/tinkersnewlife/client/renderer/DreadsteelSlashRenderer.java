@@ -39,6 +39,7 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
         Matrix4f matrix = pose.last().pose();
         VertexConsumer vertices = buffers.getBuffer(StarfallRenderTypes.ARROW_TRAIL);
         wake(vertices, matrix, geometry, fade);
+        edgeTrails(vertices, matrix, geometry, fade);
         blade(vertices, matrix, geometry, fade);
         super.render(entity, yaw, partial, pose, buffers, light);
     }
@@ -91,6 +92,31 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
                 bladeVertex(out, matrix, arc[i].scale(1 - .58 * far).add(farOffset), farColor, opacity[i] * farFade);
             }
         }
+    }
+
+    private static void edgeTrails(VertexConsumer out, Matrix4f matrix, DreadsteelBlade geometry, float fade) {
+        for (int side = -1; side <= 1; side += 2) {
+            Vec3 tip = geometry.inner(side < 0 ? 0 : 1);
+            for (int i = 0; i < TRAIL_STEPS; i++) {
+                float a = i / (float) TRAIL_STEPS, b = (i + 1) / (float) TRAIL_STEPS;
+                Vec3 start = trailPoint(geometry, tip, a), end = trailPoint(geometry, tip, b);
+                Vec3 startWidth = geometry.across().scale(geometry.radius() * .09 * Math.sin(Math.PI * a));
+                Vec3 endWidth = geometry.across().scale(geometry.radius() * .09 * Math.sin(Math.PI * b));
+                float startAlpha = fade * (1 - a) * (1 - a), endAlpha = fade * (1 - b) * (1 - b);
+                bladeVertex(out, matrix, start.subtract(startWidth), 0x994be7, startAlpha * .25f);
+                bladeVertex(out, matrix, end.subtract(endWidth), 0x994be7, endAlpha * .25f);
+                bladeVertex(out, matrix, end, 0xe3abff, endAlpha);
+                bladeVertex(out, matrix, start, 0xe3abff, startAlpha);
+                bladeVertex(out, matrix, start, 0xe3abff, startAlpha);
+                bladeVertex(out, matrix, end, 0xe3abff, endAlpha);
+                bladeVertex(out, matrix, end.add(endWidth), 0x994be7, endAlpha * .25f);
+                bladeVertex(out, matrix, start.add(startWidth), 0x994be7, startAlpha * .25f);
+            }
+        }
+    }
+
+    private static Vec3 trailPoint(DreadsteelBlade geometry, Vec3 tip, float progress) {
+        return tip.scale(1 - .36 * progress * progress).subtract(geometry.forward().scale(6.8 * progress));
     }
 
     private static int wakeColor(float progress) {

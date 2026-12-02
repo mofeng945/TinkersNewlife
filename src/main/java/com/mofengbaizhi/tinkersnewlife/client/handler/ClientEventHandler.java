@@ -110,6 +110,10 @@ public class ClientEventHandler {
     @SubscribeEvent
     public static void registerParticleProviders(
             net.minecraftforge.client.event.RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(
+                com.mofengbaizhi.tinkersnewlife.content.ModParticles.DREADSTEEL_SNOWFLAKE.get(),
+                sprites -> (type, level, x, y, z, vx, vy, vz) ->
+                        new com.mofengbaizhi.tinkersnewlife.client.particle.DreadsteelSnowflakeParticle(level, x, y, z, vx, vy, vz, sprites));
         try {
             event.registerSpriteSet(
                     com.mofengbaizhi.tinkersnewlife.content.ModParticles.EXECUTE_SLASH.get(),

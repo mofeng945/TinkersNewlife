@@ -215,6 +215,9 @@ public class DreadsteelSlashEntity extends Projectile {
 
         this.setPos(nextPos.x, nextPos.y, nextPos.z);
         if (isSwingSlash()) {
+            if (level() instanceof net.minecraft.server.level.ServerLevel server) {
+                emitSnowflakes(server, currentPos, delta, step);
+            }
             travelled += step;
             this.entityData.set(SLASH_SPEED, (float)travelled);
         } else {
@@ -248,8 +251,30 @@ public class DreadsteelSlashEntity extends Projectile {
     public float trailWidth() { return Math.max(.8f, getSlashWidth()); }
     public int trailAge() { return life; }
 
-    /** The visible crescent and its long wake extend far beyond the projectile hitbox. */
-    @Override public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(4.5); }
+    private static final double SNOWFLAKE_SPACING = .65;
+
+    private void emitSnowflakes(net.minecraft.server.level.ServerLevel server, Vec3 start, Vec3 delta, double step) {
+        if (step <= 1e-8) return;
+        var blade = DreadsteelBlade.of(getDeltaMovement(), bladeAngle(), trailWidth());
+        var normal = blade.forward().cross(blade.across());
+        long first = (long) Math.floor(travelled / SNOWFLAKE_SPACING) + 1;
+        for (long sample = first; sample * SNOWFLAKE_SPACING <= travelled + step; sample++) {
+            Vec3 origin = start.add(delta.scale((sample * SNOWFLAKE_SPACING - travelled) / step));
+            float fraction = .15f + random.nextFloat() * .7f;
+            Vec3 point = origin.add(blade.inner(fraction));
+            Vec3 drift = blade.across().scale((fraction - .5) * .11 + (random.nextDouble() - .5) * .04)
+                    .add(normal.scale((random.nextDouble() - .5) * .09))
+                    .subtract(blade.forward().scale(.025 + random.nextDouble() * .025));
+            server.sendParticles(com.mofengbaizhi.tinkersnewlife.content.ModParticles.DREADSTEEL_SNOWFLAKE.get(),
+                    point.x, point.y, point.z, 0, drift.x, drift.y, drift.z, 1);
+        }
+    }
+
+    /** Include the long trailing edge in the render bounds. */
+    @Override public AABB getBoundingBoxForCulling() {
+        return getBoundingBox().inflate(1.5 * trailWidth() * 1.33)
+                .expandTowards(getDeltaMovement().normalize().scale(-6.8));
+    }
 
     @Override public boolean shouldRenderAtSqrDistance(double distanceSqr) { return distanceSqr < 128.0 * 128.0; }
     public java.util.List<Vec3> trailPoints(float partial) {
