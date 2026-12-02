@@ -238,6 +238,9 @@ public class Modifiers {
     public static final StaticModifier<ModularStaffModifier> MODULAR_STAFF_MODIFIER =
         MODIFIERS.register("modular_staff", ModularStaffModifier::new);
 
+    public static final StaticModifier<Modifier> QI_CONTROL =
+        MODIFIERS.register("qi_control", Modifier::new);
+
     public static final StaticModifier<FlyingSwordTrait> FLYING_SWORD =
         MODIFIERS.register("flying_sword", FlyingSwordTrait::new);
 

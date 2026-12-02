@@ -18,12 +18,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Server-owned mounting timeline and transition-only synchronization for equipped flying swords. */
+/** Server-owned flight session, mounting timeline and observer synchronization. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
 public final class FlyingSwordFlight {
     public static final int LAUNCH_TICKS = 18;
+    public static final int HOLD_TICKS = 10;
+    public static final double GUIDED_SPEED = .60;
     public enum Stage { IDLE, LAUNCHING, RIDING }
-    private record Flight(ServerLevel level, Stage stage, long startedAt) {}
+    private record Flight(ServerLevel level, Stage stage, long startedAt, boolean creativeFlight) {}
     private static final Map<UUID, Flight> FLIGHTS = new HashMap<>();
 
     private FlyingSwordFlight() {}
@@ -35,22 +37,29 @@ public final class FlyingSwordFlight {
         return tool != null && !tool.isBroken();
     }
 
+    public static boolean isActive(Player player) {
+        return FLIGHTS.containsKey(player.getUUID());
+    }
+
+    /** Shared by local movement prediction and server-side movement. */
+    public static boolean isGuided(Player player) {
+        return player.getAbilities().flying && canRide(player)
+                && !FlyingSwordCuriosHandler.usesCreativeFlight(player);
+    }
+
     public static void request(ServerPlayer player, boolean start) {
         if (!start) {
-            if (FLIGHTS.containsKey(player.getUUID())) {
-                player.getAbilities().flying = false;
-                player.onUpdateAbilities();
-                clear(player);
-            }
-            TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view(player, FLIGHTS.get(player.getUUID())));
+            clear(player);
+            sendSelf(player);
             return;
         }
-        if (!canRide(player) || !player.getAbilities().mayfly || FLIGHTS.containsKey(player.getUUID())) {
+        if (!canRide(player) || FLIGHTS.containsKey(player.getUUID())) {
             player.onUpdateAbilities();
-            TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view(player, FLIGHTS.get(player.getUUID())));
+            sendSelf(player);
             return;
         }
-        // Movement starts with the request while the sword's visual mounting path plays.
+        set(player, Stage.LAUNCHING);
+        FlyingSwordCuriosHandler.updateFlightPermission(player);
         player.getAbilities().flying = true;
         player.fallDistance = 0;
         if (player.onGround()) {
@@ -59,7 +68,10 @@ public final class FlyingSwordFlight {
             player.hurtMarked = true;
         }
         player.onUpdateAbilities();
-        set(player, Stage.LAUNCHING);
+    }
+
+    private static void sendSelf(ServerPlayer player) {
+        TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view(player, FLIGHTS.get(player.getUUID())));
     }
 
     private static FlyingSwordFlightPackets.View view(ServerPlayer player, Flight flight) {
@@ -68,37 +80,40 @@ public final class FlyingSwordFlight {
     }
 
     private static void set(ServerPlayer player, Stage stage) {
-        var flight = new Flight(player.serverLevel(), stage, player.serverLevel().getGameTime());
+        var flight = new Flight(player.serverLevel(), stage, player.serverLevel().getGameTime(),
+                FlyingSwordCuriosHandler.usesCreativeFlight(player));
         FLIGHTS.put(player.getUUID(), flight);
         TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), view(player, flight));
     }
 
     private static void clear(ServerPlayer player) {
-        if (FLIGHTS.remove(player.getUUID()) != null) {
-            TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), view(player, null));
-        }
+        if (FLIGHTS.remove(player.getUUID()) == null) return;
+        player.getAbilities().flying = false;
+        player.setDeltaMovement(player.getDeltaMovement().scale(.25));
+        FlyingSwordCuriosHandler.updateFlightPermission(player);
+        player.onUpdateAbilities();
+        TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), view(player, null));
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
         Flight flight = FLIGHTS.get(player.getUUID());
-        if (!canRide(player) || !player.getAbilities().mayfly) {
-            clear(player);
-            return;
-        }
-        if (flight != null && flight.level != player.serverLevel()) {
+        if (!canRide(player)) {
             clear(player);
             return;
         }
         if (flight == null) {
-            if (player.getAbilities().flying) request(player, true);
+            if (player.getAbilities().flying && FlyingSwordCuriosHandler.usesCreativeFlight(player)) request(player, true);
             return;
         }
-        if (!player.getAbilities().flying) {
+        if (flight.level != player.serverLevel() || !player.getAbilities().flying
+                || flight.creativeFlight != FlyingSwordCuriosHandler.usesCreativeFlight(player)
+                || (!flight.creativeFlight && player.isShiftKeyDown())) {
             clear(player);
             return;
         }
+        player.fallDistance = 0;
         if (flight.stage == Stage.LAUNCHING
                 && player.serverLevel().getGameTime() - flight.startedAt >= LAUNCH_TICKS) {
             set(player, Stage.RIDING);

@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordFlightInput;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight.Stage;
@@ -39,6 +40,7 @@ public final class FlyingSwordFlightAnimation {
         var level = Minecraft.getInstance().level;
         if (world != level) {
             FLIGHTS.clear();
+            FlyingSwordFlightInput.reset();
             world = level;
         }
     }
@@ -50,6 +52,9 @@ public final class FlyingSwordFlightAnimation {
         if (stage == Stage.IDLE) FLIGHTS.remove(playerId);
         else FLIGHTS.put(playerId, new Flight(stage, startedAt));
         var player = Minecraft.getInstance().player;
+        if (stage == Stage.IDLE && player != null && player.getUUID().equals(playerId)) {
+            FlyingSwordFlightInput.stopped(player);
+        }
         if (stage == Stage.LAUNCHING && previous == null && player != null
                 && player.getUUID().equals(playerId) && player.onGround()) {
             player.setDeltaMovement(player.getDeltaMovement().add(0, .18, 0));
@@ -67,6 +72,10 @@ public final class FlyingSwordFlightAnimation {
                 TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(false));
             }
         } else if (FlyingSwordFlight.canRide(player) && !FLIGHTS.containsKey(player.getUUID())) {
+            if (!FlyingSwordCuriosHandler.usesCreativeFlight(player)) {
+                player.getAbilities().flying = false;
+                return;
+            }
             update(player.getUUID(), Stage.LAUNCHING, world.getGameTime());
             TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(true));
         }
@@ -78,11 +87,27 @@ public final class FlyingSwordFlightAnimation {
         var flight = FLIGHTS.get(player.getUUID());
         if (flight == null || !FlyingSwordFlight.canRide(player)) return idle(time);
         double elapsed = time - flight.startedAt;
-        if (flight.stage == Stage.RIDING) return new Frame(new Vec3(0, -.10, 0), 90, 0, 1);
+        if (flight.stage == Stage.RIDING) return riding(player, partial);
         float progress = (float) (elapsed / FlyingSwordFlight.LAUNCH_TICKS);
         var frame = launch(progress);
         double hover = Math.sin(flight.startedAt * .12) * .10 * (1 - smooth(progress / .72f));
-        return new Frame(frame.offset.add(0, hover, 0), frame.pitch, frame.bank, frame.stance);
+        return new Frame(frame.offset.add(0, hover, 0),
+                frame.pitch + player.getViewXRot(partial) * frame.stance, frame.bank, frame.stance);
+    }
+
+    private static Frame riding(Player player, float partial) {
+        return new Frame(new Vec3(0, -.10, 0), 90 + player.getViewXRot(partial), 0, 1);
+    }
+
+    /** Reach the enlarged size during the rear descent, before the sword slides under the feet. */
+    public static float swordScale(Player player, float partial) {
+        checkWorld();
+        var flight = FLIGHTS.get(player.getUUID());
+        if (flight == null || !FlyingSwordFlight.canRide(player)) return 1;
+        if (flight.stage == Stage.RIDING) return 1.25f;
+        float progress = (float) ((player.level().getGameTime() + partial - flight.startedAt)
+                / FlyingSwordFlight.LAUNCH_TICKS);
+        return 1 + .25f * smooth((progress - .72f) / .18f);
     }
 
     public static Frame idle(double time) {
@@ -109,11 +134,12 @@ public final class FlyingSwordFlightAnimation {
     }
 
     /** World-oriented attachment at the hilt, following the same bank and pitch as the sword model. */
-    public static Vec3 trailOffset(Frame frame, float yaw) {
+    public static Vec3 trailOffset(Frame frame, float yaw, float scale) {
         double bank = Math.toRadians(frame.bank);
         double pitch = Math.toRadians(frame.pitch);
-        double tailY = -.50 * Math.cos(bank);
-        var local = frame.offset.add(.50 * Math.sin(bank), tailY * Math.cos(pitch), tailY * Math.sin(pitch));
+        double tail = .50 * scale;
+        double tailY = -tail * Math.cos(bank);
+        var local = frame.offset.add(tail * Math.sin(bank), tailY * Math.cos(pitch), tailY * Math.sin(pitch));
         double angle = Math.toRadians(-yaw);
         return new Vec3(local.x * Math.cos(angle) + local.z * Math.sin(angle), local.y,
                 -local.x * Math.sin(angle) + local.z * Math.cos(angle));
@@ -213,6 +239,7 @@ public final class FlyingSwordFlightAnimation {
     public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() == world) {
             FLIGHTS.clear();
+            FlyingSwordFlightInput.reset();
             world = null;
         }
     }

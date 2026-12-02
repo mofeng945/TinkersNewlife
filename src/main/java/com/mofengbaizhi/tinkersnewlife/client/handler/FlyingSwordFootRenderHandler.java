@@ -37,10 +37,11 @@ public final class FlyingSwordFootRenderHandler {
             var frame = FlyingSwordFlightAnimation.frame(player, partial);
             var position = player.getPosition(partial);
             float yaw = FlyingSwordFlightAnimation.swordYaw(player, partial);
+            float scale = FlyingSwordFlightAnimation.swordScale(player, partial);
             pose.pushPose();
             try {
                 pose.translate(position.x - camera.x, position.y - camera.y, position.z - camera.z);
-                var trailPosition = position.add(FlyingSwordFlightAnimation.trailOffset(frame, yaw));
+                var trailPosition = position.add(FlyingSwordFlightAnimation.trailOffset(frame, yaw, scale));
                 FlyingSwordTrailRenderer.renderRidingTrail(player, trailPosition, pose, buffers, partial);
                 // Local +Z follows the sword's heading, independently of the side-on player pose.
                 pose.mulPose(Axis.YP.rotationDegrees(-yaw));
@@ -49,7 +50,7 @@ public final class FlyingSwordFootRenderHandler {
                 pose.mulPose(Axis.XP.rotationDegrees(frame.pitch()));
                 // Original sword art points diagonally along +X/+Y. Align its tip with +Y first.
                 pose.mulPose(Axis.ZP.rotationDegrees(frame.bank() + 45));
-                pose.scale(1.2f, 1.2f, 1.2f);
+                pose.scale(1.2f * scale, 1.2f * scale, 1.2f * scale);
                 int light = LevelRenderer.getLightColor(level, BlockPos.containing(position));
                 FlyingSwordModels.renderRiding(sword, pose, buffers, light, OverlayTexture.NO_OVERLAY,
                         level, player.getId());

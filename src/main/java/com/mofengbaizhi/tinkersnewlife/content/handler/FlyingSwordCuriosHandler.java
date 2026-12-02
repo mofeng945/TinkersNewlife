@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordFootEntity;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
@@ -23,34 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 飞剑·脚部饰品飞行。
- *
- * <h3>为什么必须"严格校验脚部槽位"</h3>
- * Curios 的 {@code findFirstCurio(predicate)} 会<b>无视槽位类型</b>扫描所有饰品槽，
- * 于是"飞剑塞在别的饰品槽里"甚至"使用飞剑时触发的伪装备事件"都会被当成已装备 →
- * 飞行能力被错误开启（玩家没穿在脚上却能飞）。本类因此：
- * <ul>
- *   <li>{@link #hasFlyingSwordInFeet(Player)}：只认 <b>feet</b> 槽位里的飞剑；</li>
- *   <li>装备时<b>只授予 mayfly（飞行权限），不强制 flying=true</b>——是否起飞交给玩家
- *       （双击空格），避免"一装备就悬空"；</li>
- *   <li>每 tick 校验：不在脚部 → 立即撤销飞行并还原玩家原本的 mayfly 权限。</li>
- * </ul>
- *
- * <h3>⭐ 授予/快照状态**只放服务器内存**，不写玩家持久数据</h3>
- * 旧做法把 {@code flying_sword_active} 与 {@code flying_sword_prev_mayfly} 写进
- * {@code player.getPersistentData()} ✗，于是：
- * <ul>
- *   <li><b>快照会跨会话带过来</b>：旧版本曾在"玩家已经能飞"时写快照（创造模式装备、
- *       TCon 更新 NBT 触发的伪装备事件…）⇒ 存进去的 `true` 是**污染值** ✗；
- *       摘下飞剑时"还原"成 true ⇒ <b>摘了还能飞</b> ✗（用户实测）；</li>
- *   <li><b>标记跨会话保留</b>：重登后 {@code mayfly} 已被服务端按游戏模式重置，
- *       而标记还在 → 旧逻辑以为"已生效"从而从不补权限 ✗（"每次进服务器/切模式后默认不生效" ✗）。</li>
- * </ul>
- * 现在这两样都放进 {@link #GRANTED} / {@link #PREV_MAYFLY}（**服务器本次运行内存** ✓）：
- * 跨会话必然为空 → 重新按"登录时服务端刚设好的游戏模式默认值"取快照 ✓，
- * 所以**永远还原到正确的值** ✓；登录时还会把旧版遗留的持久键一并删掉 ✓（老存档一次性修好 ✓）。
- */
+/** Maintains session-scoped flight permission for the equipped feet sword. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class FlyingSwordCuriosHandler {
 
@@ -117,6 +91,23 @@ public class FlyingSwordCuriosHandler {
         return getFeetSword(player);
     }
 
+    public static boolean usesCreativeFlight(Player player) {
+        if (player.isCreative() || player.isSpectator()) return true;
+        return ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(getFeetSword(player)),
+                Modifiers.QI_CONTROL.getId()) > 0;
+    }
+
+    /** Guided flight borrows vanilla's no-gravity permission only for its active session. */
+    public static void updateFlightPermission(Player player) {
+        ItemStack sword = getFeetSword(player);
+        if (!sword.isEmpty() && !isFlyingSwordBroken(sword)
+                && (usesCreativeFlight(player) || FlyingSwordFlight.isActive(player))) {
+            grantFlight(player);
+        } else {
+            revokeFlight(player);
+        }
+    }
+
     // ============================================================
     //  授予 / 撤销（幂等，会话内记忆）
     // ============================================================
@@ -124,8 +115,10 @@ public class FlyingSwordCuriosHandler {
     /** 授予飞行权限：只在"本会话第一次由飞剑授予"时记快照 ✓（绝不覆盖 ✓） */
     private static void grantFlight(Player player) {
         if (player.isCreative() || player.isSpectator()) return;   // 本来就会飞：不记快照也不授予 ✓
-        if (!GRANTED.add(player.getUUID())) return;                // 已经授予过 → 保持原快照 ✓
-        PREV_MAYFLY.put(player.getUUID(), player.getAbilities().mayfly);
+        // Reassert permission if a game-mode or ability update reset it during this session.
+        if (GRANTED.add(player.getUUID())) {
+            PREV_MAYFLY.put(player.getUUID(), player.getAbilities().mayfly);
+        }
         if (!player.getAbilities().mayfly) {
             player.getAbilities().mayfly = true;
             player.onUpdateAbilities();
@@ -166,8 +159,7 @@ public class FlyingSwordCuriosHandler {
         // 损坏的飞剑不授予飞行
         if (isFlyingSwordBroken(stack)) return;
 
-        // ⭐ 只授予"飞行权限"，不强制起飞（原来直接 flying=true 会导致一装备就悬空）
-        grantFlight(player);
+        updateFlightPermission(player);
     }
 
     @SubscribeEvent
@@ -193,7 +185,7 @@ public class FlyingSwordCuriosHandler {
         // 若脚部仍装备着未损坏的飞剑，重新授予飞行权限（不强制起飞 ✓）
         ItemStack stack = getFeetSword(player);
         if (stack.isEmpty() || isFlyingSwordBroken(stack)) return;
-        grantFlight(player);
+        updateFlightPermission(player);
         player.getAbilities().flying = false;
         player.onUpdateAbilities();
     }
@@ -233,21 +225,7 @@ public class FlyingSwordCuriosHandler {
         if (player.level().isClientSide) return;
         if (player.isCreative()) return; // 创造性玩家不干预
 
-        // ⭐ 严格判定：只有脚部饰品槽里的飞剑才算"装备中"（手持/其他饰品槽都不算）
-        ItemStack feetSword = getFeetSword(player);
-        boolean usable = !feetSword.isEmpty() && !isFlyingSwordBroken(feetSword);
-
-        if (!usable) {
-            // ⭐ 不在脚部槽就**必须撤销** —— 不能只看某个"标记"：
-            //   旧版持久数据里的污染快照会让一次"还原"把 mayfly 变回 true ✗（用户实测：摘了还能飞）。
-            //   revokeFlight 幂等：不是飞剑授予的（例如别的模组给的飞行）就什么都不动 ✓。
-            revokeFlight(player);
-            return;
-        }
-
-        // 装了 → 保证"权限"到位：重登 / 切游戏模式 / 被别的模组清掉，服务端都会按游戏模式
-        // 重置 mayfly ✗ —— 旧代码从不补权限，于是"每次进服务器或切模式后默认不生效" ✗ → 已修 ✓。
-        grantFlight(player);
+        updateFlightPermission(player);
     }
 
     @SubscribeEvent

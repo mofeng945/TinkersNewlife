@@ -12,6 +12,10 @@
                   {
                       "type":  "patchouli:text",
                       "text":  "$(bold)Tracking Mode$(): the launched sword automatically locks onto and attacks nearby enemies — the go-to mode for clearing mobs at range.$(br2)The Flying Sword is the only weapon that combines ranged attacks with aerial mobility, making it very handy for exploring high-altitude ruins (such as the Yellow Robe event)."
+                  },
+                  {
+                      "type": "patchouli:text",
+                      "text": "$(bold)Sword Riding$()$(br2)Equip the sword in the feet curio slot and hold jump for 0.5 seconds to take off. After releasing jump, keep flying along your view direction at 12 blocks per second. Look up or down to climb or descend, turn to steer, and sneak to end flight.$(br2)The sword grows to 1.25 times its original size before sliding under your feet. Its tip follows your view pitch during flight.$(br2)Apply $(l:trait_qi_control)Qi Manipulation$() to use creative-style free flight."
                   }
               ]
 }

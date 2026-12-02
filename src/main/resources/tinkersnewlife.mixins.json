@@ -30,6 +30,7 @@
     "SoulBodyGravityMixin",
     "ToolkitTabPacketMixin",
     "FlyingSwordStationMenuMixin",
+    "FlyingSwordFlightMovementMixin",
     "AncientManualChestMixin",
     "LootrManualChestMixin",
     "LootrManualOpenMixin",

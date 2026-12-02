@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "tinkersnewlife:qi_control",
     "tinkersnewlife:black_flash",
     "tinkersnewlife:commander",
     "tinkersnewlife:dragon_blood_infusion",
