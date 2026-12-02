@@ -3,18 +3,20 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess;
 import com.mofengbaizhi.tinkersnewlife.client.handler.DragonStaffMaterialColors;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.util.RandomSource;
 import com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -22,9 +24,12 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Procedural world-space effects for dragon staff actions and hits. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
@@ -42,9 +47,12 @@ public final class DragonStaffActionEffects {
                     .setWriteMaskState(RenderStateAccess.COLOR_WRITE)
                     .createCompositeState(false));
     private static final Deque<Effect> EFFECTS = new ArrayDeque<>();
+    private static final Map<Integer, Vec3> WORLD_HEADS = new HashMap<>();
+    private static HeadSample handHead;
     private static ClientLevel world;
 
-    private record Effect(int action, Vec3 position, float radius, int duration, long startTick, int target, float yaw) {}
+    private record Effect(int action, Vec3 position, float radius, int duration, long startTick, int target, int caster, float yaw) {}
+    private record HeadSample(int caster, Vec3 position) {}
 
     private DragonStaffActionEffects() {}
 
@@ -56,6 +64,8 @@ public final class DragonStaffActionEffects {
                 || !Float.isFinite(radius) || radius <= 0 || duration <= 0) return;
         if (world != level) {
             EFFECTS.clear();
+            WORLD_HEADS.clear();
+            handHead = null;
             world = level;
         }
         if (EFFECTS.size() >= MAX_EFFECTS) EFFECTS.removeFirst();
@@ -68,10 +78,64 @@ public final class DragonStaffActionEffects {
             yaw = dx * dx + dz * dz > .001 ? (float) Math.atan2(dx, dz) : 0;
         }
         int delay = action == DragonStaffAction.STOMP ? 5 : 0;
-        EFFECTS.addLast(new Effect(action, position, radius, duration, level.getGameTime() + delay, target, yaw));
+        EFFECTS.addLast(new Effect(action, position, radius, duration, level.getGameTime() + delay, target, caster, yaw));
     }
 
-    public static float recallScale(net.minecraft.world.entity.LivingEntity entity, float partialTick) {
+    /** Returns a normalized pulse for the caster's successful hits and dragon transitions. */
+    public static float staffSurge(int casterId, float partialTick) {
+        if (world == null || Minecraft.getInstance().level != world) return 0;
+        long tick = world.getGameTime();
+        float surge = 0;
+        for (Effect effect : EFFECTS) {
+            if (effect.caster() != casterId) continue;
+            float age = tick - effect.startTick() + partialTick;
+            if (age < 0 || age >= effect.duration()) continue;
+            float progress = age / effect.duration();
+            float pulse = switch (effect.action()) {
+                case DragonStaffAction.BITE -> unitEase((progress + .09f) / .28f)
+                        * (1 - unitEase((progress - .34f) / .60f));
+                case DragonStaffAction.RECALL, DragonStaffAction.PRISMATIC_RECALL -> Math.max(
+                        .75f * unitEase(progress / .13f) * (1 - unitEase((progress - .18f) / .35f)),
+                        unitEase((progress - .58f) / .29f) * (1 - unitEase((progress - .90f) / .10f)));
+                case DragonStaffAction.RELEASE, DragonStaffAction.PRISMATIC_RELEASE ->
+                        unitEase(progress / .12f) * (1 - unitEase((progress - .22f) / .48f));
+                default -> 0;
+            };
+            surge = Math.max(surge, pulse);
+        }
+        return surge;
+    }
+
+    private static float unitEase(float t) {
+        return (float) ease(Mth.clamp(t, 0, 1));
+    }
+
+    // These final item poses already contain ItemRenderer's model-centering translation.
+    static void captureWorldHead(int casterId, Matrix4f itemPose) {
+        if (hasTransition(casterId)) WORLD_HEADS.put(casterId, posedHead(itemPose));
+    }
+
+    static void captureHandHead(int casterId, Matrix4f itemPose) {
+        if (hasTransition(casterId)) handHead = new HeadSample(casterId, posedHead(itemPose));
+    }
+
+    private static boolean hasTransition(int casterId) {
+        for (Effect effect : EFFECTS) {
+            if (effect.caster() == casterId && isPrismatic(effect.action())) return true;
+        }
+        return false;
+    }
+
+    private static boolean isPrismatic(int action) {
+        return action == DragonStaffAction.PRISMATIC_RECALL || action == DragonStaffAction.PRISMATIC_RELEASE;
+    }
+
+    private static Vec3 posedHead(Matrix4f itemPose) {
+        var head = itemPose.transformPosition(new Vector3f(6.85f / 16, 26.4f / 16, .5f));
+        return new Vec3(head.x, head.y, head.z);
+    }
+
+    public static float recallScale(LivingEntity entity, float partialTick) {
         if (entity.level() != world) return 1f;
         var newestFirst = EFFECTS.descendingIterator();
         while (newestFirst.hasNext()) {
@@ -92,23 +156,33 @@ public final class DragonStaffActionEffects {
     public static void unload(LevelEvent.Unload event) {
         if (world == event.getLevel()) {
             EFFECTS.clear();
+            WORLD_HEADS.clear();
+            handHead = null;
             world = null;
         }
     }
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || EFFECTS.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         Minecraft mc = Minecraft.getInstance();
         if (world == null || mc.level != world) {
             EFFECTS.clear();
+            WORLD_HEADS.clear();
+            handHead = null;
             world = null;
             return;
         }
         long tick = world.getGameTime();
         EFFECTS.removeIf(effect -> tick - effect.startTick() >= effect.duration());
+        if (EFFECTS.isEmpty()) {
+            WORLD_HEADS.clear();
+            handHead = null;
+            return;
+        }
         Vec3 camera = event.getCamera().getPosition();
         var poses = event.getPoseStack();
+        Matrix4f viewToWorld = WORLD_HEADS.isEmpty() && handHead == null ? null : new Matrix4f(poses.last().pose()).invert();
         var buffers = mc.renderBuffers().bufferSource();
         VertexConsumer vertices = null;
         for (Effect effect : EFFECTS) {
@@ -138,15 +212,44 @@ public final class DragonStaffActionEffects {
                 } else {
                     // Preserve the established spell circle and scale animation for both transitions.
                     recall(vertices, pose, effect.radius(), progress);
-                    if (effect.action() == DragonStaffAction.PRISMATIC_RECALL || effect.action() == DragonStaffAction.PRISMATIC_RELEASE) {
-                        prismatic(vertices, pose, effect.radius(), progress, DragonStaffAction.isRelease(effect.action()));
+                    if (isPrismatic(effect.action())) {
+                        boolean release = DragonStaffAction.isRelease(effect.action());
+                        prismatic(vertices, pose, effect.radius(), progress, release);
+                        Vec3 head = staffHead(effect.caster(), event.getPartialTick(), camera, viewToWorld);
+                        if (head != null) {
+                            travelingLight(vertices, pose, head.subtract(location.add(0, .06, 0)),
+                                    effect.radius(), progress, release);
+                        }
                     }
                 }
             } finally {
                 poses.popPose();
             }
         }
+        // World and first-person hands both supply a fresh sample each render frame.
+        WORLD_HEADS.clear();
+        handHead = null;
         if (vertices != null) buffers.endBatch(LIGHT);
+    }
+
+    private static Vec3 staffHead(int casterId, float partialTick, Vec3 camera, Matrix4f viewToWorld) {
+        if (!(world.getEntity(casterId) instanceof LivingEntity caster) || !DragonStaffAnimation.holdingStaff(caster)) return null;
+        Minecraft mc = Minecraft.getInstance();
+        boolean firstPerson = mc.getCameraEntity() == caster && mc.options.getCameraType().isFirstPerson();
+        Vec3 sampled = firstPerson && handHead != null && handHead.caster() == casterId
+                ? handHead.position() : WORLD_HEADS.get(casterId);
+        if (sampled != null && viewToWorld != null) {
+            var relative = viewToWorld.transformPosition(new Vector3f((float) sampled.x, (float) sampled.y, (float) sampled.z));
+            return camera.add(relative.x, relative.y, relative.z);
+        }
+        // First-person hands draw after the world pass, so an action's first frame may have no sample.
+        Vec3 forward = caster.getViewVector(partialTick);
+        Vec3 horizontal = new Vec3(forward.x, 0, forward.z).normalize();
+        Vec3 right = new Vec3(-horizontal.z, 0, horizontal.x);
+        double side = caster.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+        Vec3 eye = firstPerson ? camera : caster.getEyePosition(partialTick);
+        return eye.add(forward.scale(firstPerson ? .86 : .57)).add(right.scale(side * (firstPerson ? .21 : .42)))
+                .add(0, firstPerson ? -.05 : .09, 0);
     }
 
     private static void release(VertexConsumer v, Matrix4f m, double radius, float progress) {
@@ -245,6 +348,65 @@ public final class DragonStaffActionEffects {
         } finally {
             poses.popPose();
         }
+    }
+
+    private static final int[] TRAVEL_COLORS = {0xff965f, 0x8eeaff, 0xc29aff};
+
+    private static void travelingLight(VertexConsumer v, Matrix4f matrix, Vec3 head, double radius,
+                                       float progress, boolean release) {
+        double angle = Math.atan2(head.z, head.x);
+        for (int i = 0; i < TRAVEL_COLORS.length; i++) {
+            double bearing = angle + (i - (TRAVEL_COLORS.length - 1) * .5) * .36;
+            Vec3 ringEdge = new Vec3(Math.cos(bearing) * radius * .83, .10, Math.sin(bearing) * radius * .83);
+            int color = TRAVEL_COLORS[i];
+            double delay = i * .044;
+            double phase = i * TAU / TRAVEL_COLORS.length;
+            travelPulse(v, matrix, head, ringEdge, (progress - .025 - delay) / .32, phase, color, 1);
+            if (!release) {
+                travelPulse(v, matrix, ringEdge, head, (progress - .61 - delay * .6) / .26, phase + 1.7, color, .85);
+            }
+        }
+    }
+
+    private static void travelPulse(VertexConsumer v, Matrix4f matrix, Vec3 from, Vec3 to, double progress,
+                                    double phase, int color, double strength) {
+        if (progress <= 0 || progress >= 1.28) return;
+        Vec3 direction = to.subtract(from);
+        double length = direction.length();
+        if (length < .15) return;
+        Vec3 side = direction.cross(new Vec3(0, 1, 0)).normalize();
+        double arch = Mth.clamp(length * .15, .25, 3.0);
+        double width = Mth.clamp(length * .009, .023, .055);
+        double front = Mth.clamp(progress, 0, 1);
+        double back = Mth.clamp(progress - .28, 0, 1);
+        double fade = ease(Math.min(1, progress / .13)) * (1 - ease(Mth.clamp((progress - .91) / .37, 0, 1)));
+        Vec3 previous = travelPoint(from, direction, side, arch, phase, back);
+        for (int i = 1; i <= 12; i++) {
+            double fraction = i / 12.0;
+            double t = Mth.lerp(fraction, back, front);
+            Vec3 next = travelPoint(from, direction, side, arch, phase, t);
+            int alpha = (int) (190 * strength * fade * ease(fraction));
+            beam(v, matrix, previous, next, width * (.40 + .60 * fraction), color, alpha);
+            beam(v, matrix, previous, next, width * .27, 0xf3f9ff, alpha / 2);
+            previous = next;
+        }
+        for (int i = 0; i < 5; i++) {
+            double t = progress - .055 * i;
+            if (t <= 0 || t >= 1) continue;
+            double spread = Math.sin(Math.PI * t) * (.035 + i * .025);
+            double spin = phase + t * TAU * 1.65 + i * 2.4;
+            Vec3 mote = travelPoint(from, direction, side, arch, phase, t)
+                    .add(side.scale(Math.cos(spin) * spread)).add(0, Math.sin(spin) * spread, 0);
+            double size = width * (1.55 - .14 * i);
+            int alpha = (int) ((235 - i * 26) * strength * fade);
+            beam(v, matrix, mote.add(0, -size, 0), mote.add(0, size, 0), size * .36, i == 0 ? 0xfff8e6 : color, alpha);
+        }
+    }
+
+    private static Vec3 travelPoint(Vec3 from, Vec3 direction, Vec3 side, double arch, double phase, double t) {
+        double envelope = Math.sin(Math.PI * t);
+        double drift = Math.sin(phase + t * TAU) * envelope * Math.min(.36, arch * .42);
+        return from.add(direction.scale(t)).add(side.scale(drift)).add(0, arch * envelope, 0);
     }
 
     private static final int[] PRISM_COLORS = {0xff8657, 0xffd16b, 0x9bfba5, 0x62e7ff, 0x949dff, 0xf497ff};

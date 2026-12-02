@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongTag;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
@@ -35,11 +36,11 @@ public final class DragonStaffSouls {
 
     private DragonStaffSouls() {}
 
-    private record Overlay(ItemStack stack, PoseStack pose) {}
+    private record Overlay(ItemStack stack, PoseStack pose, LivingEntity holder, boolean mainHand, boolean heldSwing) {}
     private static final java.util.List<Overlay> HAND = new java.util.ArrayList<>();
     private static final java.util.List<Overlay> WORLD = new java.util.ArrayList<>();
 
-    public static void enqueue(ItemStack stack, ItemDisplayContext view, PoseStack source) {
+    public static void enqueue(ItemStack stack, ItemDisplayContext view, PoseStack source, LivingEntity holder) {
         if (!(stack.getItem() instanceof DragonStaffItem)) return;
         var queue = switch (view) {
             case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> HAND;
@@ -50,7 +51,17 @@ public final class DragonStaffSouls {
         PoseStack captured = new PoseStack();
         captured.last().pose().set(source.last().pose());
         captured.last().normal().set(source.last().normal());
-        queue.add(new Overlay(stack, captured));
+        boolean hand = view.firstPerson() || view == ItemDisplayContext.THIRD_PERSON_LEFT_HAND
+                || view == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+        boolean left = view == ItemDisplayContext.FIRST_PERSON_LEFT_HAND || view == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+        boolean main = hand && holder != null && left == (holder.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT);
+        boolean swinging = hand && holder != null && holder.swinging
+                && main == (holder.swingingArm == net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (main) {
+            if (view.firstPerson()) DragonStaffActionEffects.captureHandHead(holder.getId(), captured.last().pose());
+            else DragonStaffActionEffects.captureWorldHead(holder.getId(), captured.last().pose());
+        }
+        queue.add(new Overlay(stack, captured, hand ? holder : null, main, swinging));
     }
 
     public static void flushHand() { flush(HAND); }
@@ -75,14 +86,16 @@ public final class DragonStaffSouls {
         if (queue.isEmpty()) return;
         var effects = OverlayBuffers.INSTANCE;
         try {
-            for (var overlay : queue) render(overlay.stack(), overlay.pose(), effects);
+            for (var overlay : queue) render(overlay, effects);
         } finally {
             queue.clear();
             effects.endBatch();
         }
     }
 
-    private static void render(ItemStack stack, PoseStack pose, MultiBufferSource buffers) {
+    private static void render(Overlay overlay, MultiBufferSource buffers) {
+        ItemStack stack = overlay.stack();
+        PoseStack pose = overlay.pose();
         if (!(stack.getItem() instanceof DragonStaffItem) || stack.getTag() == null) return;
         var tool = ToolHelper.getToolStack(stack);
         if (tool == null) return;
@@ -93,9 +106,20 @@ public final class DragonStaffSouls {
         double time = tick % 24000 + partialTick;
         int staffLevel = ToolHelper.getActiveModifierLevel(tool, Modifiers.DRAGON_STAFF.getId());
         var matrix = pose.last().pose();
-        if (staffLevel >= RUNE_LEVEL) {
-            double cycle = (tick % FLOW_PERIOD + (double) partialTick) / FLOW_PERIOD;
-            shaftRunes(buffers.getBuffer(LIGHT), matrix, cycle);
+        boolean enhanced = staffLevel >= RUNE_LEVEL;
+        double cycle = (tick % FLOW_PERIOD + (double) partialTick) / FLOW_PERIOD;
+        LivingEntity holder = overlay.holder();
+        float swing = overlay.heldSwing() ? holder.getAttackAnim(partialTick) : -1;
+        float action = overlay.mainHand() ? DragonStaffActionEffects.staffSurge(holder.getId(), partialTick) : 0;
+        if (enhanced) {
+            var light = buffers.getBuffer(LIGHT);
+            shaftRunes(light, matrix, cycle, swing, action);
+            for (int side = -1; side <= 1; side += 2) {
+                double phase = cycle * 3 + side * .20;
+                double burst = Math.max(action, surgeAt(21.8, swing, 0));
+                double head = swing >= .30 ? Math.min(1, (swing - .30) / .52) : phase - Math.floor(phase);
+                skullLight(light, matrix, side, head, flowColor(cycle, side * .2), .65 + burst * .65);
+            }
         }
         var data = tool.getPersistentData();
         if (!(data.get(SLOTS) instanceof ListTag slots)) return;
@@ -125,6 +149,11 @@ public final class DragonStaffSouls {
             double spin = time + i * 3;
             boolean rendered = bright && chargeModel(kind, pose, buffers, x, y, z, spin);
             vertices = buffers.getBuffer(LIGHT);
+            if (enhanced && bright) {
+                int side = Math.sin(a) < 0 ? -1 : 1;
+                double arrival = Math.pow(Math.max(0, side * Math.sin(a)), 18);
+                if (arrival > .15) soulToEye(vertices, matrix, x, y, z, side, kind, arrival);
+            }
             if (rendered) {
                 chargeAura(vertices, matrix, x, y, z, kind, spin);
                 orbitWake(vertices, matrix, a, kind, spin);
@@ -155,34 +184,91 @@ public final class DragonStaffSouls {
         }
     }
 
+    // Model-space contours traced along the brow, horn and lower jaw.
+    private static final double[][] SKULL_CONTOURS = {
+            {6.85, 26.4, 2.27, 6.25, 27.58, 2.65, 8.1, 28.15, 2.67, 10.1, 28.53, 3.34,
+                    11.65, 29.08, 3.95, 13.25, 29.77, 4.22, 14.75, 30.75, 4.25, 15.45, 31.24, 4.10},
+            {6.85, 26.4, 2.27, 5.10, 26.06, 2.29, 3.35, 26.12, 1.68, 1.65, 26.36, 1.25},
+            {8.8, 25.45, 2.95, 8.13, 24.45, 2.85, 6.31, 24.16, 2.12, 4.00, 23.90, 1.55, 1.75, 24.05, 1.08}
+    };
+
+    private static void skullLight(VertexConsumer v, Matrix4f m, int side, double head, int color, double energy) {
+        for (double[] path : SKULL_CONTOURS) {
+            int segments = (path.length / 3 - 1) * 4;
+            for (int i = 0; i < segments; i++) {
+                double distance = Math.abs(i / (double) segments - head);
+                double glow = Math.max(0, 1 - distance * 3.3);
+                int alpha = (int) ((23 + 190 * glow * glow) * energy);
+                int base = i / 4 * 3;
+                double from = (i % 4) / 4.0;
+                double to = from + .25;
+                double x0 = lerp(path[base], path[base + 3], from);
+                double y0 = lerp(path[base + 1], path[base + 4], from);
+                double z0 = 8 + side * lerp(path[base + 2], path[base + 5], from);
+                double x1 = lerp(path[base], path[base + 3], to);
+                double y1 = lerp(path[base + 1], path[base + 4], to);
+                double z1 = 8 + side * lerp(path[base + 2], path[base + 5], to);
+                shaftStroke(v, m, x0, y0, z0, x1, y1, z1, .135, color, alpha / 3);
+                shaftStroke(v, m, x0, y0, z0, x1, y1, z1, .038 + .048 * glow, color, alpha);
+            }
+        }
+        double glint = Math.pow(Math.sin(head * Math.PI), 4);
+        orb(v, m, 15.45, 31.24 + head * .55, 8 + side * 4.10, .12 + .12 * glint, color, (int) (170 * glint * energy));
+    }
+
+    private static double lerp(double a, double b, double part) {
+        return a + (b - a) * part;
+    }
+
+    private static void soulToEye(VertexConsumer v, Matrix4f m, double x, double y, double z, int side, int kind, double arrival) {
+        int color = COLORS[kind];
+        double eyeZ = 8 + side * 2.24;
+        for (int i = 0; i < 4; i++) {
+            double t = .28 + .72 * i / 3;
+            double arc = Math.sin(Math.PI * t);
+            orb(v, m, lerp(x, 6.85, t) + arc * .42, lerp(y, 26.4, t) + arc * .70,
+                    lerp(z, eyeZ, t) + side * arc * .45, .10 + .16 * t,
+                    color, (int) (arrival * (80 + 145 * t)));
+        }
+        orb(v, m, 6.85, 26.4, eyeZ, .23 + .25 * arrival, color, (int) (210 * arrival));
+    }
+
     private static final double[] RUNE_HEIGHTS = {-.3, 2.1, 5.5, 7.9, 11.2, 13.4, 17.7, 19.9};
     // Each group of four coordinates describes one stroke on the model face.
     private static final double[][] RUNE_STROKES = {
-            {0, -.62, .29, 0, .29, 0, 0, .62, 0, .62, -.29, 0, -.29, 0, 0, -.62, -.16, 0, .16, 0},
-            {0, -.60, 0, .60, 0, .56, -.28, .20, 0, .56, .28, .20, -.26, -.19, .26, -.19},
-            {-.28, .48, .25, .48, .25, .48, -.23, -.08, -.23, -.08, .25, -.08, .25, -.08, -.10, -.58}
+            {0, -.78, -.08, -.28, -.08, -.28, -.30, .10, -.30, .10, -.16, .45, -.16, .45, .08, .67,
+                    .08, .67, .29, .38, .29, .38, .22, .07, .22, .07, .04, -.02, -.27, -.27, -.14, -.48},
+            {0, .76, .27, .40, .27, .40, .16, .03, .16, .03, -.17, -.31, -.17, -.31, -.27, -.65,
+                    -.27, -.65, .01, -.58, .01, -.58, .25, -.31, -.26, .38, -.13, .11, -.13, .11, .02, .27},
+            {-.29, .48, -.08, .72, -.08, .72, .19, .57, .19, .57, .30, .30, .30, .30, .10, -.03,
+                    .10, -.03, .19, -.44, .19, -.44, -.10, -.72, -.10, -.72, -.26, -.52, -.22, .07, .02, .22}
     };
 
-    private static void shaftRunes(VertexConsumer vertices, Matrix4f matrix, double cycle) {
+    private static void shaftRunes(VertexConsumer vertices, Matrix4f matrix, double cycle, float swing, float action) {
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < RUNE_HEIGHTS.length; i++) {
                 double y = RUNE_HEIGHTS[i];
                 double phase = (y + 2) / 24 - cycle;
-                double glow = flowPulse(phase);
+                double glow = Math.max(flowPulse(phase), surgeAt(y, swing, action));
                 int color = flowColor(cycle, phase);
                 int alpha = (int) (27 + 192 * glow);
                 double z = 8 + side * shaftFace(y);
                 double[] rune = RUNE_STROKES[i % RUNE_STROKES.length];
                 for (int stroke = 0; stroke < rune.length; stroke += 4) {
-                    shaftStroke(vertices, matrix, 7.92 + side * rune[stroke], y + rune[stroke + 1], z,
-                            7.92 + side * rune[stroke + 2], y + rune[stroke + 3], z, .047, color, alpha);
+                    double x0 = 7.92 + side * rune[stroke], y0 = y + rune[stroke + 1];
+                    double x1 = 7.92 + side * rune[stroke + 2], y1 = y + rune[stroke + 3];
+                    shaftStroke(vertices, matrix, x0, y0, z, x1, y1, z, .099, color, alpha / 4);
+                    shaftStroke(vertices, matrix, x0, y0, z, x1, y1, z, .043, color, alpha);
+                    if (glow > .4) {
+                        shaftStroke(vertices, matrix, x0, y0, z, x1, y1, z, .018, 0xfff1da, (int) (125 * glow));
+                    }
                 }
             }
             for (int i = 0; i < 48; i++) {
                 double y = -1.8 + i * .48;
                 double next = y + .48;
                 double phase = (y + 2) / 24 - cycle;
-                double glow = flowPulse(phase);
+                double glow = Math.max(flowPulse(phase), surgeAt(y, swing, action));
                 if (glow < .025) continue;
                 shaftStroke(vertices, matrix, 7.92 + side * (.47 + .07 * Math.sin(y * .75)), y, 8 + side * shaftFace(y),
                         7.92 + side * (.47 + .07 * Math.sin(next * .75)), next, 8 + side * shaftFace(next),
@@ -198,6 +284,11 @@ public final class DragonStaffSouls {
                         flowColor(cycle, i / 3.0), (int) (140 * Math.sin(Math.PI * drift)));
             }
         }
+    }
+
+    private static double surgeAt(double height, float swing, float action) {
+        double pulse = swing < 0 ? 0 : Math.max(0, 1 - Math.abs((height + 2) / 24 - swing * 1.25) * 4);
+        return Math.min(1, Math.max(pulse, action * (.35 + .65 * (height + 2) / 24)));
     }
 
     private static double flowPulse(double phase) {
