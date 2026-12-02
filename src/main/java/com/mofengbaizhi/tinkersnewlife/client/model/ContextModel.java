@@ -87,7 +87,8 @@ public class ContextModel extends BakedModelWrapper<BakedModel> {
                     ? this.base : this.baseOverrides.resolve(this.base, stack, level, entity, seed);
             BakedModel resolvedHeld = this.heldOverrides == null
                     ? this.held : this.heldOverrides.resolve(this.held, stack, level, entity, seed);
-            return new ContextModel(resolvedBase, resolvedHeld);
+            return new ContextModel(resolvedBase != null ? resolvedBase : this.base,
+                    resolvedHeld != null ? resolvedHeld : this.held);
         }
     }
 }

@@ -75,7 +75,7 @@ public final class DragonManualStudy {
     private static void sync(ServerPlayer player, Study study, int duration) {
         Object packet = study.manual == FlyingSwordUnlock.Manual.FLYING_SWORD
                 ? new com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView(player.getId(), duration, study.hand)
-                : new com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView(player.getId(), duration);
+                : new com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView(player.getId(), duration, study.hand);
         TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), packet);
     }
 

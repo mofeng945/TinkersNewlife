@@ -1,7 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import com.mofengbaizhi.tinkersnewlife.client.handler.DragonStaffMaterialColors;
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -9,15 +8,11 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -38,7 +33,7 @@ public final class DragonManualThinking {
     private static ClientLevel world;
     private static boolean renderingFirstPersonHand;
 
-    private record Scene(Player player, long began, int duration, ItemStack renderToken,
+    private record Scene(Player player, long began, int duration,
                          boolean cultivation, net.minecraft.world.InteractionHand hand) {
         float progress(float partial) {
             return Mth.clamp((world.getGameTime() - began + partial) / duration, 0, 1);
@@ -49,7 +44,11 @@ public final class DragonManualThinking {
 
     /** Main-thread entry point for the server's start/stop visual packet. */
     public static void start(int playerEntityId, int duration) {
-        start(playerEntityId, duration, false, net.minecraft.world.InteractionHand.MAIN_HAND);
+        start(playerEntityId, duration, net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
+    public static void start(int playerEntityId, int duration, net.minecraft.world.InteractionHand hand) {
+        start(playerEntityId, duration, false, hand);
     }
 
     public static void startCultivation(int playerEntityId, int duration, net.minecraft.world.InteractionHand hand) {
@@ -65,9 +64,7 @@ public final class DragonManualThinking {
         if (duration <= 0) {
             SCENES.remove(playerEntityId);
         } else if (level != null && level.getEntity(playerEntityId) instanceof Player player) {
-            // The token only selects the baked model. Its wood variants are resolved independently of tool stats.
-            SCENES.put(playerEntityId, new Scene(player, level.getGameTime(), duration,
-                    new ItemStack(ModItems.DRAGON_STAFF.get()), cultivation, hand));
+            SCENES.put(playerEntityId, new Scene(player, level.getGameTime(), duration, cultivation, hand));
         }
     }
 
@@ -90,7 +87,8 @@ public final class DragonManualThinking {
         long now = world.getGameTime();
         SCENES.values().removeIf(scene -> now - scene.began >= scene.duration || !scene.player.isAlive()
                 || world.getEntity(scene.player.getId()) != scene.player
-                || scene.cultivation && !scene.player.getItemInHand(scene.hand).is(ModItems.ANCIENT_CULTIVATION_PAGE.get()));
+                || !scene.player.getItemInHand(scene.hand).is(scene.cultivation
+                        ? ModItems.ANCIENT_CULTIVATION_PAGE.get() : ModItems.ANCIENT_DRAGON_TAMING_MANUAL.get()));
     }
 
     public static boolean isActive(Player player) {
@@ -116,8 +114,8 @@ public final class DragonManualThinking {
     public static void renderWorkingHand(net.minecraftforge.client.event.RenderHandEvent event,
                                          net.minecraft.client.player.LocalPlayer player) {
         Scene scene = sceneFor(player);
-        if (scene != null && scene.cultivation) {
-            CultivationManualAssembly.renderHand(event, player, scene.progress(event.getPartialTick()), workingArm(player));
+        if (scene != null) {
+            ManualAssembly.renderHand(event, player, scene.progress(event.getPartialTick()), workingArm(player));
         }
     }
 
@@ -142,8 +140,8 @@ public final class DragonManualThinking {
     private static Scene sceneFor(Player player) {
         if (world == null || player.level() != world || !player.isAlive()) return null;
         Scene scene = SCENES.get(player.getId());
-        if (scene != null && scene.cultivation
-                && !player.getItemInHand(scene.hand).is(ModItems.ANCIENT_CULTIVATION_PAGE.get())) return null;
+        if (scene != null && !player.getItemInHand(scene.hand).is(scene.cultivation
+                ? ModItems.ANCIENT_CULTIVATION_PAGE.get() : ModItems.ANCIENT_DRAGON_TAMING_MANUAL.get())) return null;
         return scene != null && scene.player == player && scene.progress(0) < 1 ? scene : null;
     }
 
@@ -156,23 +154,7 @@ public final class DragonManualThinking {
         }
         Scene scene = sceneFor(player);
         if (scene == null) return;
-        float t = scene.progress(partial);
-        if (scene.cultivation) {
-            CultivationManualAssembly.pose(player, model, t, workingArm(player));
-            return;
-        }
-        float blend = smooth(t / .12f) * (1 - smooth((t - .88f) / .12f));
-        boolean right = player.getMainArm() == HumanoidArm.RIGHT;
-        var chin = right ? model.rightArm : model.leftArm;
-        var support = right ? model.leftArm : model.rightArm;
-        chin.xRot = Mth.lerp(blend, chin.xRot, -2.02f);
-        chin.yRot = Mth.lerp(blend, chin.yRot, right ? -.67f : .67f);
-        chin.zRot = Mth.lerp(blend, chin.zRot, 0);
-        support.xRot = Mth.lerp(blend, support.xRot, -1.14f);
-        support.yRot = Mth.lerp(blend, support.yRot, right ? .34f : -.34f);
-        support.zRot = Mth.lerp(blend, support.zRot, right ? .62f : -.62f);
-        model.head.xRot += .16f * blend;
-        model.hat.copyFrom(model.head);
+        ManualAssembly.pose(player, model, scene.progress(partial), workingArm(player));
     }
 
     @SubscribeEvent
@@ -181,7 +163,6 @@ public final class DragonManualThinking {
         Minecraft mc = Minecraft.getInstance();
         if (world != mc.level) return;
         var camera = event.getCamera();
-        var renderer = mc.getItemRenderer();
         PoseStack pose = event.getPoseStack();
         float partial = event.getPartialTick();
         for (Scene scene : SCENES.values()) {
@@ -197,13 +178,11 @@ public final class DragonManualThinking {
             pose.pushPose();
             try {
                 Vec3 base = player.getPosition(partial).subtract(camera.getPosition());
-                Vec3 origin = scene.cultivation
-                        ? CultivationManualAssembly.worldOrigin(player, t, workingArm(player))
-                        : new Vec3(0, player.getEyeHeight() + .32, .72);
+                Vec3 origin = ManualAssembly.worldOrigin(player, t, workingArm(player));
                 pose.translate(base.x, base.y + origin.y, base.z);
                 pose.mulPose(Axis.YP.rotationDegrees(-yaw));
                 pose.translate(0, 0, origin.z);
-                if (scene.cultivation) pose.mulPose(Axis.YP.rotationDegrees(180));
+                pose.mulPose(Axis.YP.rotationDegrees(180));
                 drawParts(scene, t, pose, false);
             } finally {
                 pose.popPose();
@@ -217,7 +196,7 @@ public final class DragonManualThinking {
         if (scene == null) return;
         pose.pushPose();
         try {
-            pose.translate(0, .03, scene.cultivation ? -1.12 : -1.58);
+            pose.translate(0, .03, -1.12);
             drawParts(scene, scene.progress(partial), pose, true);
         } finally {
             pose.popPose();
@@ -226,38 +205,8 @@ public final class DragonManualThinking {
     }
 
     private static void drawParts(Scene scene, float t, PoseStack pose, boolean eye) {
-        if (scene.cultivation) {
-            CultivationManualAssembly.draw(t, workingArm(scene.player), pose, BUFFERS, eye);
-            return;
-        }
-        var mc = Minecraft.getInstance();
-        var renderer = mc.getItemRenderer();
-        var model = mc.getModelManager().getModel(DragonStaffMaterialColors.STUDY_MODEL);
-        var parts = DragonStaffMaterialColors.woodenAssembly(model);
-        if (parts.size() != APPEAR.length) return;
-                pose.translate(0, .035 * Mth.sin(t * Mth.TWO_PI), 0);
-                pose.mulPose(Axis.YP.rotationDegrees(-18 + 34 * smooth(t)));
-                float settle = smooth((t - .5f) / .27f);
-                float exit = 1 - smooth((t - .9f) / .1f);
-                for (int i = 0; i < APPEAR.length; i++) {
-                    if (t <= APPEAR[i]) continue;
-                    pose.pushPose();
-                    try {
-                        float apart = 1 - settle;
-                        pose.translate((i == 0 ? 0 : i == 1 ? -.56 : .56) * apart,
-                                (i == 0 ? -.06 : i == 1 ? -.10 : -.23) * apart,
-                                (i == 0 ? -.16 : i == 1 ? .12 : -.08) * apart);
-                        pose.mulPose(Axis.ZP.rotationDegrees((i == 0 ? 22 : i == 1 ? -33 : 32) * apart));
-                        float scale = (eye ? .42f : .49f) * smooth((t - APPEAR[i]) / .09f) * exit;
-                        if (scale < .001f) continue;
-                        pose.scale(scale, scale, scale);
-                        glow(pose, t, i, exit);
-                         renderer.render(scene.renderToken, ItemDisplayContext.NONE, false, pose, BUFFERS,
-                                LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, parts.get(i));
-                    } finally {
-                        pose.popPose();
-                    }
-                }
+        ManualAssembly.draw(t, workingArm(scene.player), pose, BUFFERS, eye,
+                scene.cultivation ? ManualAssembly.Design.SWORD : ManualAssembly.Design.DRAGON);
     }
 
     private static final net.minecraft.client.renderer.RenderType GLOW = net.minecraft.client.renderer.RenderType.create(
@@ -271,7 +220,7 @@ public final class DragonManualThinking {
                     .setWriteMaskState(com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess.COLOR_WRITE)
                     .createCompositeState(false));
 
-    private static void glow(PoseStack pose, float time, int part, float exit) {
+    static void glow(PoseStack pose, float time, int part, float exit) {
         var v = BUFFERS.getBuffer(GLOW);
         var m = pose.last().pose();
         float rise = smooth((time - APPEAR[part]) / .09f);

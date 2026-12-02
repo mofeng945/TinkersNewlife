@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -131,8 +130,7 @@ public final class FlyingSwordFootRenderHandler {
 
     private static void drawSword(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
                                   ItemStack stack, Player player) {
-        Minecraft.getInstance().getItemRenderer().renderStatic(
-                stack, ItemDisplayContext.NONE, packedLight, OverlayTexture.NO_OVERLAY,
-                poseStack, buffer, player.level(), player.getId());
+        FlyingSwordModels.renderRiding(stack, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY,
+                player.level(), player.getId());
     }
 }

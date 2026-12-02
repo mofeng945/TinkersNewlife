@@ -2,7 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
-import com.mofengbaizhi.tinkersnewlife.client.renderer.CultivationManualAssembly;
+import com.mofengbaizhi.tinkersnewlife.client.renderer.ManualAssembly;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.DragonManualThinking;
 import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -45,26 +45,21 @@ public final class AncientDragonManualFirstPersonHandler {
     private static PoseProvider poseProvider = (player, hand, partialTick) -> {
         float p = DragonManualThinking.progress(player, partialTick);
         if (p < 0) return ReadingPose.IDLE;
-        if (DragonManualThinking.isCultivation(player)) {
-            float ease = CultivationManualAssembly.blend(p);
-            HumanoidArm holding = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-            float side = holding == HumanoidArm.RIGHT ? 1 : -1;
-            return new ReadingPose(side * .22f * ease, -.22f * ease, .12f * ease,
-                    -12 * ease, side * 12 * ease, side * -7 * ease, 0);
-        }
-        float phase = Math.min(Mth.clamp(p / .18f, 0, 1), Mth.clamp((1 - p) / .23f, 0, 1));
-        float ease = phase * phase * (3 - 2 * phase);
-        return new ReadingPose(0, -.28f * ease, 0, -8 * ease, 0, 0, .7f * ease);
+        float ease = ManualAssembly.blend(p);
+        HumanoidArm holding = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        float side = holding == HumanoidArm.RIGHT ? 1 : -1;
+        return new ReadingPose(side * .22f * ease, -.22f * ease, .12f * ease,
+                -12 * ease, side * 12 * ease, side * -7 * ease, 0);
     };
 
     private static LocalPlayer reader;
     private static int readySince, openingTick;
     private static boolean held, openingStarted, rustled;
     private static Paper equippedPaper;
-    private static boolean cultivationDrawn;
+    private static boolean thinkingDrawn;
 
     public static void beginHandFrame() {
-        cultivationDrawn = false;
+        thinkingDrawn = false;
     }
 
     private AncientDragonManualFirstPersonHandler() {}
@@ -120,13 +115,13 @@ public final class AncientDragonManualFirstPersonHandler {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || player.isScoping()) return;
-        boolean cultivationThinking = DragonManualThinking.isCultivation(player);
+        boolean thinking = DragonManualThinking.isActive(player);
         InteractionHand hand = event.getHand();
         Paper paper;
-        if (cultivationThinking) {
+        if (thinking) {
             event.setCanceled(true);
-            if (cultivationDrawn) return;
-            cultivationDrawn = true;
+            if (thinkingDrawn) return;
+            thinkingDrawn = true;
             hand = DragonManualThinking.readingHand(player);
             paper = paperFor(player.getItemInHand(hand));
         } else {
@@ -141,9 +136,9 @@ public final class AncientDragonManualFirstPersonHandler {
         float tilt = 0.5f - 0.5f * Mth.cos(Mth.clamp(1.1f - event.getInterpolatedPitch() / 45f, 0, 1) * Mth.PI);
         float swing = event.getSwingProgress();
         float swingArc = Mth.sin(Mth.sqrt(swing) * Mth.PI);
-        float equip = cultivationThinking ? 0 : event.getEquipProgress();
-        float participation = cultivationThinking
-                ? CultivationManualAssembly.blend(DragonManualThinking.progress(player, event.getPartialTick())) : 0;
+        float equip = thinking ? 0 : event.getEquipProgress();
+        float participation = thinking
+                ? ManualAssembly.blend(DragonManualThinking.progress(player, event.getPartialTick())) : 0;
         float pageHeight = twoHands ? Mth.lerp(participation, .88f, .60f) : .51f;
         float pageWidth = pageHeight * ASPECT;
         ReadingPose animation = poseProvider.sample(player, hand, event.getPartialTick());
@@ -182,7 +177,7 @@ public final class AncientDragonManualFirstPersonHandler {
 
             if (!player.isInvisible() && minecraft.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer) {
                 Quaternionf backToHandSpace = new Quaternionf(pageRotation).conjugate();
-                if (twoHands && opening < 1f && !cultivationThinking) {
+                if (twoHands && opening < 1f && !thinking) {
                     renderGrip(event, player, renderer, arm.getOpposite(), pageWidth, pageHeight, 0, backToHandSpace);
                     float reach = smooth(opening / .16f) * (1 - smooth((opening - .73f) / .27f));
                     renderGrip(event, player, renderer, arm, pageWidth, pageHeight, 0, backToHandSpace,
@@ -190,7 +185,7 @@ public final class AncientDragonManualFirstPersonHandler {
                             reach * (.08f + pageHeight * .5f * Mth.sin(fold * Mth.DEG_TO_RAD)));
                 } else {
                     renderGrip(event, player, renderer, arm, pageWidth, pageHeight, 0, backToHandSpace);
-                    if (twoHands && !cultivationThinking) renderGrip(event, player, renderer, arm.getOpposite(), pageWidth, pageHeight,
+                    if (twoHands && !thinking) renderGrip(event, player, renderer, arm.getOpposite(), pageWidth, pageHeight,
                             Mth.clamp(animation.supportHandLift(), 0, 1), backToHandSpace);
                 }
             }

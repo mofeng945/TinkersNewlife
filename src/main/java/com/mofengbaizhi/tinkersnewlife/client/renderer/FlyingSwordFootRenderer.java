@@ -1,12 +1,10 @@
 package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordFootEntity;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -65,9 +63,8 @@ public class FlyingSwordFootRenderer extends EntityRenderer<FlyingSwordFootEntit
         // 缩放
         poseStack.scale(1.2f, 1.2f, 1.2f);
 
-        var itemRenderer = Minecraft.getInstance().getItemRenderer();
-        itemRenderer.renderStatic(stack, ItemDisplayContext.NONE, packedLight, 0,
-                poseStack, buffer, entity.level(), 0);
+        com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordModels.renderRiding(
+                stack, poseStack, buffer, packedLight, 0, entity.level(), 0);
 
         poseStack.popPose();
     }

@@ -117,9 +117,13 @@ public final class BrokenToolModels {
                 LOGGER.error("[破损贴图] 找不到物品模型 {}（{}），已跳过", itemModel, entry.getKey());
                 continue;
             }
-            models.put(itemModel, new BrokenAwareModel(base, broken));
+            models.put(itemModel, withBrokenModel(base, broken));
         }
         TinkersNewlife.LOGGER.info("[烘焙耗时] 破损模型 took {} ms", (System.nanoTime() - __t0) / 1_000_000L);
+    }
+
+    public static BakedModel withBrokenModel(BakedModel base, BakedModel broken) {
+        return new BrokenAwareModel(base, broken);
     }
 
     /**

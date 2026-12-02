@@ -1,0 +1,33 @@
+{
+  "loader": "tconstruct:tool",
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "blade1": "tinkersnewlife:item/tool/flying_sword/compact16/blade1_broken",
+    "blade2": "tinkersnewlife:item/tool/flying_sword/compact16/blade2_broken",
+    "tough_handle1": "tinkersnewlife:item/tool/flying_sword/compact16/tough_handle1_broken",
+    "tough_handle2": "tinkersnewlife:item/tool/flying_sword/compact16/tough_handle2_broken",
+    "tool_handle": "tinkersnewlife:item/tool/flying_sword/compact16/tool_handle_broken"
+  },
+  "parts": [
+    {
+      "name": "blade1",
+      "index": 0
+    },
+    {
+      "name": "blade2",
+      "index": 1
+    },
+    {
+      "name": "tough_handle1",
+      "index": 2
+    },
+    {
+      "name": "tough_handle2",
+      "index": 3
+    },
+    {
+      "name": "tool_handle",
+      "index": 4
+    }
+  ]
+}
