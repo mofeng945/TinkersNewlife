@@ -21,11 +21,8 @@ import org.joml.Matrix4f;
 @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = net.minecraftforge.api.distmarker.Dist.CLIENT)
 public final class DragonStaffSouls {
     private static final net.minecraft.resources.ResourceLocation SLOTS = TinkersNewlife.prefix("dragon_staff_slots");
-    private static final int SPIRAL_LEVEL = 5;
-    private static final int SPIRAL_SEGMENTS = 60;
-    private static final double SPIRAL_TURNS = 3.75;
-    private static final int SPARKS_PER_STRAND = 5;
-    private static final int SPIRAL_PERIOD = 96;
+    private static final int RUNE_LEVEL = 5;
+    private static final int FLOW_PERIOD = 96;
     private static final double TAU = 2 * Math.PI;
     private static final int[] COLORS = {0xff6930, 0x91ecff, 0xc19bff};
     // The light overlays follow the item model's final transform.
@@ -96,15 +93,9 @@ public final class DragonStaffSouls {
         double time = tick % 24000 + partialTick;
         int staffLevel = ToolHelper.getActiveModifierLevel(tool, Modifiers.DRAGON_STAFF.getId());
         var matrix = pose.last().pose();
-        if (staffLevel >= SPIRAL_LEVEL) {
-            // Use a whole number of turns per period so the animation has a seamless wrap.
-            double cycle = (tick % SPIRAL_PERIOD + (double)partialTick) / SPIRAL_PERIOD;
-            var light = buffers.getBuffer(LIGHT);
-            for (int strand = 0; strand < 2; strand++) {
-                double phase = strand * .5;
-                staffSpiral(light, matrix, cycle, phase);
-                spiralSparks(light, matrix, cycle, phase);
-            }
+        if (staffLevel >= RUNE_LEVEL) {
+            double cycle = (tick % FLOW_PERIOD + (double) partialTick) / FLOW_PERIOD;
+            shaftRunes(buffers.getBuffer(LIGHT), matrix, cycle);
         }
         var data = tool.getPersistentData();
         if (!(data.get(SLOTS) instanceof ListTag slots)) return;
@@ -164,55 +155,77 @@ public final class DragonStaffSouls {
         }
     }
 
-    private record SpiralPoint(double x, double y, double z, double halfWidth, int color, int alpha) {
-        void emit(VertexConsumer vertices, Matrix4f matrix, double across, boolean edge) {
-            vertex(vertices, matrix, color, edge ? 0 : alpha, x, y + across * halfWidth, z);
-        }
-    }
+    private static final double[] RUNE_HEIGHTS = {-.3, 2.1, 5.5, 7.9, 11.2, 13.4, 17.7, 19.9};
+    // Each group of four coordinates describes one stroke on the model face.
+    private static final double[][] RUNE_STROKES = {
+            {0, -.62, .29, 0, .29, 0, 0, .62, 0, .62, -.29, 0, -.29, 0, 0, -.62, -.16, 0, .16, 0},
+            {0, -.60, 0, .60, 0, .56, -.28, .20, 0, .56, .28, .20, -.26, -.19, .26, -.19},
+            {-.28, .48, .25, .48, .25, .48, -.23, -.08, -.23, -.08, .25, -.08, .25, -.08, -.10, -.58}
+    };
 
-    private static final double[] SPIRAL_PROFILE = {-1, -.60, .60, 1};
-
-    private static void staffSpiral(VertexConsumer vertices, Matrix4f matrix, double cycle, double phase) {
-        SpiralPoint start = spiralPoint(0, cycle, phase);
-        for (int segment = 1; segment <= SPIRAL_SEGMENTS; segment++) {
-            SpiralPoint end = spiralPoint((double) segment / SPIRAL_SEGMENTS, cycle, phase);
-            for (int j = 0; j < SPIRAL_PROFILE.length - 1; j++) {
-                double lower = SPIRAL_PROFILE[j], upper = SPIRAL_PROFILE[j + 1];
-                start.emit(vertices, matrix, lower, j == 0);
-                end.emit(vertices, matrix, lower, j == 0);
-                end.emit(vertices, matrix, upper, j == SPIRAL_PROFILE.length - 2);
-                start.emit(vertices, matrix, upper, j == SPIRAL_PROFILE.length - 2);
+    private static void shaftRunes(VertexConsumer vertices, Matrix4f matrix, double cycle) {
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < RUNE_HEIGHTS.length; i++) {
+                double y = RUNE_HEIGHTS[i];
+                double phase = (y + 2) / 24 - cycle;
+                double glow = flowPulse(phase);
+                int color = flowColor(cycle, phase);
+                int alpha = (int) (27 + 192 * glow);
+                double z = 8 + side * shaftFace(y);
+                double[] rune = RUNE_STROKES[i % RUNE_STROKES.length];
+                for (int stroke = 0; stroke < rune.length; stroke += 4) {
+                    shaftStroke(vertices, matrix, 7.92 + side * rune[stroke], y + rune[stroke + 1], z,
+                            7.92 + side * rune[stroke + 2], y + rune[stroke + 3], z, .047, color, alpha);
+                }
             }
-            start = end;
+            for (int i = 0; i < 48; i++) {
+                double y = -1.8 + i * .48;
+                double next = y + .48;
+                double phase = (y + 2) / 24 - cycle;
+                double glow = flowPulse(phase);
+                if (glow < .025) continue;
+                shaftStroke(vertices, matrix, 7.92 + side * (.47 + .07 * Math.sin(y * .75)), y, 8 + side * shaftFace(y),
+                        7.92 + side * (.47 + .07 * Math.sin(next * .75)), next, 8 + side * shaftFace(next),
+                        .035 + .045 * glow, flowColor(cycle, phase), (int) (156 * glow));
+            }
+            for (int i = 0; i < 3; i++) {
+                double age = cycle + i * .19 + side * .08;
+                age -= Math.floor(age);
+                if (age >= .34) continue;
+                double drift = age / .34;
+                orb(vertices, matrix, 7.92 + side * (.32 + .5 * drift), 21.8 + drift * 1.45,
+                        8 + side * (1.23 + drift * .55), .08 + .06 * (1 - drift),
+                        flowColor(cycle, i / 3.0), (int) (140 * Math.sin(Math.PI * drift)));
+            }
         }
     }
 
-    private static SpiralPoint spiralPoint(double along, double cycle, double phase) {
-        double angle = TAU * (SPIRAL_TURNS * along - cycle + phase);
-        double endFade = Math.min(1, 8 * Math.min(along, 1 - along));
-        double pulse = .5 + .5 * Math.sin(TAU * (3 * along - 2 * cycle + phase));
-        // Model pixels. The shaft axis is x=7.92, z=8, with the collar at y=21.93.
-        double radius = 1.95 + .55 * Math.sin(Math.PI * along) + .14 * pulse;
-        return new SpiralPoint(7.92 + radius * Math.cos(angle), -2.4 + 24.6 * along,
-                8 + radius * Math.sin(angle), (.42 + .16 * pulse) * endFade,
-                spiralColor(along - cycle + phase * .4), (int)((175 + 70 * pulse) * endFade));
+    private static double flowPulse(double phase) {
+        double wave = .5 + .5 * Math.cos(TAU * phase);
+        return wave * wave * wave * wave;
     }
 
-    private static void spiralSparks(VertexConsumer vertices, Matrix4f matrix, double cycle, double phase) {
-        for (int i = 0; i < SPARKS_PER_STRAND; i++) {
-            double age = cycle * 3 + (double) i / SPARKS_PER_STRAND + phase;
-            age -= Math.floor(age);
-            double along = .14 + .72 * (i + .5) / SPARKS_PER_STRAND;
-            var origin = spiralPoint(along, cycle - age / 3, phase);
-            double drift = 1 + .52 * age;
-            double fade = Math.sin(Math.PI * age) * (1 - .5 * age);
-            orb(vertices, matrix, 7.92 + (origin.x() - 7.92) * drift, origin.y() + 1.7 * age,
-                    8 + (origin.z() - 8) * drift, .13 + .10 * fade, origin.color(), (int) (215 * fade));
-        }
+    private static double shaftFace(double y) {
+        if (y >= 3.32 && y <= 10.04) return 1.43;
+        if (y >= 14.54 && y <= 16.6) return 1.12;
+        if (y >= 21.58) return 1.24;
+        return .86;
     }
 
-    private static int spiralColor(double phase) {
-        double step = (phase - Math.floor(phase)) * COLORS.length;
+    private static void shaftStroke(VertexConsumer vertices, Matrix4f matrix, double x0, double y0, double z0,
+                                    double x1, double y1, double z1, double width, int color, int alpha) {
+        double length = Math.hypot(x1 - x0, y1 - y0);
+        double dx = (y1 - y0) * width / length;
+        double dy = (x0 - x1) * width / length;
+        vertex(vertices, matrix, color, alpha, x0 - dx, y0 - dy, z0);
+        vertex(vertices, matrix, color, alpha, x1 - dx, y1 - dy, z1);
+        vertex(vertices, matrix, color, alpha, x1 + dx, y1 + dy, z1);
+        vertex(vertices, matrix, color, alpha, x0 + dx, y0 + dy, z0);
+    }
+
+    private static int flowColor(double cycle, double phase) {
+        double hue = cycle + .10 * Math.sin(TAU * phase);
+        double step = (hue - Math.floor(hue)) * COLORS.length;
         int index = Math.min((int) step, COLORS.length - 1);
         double blend = step - index;
         blend = blend * blend * (3 - 2 * blend);
