@@ -2,6 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordFlightAnimation;
+import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordTrailRenderer;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,7 @@ public final class FlyingSwordFootRenderHandler {
         var camera = event.getCamera().getPosition();
         var pose = event.getPoseStack();
         var buffers = mc.renderBuffers().bufferSource();
+        FlyingSwordTrailRenderer.beginRidingFrame(level);
         for (var player : level.players()) {
             if (!player.isAlive() || player.isSpectator() || player.isInvisible()) continue;
             var sword = FlyingSwordCuriosHandler.feetSwordOf(player);
@@ -38,6 +40,8 @@ public final class FlyingSwordFootRenderHandler {
             pose.pushPose();
             try {
                 pose.translate(position.x - camera.x, position.y - camera.y, position.z - camera.z);
+                var trailPosition = position.add(FlyingSwordFlightAnimation.trailOffset(frame, yaw));
+                FlyingSwordTrailRenderer.renderRidingTrail(player, trailPosition, pose, buffers, partial);
                 // Local +Z follows the sword's heading, independently of the side-on player pose.
                 pose.mulPose(Axis.YP.rotationDegrees(-yaw));
                 var offset = frame.offset();

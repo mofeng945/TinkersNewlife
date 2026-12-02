@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -17,6 +18,11 @@ import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -27,6 +33,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * 飞剑「影视级流光拖尾」：动态条带（Ribbon）+ 顶点色流光，<b>不依赖任何第三方模组</b>、
@@ -70,6 +77,7 @@ import java.util.Map;
  * 全程 try/catch；渲染类型任何一步失败都只记一条 warn 并整段跳过（保留原版粒子），
  * 绝不影响正常游戏。开关：配置 {@code flying_sword/enable_trail}。
  */
+@Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class FlyingSwordTrailRenderer {
 
     private static final ResourceLocation TRAIL_TEXTURE =
@@ -91,6 +99,8 @@ public final class FlyingSwordTrailRenderer {
     private static final int TUBE_SIDES = 8;
 
     private static final Map<Integer, Trail> TRAILS = new HashMap<>();
+    private static final Map<UUID, Trail> RIDING_TRAILS = new HashMap<>();
+    private static ClientLevel ridingLevel;
 
     private static RenderType trailRenderType;
     private static boolean loggedOnce = false;
@@ -157,6 +167,56 @@ public final class FlyingSwordTrailRenderer {
     //  由 FlyingSwordRenderer 每帧调用
     // ============================================================
 
+    /** Clears unobserved riders and prevents histories crossing worlds or reconnects. */
+    public static void beginRidingFrame(ClientLevel level) {
+        if (ridingLevel != level) {
+            RIDING_TRAILS.clear();
+            ridingLevel = level;
+        }
+        long tick = level.getGameTime();
+        RIDING_TRAILS.values().removeIf(trail -> tick - trail.lastSeenTick > 2);
+    }
+
+    public static void renderRidingTrail(Player player, Vec3 attachment, PoseStack poseStack,
+                                         MultiBufferSource buffer, float partialTick) {
+        if (!ModConfig.FLYING_SWORD_TRAIL.get() || !FlyingSwordFlightAnimation.isFlying(player)) {
+            RIDING_TRAILS.remove(player.getUUID());
+            return;
+        }
+        try {
+            long tick = player.level().getGameTime();
+            Trail trail = RIDING_TRAILS.computeIfAbsent(player.getUUID(), id -> new Trail());
+            recordRidingPoint(trail, attachment, tick);
+            drawTrail(trail, poseStack, buffer, player.getPosition(partialTick));
+        } catch (RuntimeException exception) {
+            RIDING_TRAILS.remove(player.getUUID());
+            TinkersNewlife.LOGGER.warn("[飞剑] 御剑拖尾渲染失败: {}", exception.toString());
+        }
+    }
+
+    private static void recordRidingPoint(Trail trail, Vec3 attachment, long tick) {
+        var newest = trail.points.peekFirst();
+        // A teleport or a tracking gap starts a fresh trail at the sword's current hilt.
+        if (newest != null && (newest.pos.distanceTo(attachment) > 8 || tick - trail.lastSeenTick > 2)) {
+            trail.points.clear();
+            newest = null;
+        }
+        trail.lastSeenTick = tick;
+        if (newest == null || newest.pos.distanceTo(attachment) >= MIN_STEP) {
+            trail.points.addFirst(new Point(attachment, tick));
+        }
+        prune(trail, tick);
+    }
+
+    @SubscribeEvent
+    public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() == ridingLevel) {
+            RIDING_TRAILS.clear();
+            TRAILS.clear();
+            ridingLevel = null;
+        }
+    }
+
     /**
      * 记录轨迹点并绘制条带。必须在实体渲染器<b>最开始</b>调用（poseStack 还没被剑身模型变换污染）。
      */
@@ -199,20 +259,7 @@ public final class FlyingSwordTrailRenderer {
             prune(trail, tick);
             dropStale(tick);
 
-            if (trail.points.size() < 2) return;
-
-            // ---- 2) 绘制条带 ----
-            RenderType type = renderType();
-            if (type == null) return;
-
-            // 流光相位：客户端秒级时间（原来是写进着色器 uniform，现在直接算在顶点色上）
-            float time = (float) (System.currentTimeMillis() % 1_000_000L) / 1000.0f;
-
-            Matrix4f matrix = new Matrix4f(poseStack.last().pose());   // 复制：后面剑身模型会继续改这个矩阵
-            Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-
-            VertexConsumer consumer = buffer.getBuffer(type);
-            int vertices = buildTube(consumer, matrix, trail, cam, origin, time);
+            int vertices = drawTrail(trail, poseStack, buffer, origin);
 
             if (!loggedOnce && vertices > 0) {
                 loggedOnce = true;
@@ -222,6 +269,16 @@ public final class FlyingSwordTrailRenderer {
             TRAILS.clear();
             TinkersNewlife.LOGGER.warn("[飞剑] 拖尾渲染异常，已跳过: {}", t.toString());
         }
+    }
+
+    private static int drawTrail(Trail trail, PoseStack poseStack, MultiBufferSource buffer, Vec3 origin) {
+        if (trail.points.size() < 2) return 0;
+        RenderType type = renderType();
+        if (type == null) return 0;
+        float time = (float) (System.currentTimeMillis() % 1_000_000L) / 1000.0f;
+        Matrix4f matrix = new Matrix4f(poseStack.last().pose());
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        return buildTube(buffer.getBuffer(type), matrix, trail, camera, origin, time);
     }
 
     /** 三重裁剪：点数、总长度、点存活时间 */

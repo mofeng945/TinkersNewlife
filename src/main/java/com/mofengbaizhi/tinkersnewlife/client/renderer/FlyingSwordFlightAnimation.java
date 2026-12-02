@@ -79,11 +79,14 @@ public final class FlyingSwordFlightAnimation {
         if (flight == null || !FlyingSwordFlight.canRide(player)) return idle(time);
         double elapsed = time - flight.startedAt;
         if (flight.stage == Stage.RIDING) return new Frame(new Vec3(0, -.10, 0), 90, 0, 1);
-        return launch((float) (elapsed / FlyingSwordFlight.LAUNCH_TICKS));
+        float progress = (float) (elapsed / FlyingSwordFlight.LAUNCH_TICKS);
+        var frame = launch(progress);
+        double hover = Math.sin(flight.startedAt * .12) * .10 * (1 - smooth(progress / .72f));
+        return new Frame(frame.offset.add(0, hover, 0), frame.pitch, frame.bank, frame.stance);
     }
 
     public static Frame idle(double time) {
-        return new Frame(new Vec3(0, .98 + Math.sin(time * .12) * .025, -.62), 0, 0, 0);
+        return new Frame(new Vec3(0, .98 + Math.sin(time * .12) * .10, -.62), 0, 0, 0);
     }
 
     public static Frame launch(float progress) {
@@ -103,6 +106,22 @@ public final class FlyingSwordFlightAnimation {
         }
         float insert = smooth((t - .90f) / .10f);
         return new Frame(new Vec3(0, -.10, Mth.lerp(insert, -.85, 0)), 90, 0, insert);
+    }
+
+    /** World-oriented attachment at the hilt, following the same bank and pitch as the sword model. */
+    public static Vec3 trailOffset(Frame frame, float yaw) {
+        double bank = Math.toRadians(frame.bank);
+        double pitch = Math.toRadians(frame.pitch);
+        double tailY = -.50 * Math.cos(bank);
+        var local = frame.offset.add(.50 * Math.sin(bank), tailY * Math.cos(pitch), tailY * Math.sin(pitch));
+        double angle = Math.toRadians(-yaw);
+        return new Vec3(local.x * Math.cos(angle) + local.z * Math.sin(angle), local.y,
+                -local.x * Math.sin(angle) + local.z * Math.cos(angle));
+    }
+
+    public static boolean isFlying(Player player) {
+        checkWorld();
+        return FLIGHTS.containsKey(player.getUUID()) && FlyingSwordFlight.canRide(player);
     }
 
     public static float stance(Player player, float partial) {
@@ -141,9 +160,20 @@ public final class FlyingSwordFlightAnimation {
         model.rightLeg.yRot = Mth.lerp(weight, model.rightLeg.yRot, 0);
         model.leftLeg.zRot = Mth.lerp(weight, model.leftLeg.zRot, 0);
         model.rightLeg.zRot = Mth.lerp(weight, model.rightLeg.zRot, 0);
+        boolean keepAction = player.swinging || player.isUsingItem() || DragonManualThinking.isActive(player)
+                || model.rightArmPose.isTwoHanded() || model.leftArmPose.isTwoHanded();
         for (HumanoidArm arm : HumanoidArm.values()) {
-            if (!armBehind(player, model, arm)) continue;
             var part = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
+            if (!armBehind(player, model, arm)) {
+                var armPose = arm == HumanoidArm.RIGHT ? model.rightArmPose : model.leftArmPose;
+                if (!keepAction && armPose == HumanoidModel.ArmPose.ITEM) {
+                    // Match vanilla's stationary item hold, removing walking and idle bobbing.
+                    part.xRot = Mth.lerp(weight, part.xRot, -(float) Math.PI / 10);
+                    part.yRot = Mth.lerp(weight, part.yRot, 0);
+                    part.zRot = Mth.lerp(weight, part.zRot, 0);
+                }
+                continue;
+            }
             float side = arm == HumanoidArm.RIGHT ? 1 : -1;
             // Arms hang lower behind the back; the forward shoulder offset sinks them partly into the torso.
             part.xRot = Mth.lerp(weight, part.xRot, .20f);
