@@ -17,8 +17,7 @@ import org.joml.Matrix4f;
 
 
 /**
- * One flying crescent plus a starry wake behind it. The crescent plane is built in world
- * space and tilted toward the flight axis, so it stays visible instead of collapsing edge-on.
+ * The crescent lies in the plane spanned by the flight and blade-width axes.
  */
 public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlashEntity> {
     private static final ResourceLocation CORE =
@@ -29,8 +28,6 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
     private static final RenderType WAKE_TYPE = RenderType.entityTranslucentEmissive(TRAIL);
     /** Half of the crescent's opening angle, in degrees. */
     private static final double SPAN = 76.0;
-    /** Keeps the crescent from turning into an invisible edge-on line. */
-    private static final double TILT = 55.0;
     private static final int SEGMENTS = 24;
     private static final int TRAIL_STEPS = 18;
 
@@ -54,13 +51,12 @@ public final class DreadsteelSlashRenderer extends EntityRenderer<DreadsteelSlas
         // Randomly rotate the crescent plane about the flight axis; the projectile stays on aim.
         double roll = Math.toRadians(entity.bladeAngle());
         Vec3 tiltedUp = perpendicular.scale(Math.cos(roll)).add(dir.cross(perpendicular).scale(Math.sin(roll))).normalize();
-        Vec3 u = dir.scale(Math.cos(Math.toRadians(TILT))).add(tiltedUp.scale(Math.sin(Math.toRadians(TILT)))).normalize();
-        Vec3 v = dir.cross(u).normalize();
+        Vec3 v = dir.cross(tiltedUp).normalize();
 
         float radius = 1.5f * Math.max(.7f, entity.trailWidth());
         Matrix4f matrix = pose.last().pose();
         wake(buffers.getBuffer(WAKE_TYPE), matrix, dir, v, radius, fade);
-        blade(buffers.getBuffer(StarfallRenderTypes.ARROW_TRAIL), matrix, u, v, radius, fade);
+        blade(buffers.getBuffer(StarfallRenderTypes.ARROW_TRAIL), matrix, dir, v, radius, fade);
         super.render(entity, yaw, partial, pose, buffers, light);
     }
 
