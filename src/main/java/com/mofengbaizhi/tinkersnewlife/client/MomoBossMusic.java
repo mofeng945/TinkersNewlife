@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.Music;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -31,6 +32,20 @@ public final class MomoBossMusic {
         }
         if (music == null) music = new Music(Holder.direct(ModSounds.MOMO_BOSS_MUSIC.get()), 0, 0, true);
         return music;
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || activeDimension == null) return;
+        Minecraft client = Minecraft.getInstance();
+        Music bossMusic = forCurrentFight(client);
+        if (bossMusic == null || client.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MUSIC) <= 0
+                || client.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER) <= 0) return;
+        var manager = client.getMusicManager();
+        if (!manager.isPlayingMusic(bossMusic)) {
+            manager.stopPlaying();
+            manager.startPlaying(bossMusic);
+        }
     }
 
     @SubscribeEvent

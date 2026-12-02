@@ -7,8 +7,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 
 final class DragonStaffCircleBounds {
-    // The nearest point on the star boundary is on a triangle edge, halfway to a tip.
-    private static final double HEXAGRAM_INRADIUS = .72 * .5;
+    // Fit the dragon inside the outer ring. The hexagram fills the center of that ring.
+    private static final double OUTER_RING_INNER_EDGE = .94 - .095;
     private static final double INITIAL_SCALE = .78;
 
     private static final ClassValue<List<Field>> ICE_AND_FIRE_PARTS = new ClassValue<>() {
@@ -27,7 +27,7 @@ final class DragonStaffCircleBounds {
 
     private DragonStaffCircleBounds() {}
 
-    /** Fit the entire footprint inside even the narrower sections of the expanding star. */
+    /** Fit the entire footprint inside the outer ring at the start of the animation. */
     static float radius(Entity dragon) {
         double reach = footprint(dragon.getBoundingBox(), dragon.getX(), dragon.getZ());
         var parts = dragon.getParts();
@@ -52,7 +52,7 @@ final class DragonStaffCircleBounds {
                 // A fork without these fields still uses its body and Forge part bounds.
             }
         }
-        return (float) ((reach + Math.max(.3, reach * .06)) / (HEXAGRAM_INRADIUS * INITIAL_SCALE));
+        return (float) ((reach + Math.max(.3, reach * .06)) / (OUTER_RING_INNER_EDGE * INITIAL_SCALE));
     }
 
     private static double footprint(AABB bounds, double x, double z) {

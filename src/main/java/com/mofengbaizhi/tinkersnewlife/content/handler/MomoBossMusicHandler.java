@@ -29,8 +29,8 @@ public final class MomoBossMusicHandler {
         Map<ServerPlayer, ResourceLocation> audience = new HashMap<>();
         for (KtuluMomo boss : KtuluMomo.TNL_ACTIVE.values()) {
             if (boss.isRemoved() || boss.tnl$isDead() || !boss.tnl$isBossForm()) continue;
-            for (ServerPlayer player : boss.tnl$bossAudience()) {
-                if (player.level() == boss.level() && player.isAlive() && player.distanceTo(boss) <= 64.0F) {
+            for (var nearby : boss.level().players()) {
+                if (nearby instanceof ServerPlayer player && player.isAlive() && player.distanceToSqr(boss) <= 64.0 * 64.0) {
                     audience.put(player, player.level().dimension().location());
                 }
             }
