@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection;
 import com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -49,7 +50,7 @@ public final class FlyingSwordFlight {
 
     public static void request(ServerPlayer player, boolean start) {
         if (!start) {
-            clear(player);
+            if (!AstralProjection.active(player) || !canRide(player)) clear(player);
             sendSelf(player);
             return;
         }
@@ -95,9 +96,29 @@ public final class FlyingSwordFlight {
         TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), view(player, null));
     }
 
+    public static void updateProjectionFlight(ServerPlayer player) {
+        if (canRide(player)) {
+            Flight flight = FLIGHTS.get(player.getUUID());
+            if (flight != null && (flight.level != player.serverLevel()
+                    || flight.creativeFlight != FlyingSwordCuriosHandler.usesCreativeFlight(player))) {
+                clear(player);
+            }
+            if (!isActive(player)) request(player, true);
+        } else {
+            clear(player);
+        }
+        if (!player.getAbilities().mayfly || !player.getAbilities().flying) {
+            player.getAbilities().mayfly = true;
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
+        boolean projecting = AstralProjection.active(player);
+        if (projecting) updateProjectionFlight(player);
         Flight flight = FLIGHTS.get(player.getUUID());
         if (!canRide(player)) {
             clear(player);
@@ -109,7 +130,7 @@ public final class FlyingSwordFlight {
         }
         if (flight.level != player.serverLevel() || !player.getAbilities().flying
                 || flight.creativeFlight != FlyingSwordCuriosHandler.usesCreativeFlight(player)
-                || (!flight.creativeFlight && player.isShiftKeyDown())) {
+                || (!projecting && !flight.creativeFlight && player.isShiftKeyDown())) {
             clear(player);
             return;
         }

@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordFootEntity;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
@@ -134,11 +135,16 @@ public class FlyingSwordCuriosHandler {
     // ============================================================
 
     /** 授予飞行权限：只在"本会话第一次由飞剑授予"时记快照 ✓（绝不覆盖 ✓） */
+    public static boolean mayFlyWithoutSword(Player player) {
+        return PREV_MAYFLY.getOrDefault(player.getUUID(), player.getAbilities().mayfly);
+    }
+
     private static void grantFlight(Player player) {
         if (player.isCreative() || player.isSpectator()) return;   // 本来就会飞：不记快照也不授予 ✓
         // Reassert permission if a game-mode or ability update reset it during this session.
         if (GRANTED.add(player.getUUID())) {
-            PREV_MAYFLY.put(player.getUUID(), player.getAbilities().mayfly);
+            PREV_MAYFLY.put(player.getUUID(), AstralProjection.active(player)
+                    ? AstralProjection.mayFlyBeforeProjection(player) : player.getAbilities().mayfly);
         }
         if (!player.getAbilities().mayfly) {
             player.getAbilities().mayfly = true;

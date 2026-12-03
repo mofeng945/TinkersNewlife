@@ -3,6 +3,8 @@ package com.mofengbaizhi.tinkersnewlife.content.astral;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import com.mofengbaizhi.tinkersnewlife.content.ModEffects;
+import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
+import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight;
 import com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.core.BlockPos;
@@ -40,6 +42,10 @@ public final class AstralProjection {
     private static final TicketType<UUID> BODY_TICKET=TicketType.create("tnl_astral_body",UUID::compareTo);
     private AstralProjection(){}
     public static boolean active(Player p){return p.level().isClientSide?p.getPersistentData().getBoolean(CLIENT):p.getPersistentData().contains(SESSION);}
+    public static boolean mayFlyBeforeProjection(Player p) {
+        return p.getPersistentData().getCompound(SESSION).getBoolean("MayFly");
+    }
+
     private static int rank(ServerPlayer p){var tool=ToolHelper.getToolStack(p.getItemBySlot(EquipmentSlot.HEAD));return tool==null||tool.isBroken()?0:Math.min(3,ToolHelper.getActiveModifierLevel(tool,ID));}
     public static void toggle(ServerPlayer p){
         if(active(p)){finish(p);return;}
@@ -48,15 +54,18 @@ public final class AstralProjection {
         if(left>0){p.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.tinkersnewlife.astral_cooldown",(left+19)/20),true);return;}
         var level=p.serverLevel();var a=new CompoundTag();var at=p.position();
         a.putDouble("X",at.x);a.putDouble("Y",at.y);a.putDouble("Z",at.z);a.putFloat("Yaw",p.getYRot());a.putFloat("Pitch",p.getXRot());
-        a.putString("Dim",level.dimension().location().toString());a.putBoolean("MayFly",p.getAbilities().mayfly);a.putBoolean("Flying",p.getAbilities().flying);
+        a.putString("Dim",level.dimension().location().toString());a.putBoolean("MayFly",FlyingSwordCuriosHandler.mayFlyWithoutSword(p));
+        a.putBoolean("Flying",p.getAbilities().flying);
+        a.putBoolean("SwordFlight",FlyingSwordFlight.isActive(p));
         var body=ModEntities.ASTRAL_BODY.get().create(level);if(body==null)return;body.bind(p);
         if(!level.addFreshEntity(body))return;
         a.putUUID("Body",body.getUUID());p.getPersistentData().put(SESSION,a);
         level.getChunkSource().addRegionTicket(BODY_TICKET,new ChunkPos(p.blockPosition()),2,p.getUUID());
         if(!p.addEffect(new MobEffectInstance(ModEffects.SOUL_PROJECTION.get(),600*rank,rank-1,false,true,true))){finish(p);return;}
         a.putInt("Rank",rank);
-        p.getAbilities().mayfly=true;p.getAbilities().flying=true;p.onUpdateAbilities();p.fallDistance=0;
         broadcast(p,true);
+        FlyingSwordFlight.updateProjectionFlight(p);
+        p.fallDistance=0;
     }
     private static void finish(ServerPlayer p){
         var data=p.getPersistentData();if(!data.contains(SESSION))return;var a=data.getCompound(SESSION);data.remove(SESSION);
@@ -73,8 +82,15 @@ public final class AstralProjection {
             }finally{level.getChunkSource().removeRegionTicket(BODY_TICKET,chunk,2,p.getUUID());}
         }
         p.removeEffect(ModEffects.SOUL_PROJECTION.get());p.setDeltaMovement(Vec3.ZERO);p.fallDistance=0;
-        p.getAbilities().mayfly=p.isCreative()||p.isSpectator()||a.getBoolean("MayFly");
-        p.getAbilities().flying=p.isSpectator()||p.getAbilities().mayfly&&a.getBoolean("Flying");p.onUpdateAbilities();broadcast(p,false);
+        boolean keepSwordFlight = a.getBoolean("SwordFlight") && FlyingSwordFlight.canRide(p)
+                && FlyingSwordFlight.isActive(p);
+        if (!keepSwordFlight) FlyingSwordFlight.request(p, false);
+        p.getAbilities().mayfly = p.isCreative() || p.isSpectator() || a.getBoolean("MayFly");
+        FlyingSwordCuriosHandler.updateFlightPermission(p);
+        p.getAbilities().flying = p.isSpectator() || p.getAbilities().mayfly && a.getBoolean("Flying")
+                && (!a.getBoolean("SwordFlight") || keepSwordFlight || a.getBoolean("MayFly") || p.isCreative());
+        p.onUpdateAbilities();
+        broadcast(p,false);
     }
     static boolean bodyHit(ServerPlayer owner, AstralBodyEntity body){
         var anchor=owner.getPersistentData().getCompound(SESSION);

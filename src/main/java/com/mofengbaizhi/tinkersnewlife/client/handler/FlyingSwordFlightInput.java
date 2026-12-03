@@ -2,6 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordFlightAnimation;
+import com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight.Stage;
@@ -44,7 +45,7 @@ public final class FlyingSwordFlightInput {
         }
         if (FlyingSwordFlightAnimation.isFlying(player)) {
             heldTicks = 0;
-            if (event.getInput().shiftKeyDown) {
+            if (event.getInput().shiftKeyDown && !AstralProjection.active(player)) {
                 FlyingSwordFlightAnimation.update(player.getUUID(), Stage.IDLE, 0);
                 TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(false));
                 player.onUpdateAbilities();
@@ -54,7 +55,7 @@ public final class FlyingSwordFlightInput {
             }
             return;
         }
-        if (minecraft.screen != null || !minecraft.options.keyJump.isDown() || minecraft.options.keyShift.isDown()) {
+        if (AstralProjection.active(player) || minecraft.screen != null || !minecraft.options.keyJump.isDown() || minecraft.options.keyShift.isDown()) {
             heldTicks = 0;
             return;
         }
