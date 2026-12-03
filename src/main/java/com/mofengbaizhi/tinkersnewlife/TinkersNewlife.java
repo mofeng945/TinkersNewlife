@@ -81,19 +81,6 @@ public class TinkersNewlife {
 
     private static int packetId = 0;
 
-    public static void logSwordModifierRegistry(String stage) {
-        var manager = slimeknights.tconstruct.library.modifiers.ModifierManager.INSTANCE;
-        var snapshot = java.util.List.of("flying_sword", "demon_sword", "righteous_sword", "sword_metamorphosis")
-                .stream().map(name -> {
-                    var id = new slimeknights.tconstruct.library.modifiers.ModifierId(MOD_ID, name);
-                    var modifier = manager.getStatic(id);
-                    return name + "=" + (modifier == manager.getDefaultValue() ? "missing" : modifier.getClass().getSimpleName());
-                }).toList();
-        LOGGER.info("[剑强化注册] stage={} side={} registrationComplete={} registry={} entries={}",
-                stage, net.minecraftforge.fml.loading.FMLEnvironment.dist, manager.isModifiersRegistered(),
-                System.identityHashCode(manager), snapshot);
-    }
-
     /**
      * 注册客户端→服务端（C2S）网络包。
      * ⭐ 显式声明 {@code NetworkDirection.PLAY_TO_SERVER}：5 参 registerMessage 的方向为
@@ -181,8 +168,6 @@ public class TinkersNewlife {
         com.mofengbaizhi.tinkersnewlife.content.ModSounds.SOUNDS.register(modEventBus);
 
         Modifiers.MODIFIERS.register(modEventBus);
-        modEventBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent event) ->
-                logSwordModifierRegistry("load complete"));
         // ⭐ §1137 粒子（⚠ 漏挂这一步不会编译报错 ✗ 只会在运行时取到 null ✗）
         com.mofengbaizhi.tinkersnewlife.content.ModParticles.PARTICLES.register(modEventBus);
 
