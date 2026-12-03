@@ -139,7 +139,7 @@ public final class DragonMilestones {
         data.putLong(BITE_UNTIL, dragon.level().getGameTime() + 100);
     }
 
-    @SubscribeEvent(priority = EventPriority.MONITOR)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void biteDeath(LivingDeathEvent event) {
         if (!(event.getSource().getDirectEntity() instanceof TamableAnimal dragon)
                 || !event.getSource().is(net.minecraft.world.damagesource.DamageTypes.MOB_ATTACK)

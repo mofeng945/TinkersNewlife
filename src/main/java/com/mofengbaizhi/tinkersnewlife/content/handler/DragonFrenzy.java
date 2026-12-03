@@ -35,7 +35,7 @@ public final class DragonFrenzy {
         return Math.max(1, (int)Math.round(baseTicks / (1 + bonus(dragon))));
     }
 
-    @SubscribeEvent(priority = EventPriority.MONITOR)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void hit(LivingDamageEvent event) {
         var dragon = event.getEntity();
         var attacker = event.getSource().getEntity();

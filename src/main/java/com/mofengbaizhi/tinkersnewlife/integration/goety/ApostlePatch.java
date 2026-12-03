@@ -278,7 +278,7 @@ public final class ApostlePatch {
     private static final Map<ServerLevel, java.util.Set<Apostle>> APOSTLES = new ConcurrentHashMap<>();
     private static final Apostle[] NO_APOSTLES = new Apostle[0];
 
-    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.MONITOR)
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void indexApostle(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Apostle apostle) {
             APOSTLES.computeIfAbsent(level, ignored -> ConcurrentHashMap.newKeySet()).add(apostle);
