@@ -1,0 +1,15 @@
+{
+  "name": "Sword Burst",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:fire_charge",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Flying Sword upgrade. Costs one upgrade slot. Apply with 2 fire charges, 4 gunpowder, and 1 echo shard."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each phantom has an 8% chance to glow red and burst on impact, with at most one explosive phantom per follow-up volley. Damage is 1% of maximum durability plus 0.5 per stored soul, falling off over 3 blocks. The burst consumes all stored souls and 5% of maximum durability, rounded up. It leaves blocks intact."
+    }
+  ]
+}

@@ -8,6 +8,14 @@ import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordTargets;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.DemonSwordModifier;
+import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
+import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import slimeknights.tconstruct.library.tools.stat.ToolStats;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.RighteousSwordModifier;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -64,6 +72,11 @@ public class FlyingSwordEntity extends Projectile {
     private static final EntityDataAccessor<Integer> FORMATION_COUNT =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.INT);
 
+    private static final EntityDataAccessor<Boolean> EXPLOSIVE =
+            SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final DustParticleOptions BURST_GLOW = new DustParticleOptions(new Vector3f(1F, .04F, .08F), 1.25F);
+    private static final double BURST_RADIUS = 3;
+    private static final float BURST_CHANCE = .08F;
     private static final EntityDataAccessor<Boolean> FOLLOW_UP_WAITING =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.BOOLEAN);
 
@@ -138,6 +151,7 @@ public class FlyingSwordEntity extends Projectile {
         this.getEntityData().define(TARGET_UUID, "");
         this.getEntityData().define(FOLLOW_UP_OWNER, "");
         this.getEntityData().define(FOLLOW_UP_WAITING, false);
+        this.getEntityData().define(EXPLOSIVE, false);
         this.getEntityData().define(PHANTOM_INDEX, 0);
         this.getEntityData().define(FORMATION_COUNT, 2);
     }
@@ -226,6 +240,15 @@ public class FlyingSwordEntity extends Projectile {
     /** 拖尾配色（客户端流光拖尾用，与粒子同色系） */
     public Vector3f getTrailColor() { return this.trailColor; }
 
+    public boolean isExplosive() { return getEntityData().get(EXPLOSIVE); }
+
+    public boolean rollSwordBurst(ItemStack source) {
+        boolean explosive = ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(source), Modifiers.SWORD_BURST.getId()) > 0
+                && random.nextFloat() < BURST_CHANCE;
+        getEntityData().set(EXPLOSIVE, explosive);
+        return explosive;
+    }
+
     public void findAndSetTarget() {
         if (this.level().isClientSide) return;
         Player owner = this.getOwner() instanceof Player player ? player : null;
@@ -287,6 +310,9 @@ public class FlyingSwordEntity extends Projectile {
     @Override
     public void tick() {
         super.tick();
+        if (level().isClientSide && isExplosive()) {
+            level().addParticle(BURST_GLOW, getX(), getY() + getBbHeight() * .5, getZ(), 0, 0, 0);
+        }
 
         if (this.level().isClientSide) {
             return;   // 客户端只负责渲染（流光拖尾在 FlyingSwordTrailRenderer 里绘制）
@@ -402,6 +428,7 @@ public class FlyingSwordEntity extends Projectile {
         }
 
         attackNearbyEntities(owner);
+        if (isRemoved()) return;
         if (this.hitCount > 0) {
             startReturn();
             return;
@@ -500,11 +527,49 @@ public class FlyingSwordEntity extends Projectile {
         }
     }
 
+    private boolean detonate(Player owner, LivingEntity target) {
+        if (!(level() instanceof ServerLevel server) || !FlyingSwordTargets.canAttack(owner, target)) return false;
+        getEntityData().set(EXPLOSIVE, false);
+        ItemStack source = DemonSwordModifier.findProjectileSource(owner, getItemStack());
+        var tool = ToolHelper.getToolStack(source);
+        if (ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_BURST.getId()) <= 0 || tool.isBroken()) return false;
+
+        int maxDurability = tool.getStats().getInt(ToolStats.DURABILITY);
+        int cost = (int) Math.ceil(maxDurability * .05);
+        int souls = DemonSwordModifier.drainSouls(tool);
+        tool.setDamage(Math.min(maxDurability, tool.getDamage() + cost));
+        tool.updateStack(source);
+
+        Vec3 center = target.position().add(0, target.getBbHeight() * .5, 0);
+        server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
+        server.playSound(null, target.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1F, 1F);
+        var damage = damageSources().explosion(this, owner);
+        float strength = maxDurability * .01F + souls * .5F;
+        boolean previousSwordDamage = DEALING_DAMAGE.get();
+        DEALING_DAMAGE.set(true);
+        try {
+            target.hurt(damage, strength);
+            var area = new AABB(center, center).inflate(BURST_RADIUS);
+            for (var victim : server.getEntitiesOfClass(LivingEntity.class, area,
+                    living -> living != target && FlyingSwordTargets.canAttack(owner, living))) {
+                double distance = victim.getBoundingBox().getCenter().distanceTo(center);
+                if (distance < BURST_RADIUS && victim.hasLineOfSight(target)) {
+                    victim.hurt(damage, strength * (float) (1 - distance / BURST_RADIUS));
+                }
+            }
+        } finally {
+            DEALING_DAMAGE.set(previousSwordDamage);
+            discard();
+        }
+        return true;
+    }
+
     private void attackEntity(LivingEntity owner, LivingEntity target) {
         if (target instanceof Player player && RighteousSwordModifier.tryBlock(player, this)) {
             startReturn();
             return;
         }
+        if (isExplosive() && owner instanceof Player player && detonate(player, target)) return;
         float damage = this.getDamage();
         DamageSource source = this.damageSources().playerAttack((Player) owner);
         boolean previousSwordDamage = DEALING_DAMAGE.get();
@@ -568,6 +633,7 @@ public class FlyingSwordEntity extends Projectile {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        getEntityData().set(EXPLOSIVE, tag.getBoolean("SwordBurst"));
         this.entityData.set(APPEARANCE, ItemStack.of(tag.getCompound("SwordAppearance")));
         if (tag.contains("HandLaunchAge")) {
             handLaunchAge = tag.getInt("HandLaunchAge");
@@ -624,6 +690,7 @@ public class FlyingSwordEntity extends Projectile {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        if (isExplosive()) tag.putBoolean("SwordBurst", true);
         if (!getAppearance().isEmpty()) tag.put("SwordAppearance", getAppearance().save(new CompoundTag()));
         tag.putFloat("FlyingDamage", this.getDamage());
         if (!this.getItemStack().isEmpty()) {

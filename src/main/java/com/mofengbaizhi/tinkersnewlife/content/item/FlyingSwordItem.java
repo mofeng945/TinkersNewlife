@@ -219,6 +219,7 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
                 ItemStack flyingLook = stack.copy();
 
                 FlyingSwordEntity sword = new FlyingSwordEntity(level, player, projectileDamage, flyingLook);
+                sword.rollSwordBurst(stack);
                 sword.setChaseMode(isChaseMode);
                 sword.setLaunchDirection(player.getLookAngle());
                 if (isChaseMode) {

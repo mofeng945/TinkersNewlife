@@ -55,6 +55,7 @@ public final class FlyingSwordFollowUp {
         double yaw = Math.toRadians(player.yBodyRot);
         Vec3 backward = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw));
         var launched = new ArrayList<FlyingSwordEntity>();
+        boolean explosiveLaunched = false;
         for (int phantom = 0; phantom < level && !tool.isBroken(); phantom++) {
             var sword = new FlyingSwordEntity(player.level(), player, damage, stack);
             sword.setFollowUpFormation(phantom, level + 1);
@@ -63,7 +64,9 @@ public final class FlyingSwordFollowUp {
             sword.setFollowUpTarget(target);
             sword.beginFollowUp();
             sword.setDeltaMovement(Vec3.ZERO);
+            boolean explosive = !explosiveLaunched && sword.rollSwordBurst(stack);
             if (player.level().addFreshEntity(sword)) {
+                explosiveLaunched |= explosive;
                 ToolDamageUtil.damage(tool, 1, player, stack);
                 tool.updateStack(stack);
                 launched.add(sword);

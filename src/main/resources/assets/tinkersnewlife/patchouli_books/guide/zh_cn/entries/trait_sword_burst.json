@@ -1,0 +1,15 @@
+{
+  "name": "剑爆",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:fire_charge",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "飞剑专用升级强化，消耗一个升级槽。加入火焰弹 ×2、火药 ×4、回响碎片 ×1。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "每把幻影剑有 8% 概率带上红光并在命中时殉爆，每组剑随心动至多一把。中心伤害为最大耐久的 1% 加每点储存魂力 0.5 点伤害，3 格内随距离衰减。爆炸消耗全部魂力和 5% 的最大耐久（向上取整），不破坏方块。"
+    }
+  ]
+}

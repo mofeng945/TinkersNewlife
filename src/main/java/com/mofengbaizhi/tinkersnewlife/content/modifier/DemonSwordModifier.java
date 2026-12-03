@@ -59,7 +59,8 @@ public final class DemonSwordModifier extends DurabilityShieldModifier implement
     }
 
     public static String markSource(IToolStackView tool) {
-        if (ToolHelper.getActiveModifierLevel(tool, Modifiers.DEMON_SWORD.getId()) <= 0) return "";
+        if (ToolHelper.getActiveModifierLevel(tool, Modifiers.DEMON_SWORD.getId()) <= 0
+                && ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_BURST.getId()) <= 0) return "";
         var data = tool.getPersistentData();
         String id = data.getString(SOURCE_ID);
         if (id.isEmpty()) {
@@ -86,10 +87,21 @@ public final class DemonSwordModifier extends DurabilityShieldModifier implement
                 && id.equals(ToolHelper.getToolStack(stack).getPersistentData().getString(SOURCE_ID));
     }
 
-    public static ItemStack creditProjectileKill(Player owner, ItemStack snapshot) {
+    public static int drainSouls(IToolStackView tool) {
+        if (ToolHelper.getActiveModifierLevel(tool, Modifiers.DEMON_SWORD.getId()) <= 0) return 0;
+        var modifier = Modifiers.DEMON_SWORD.get();
+        int amount = modifier.getAmount(tool);
+        modifier.setAmount(tool, new ModifierEntry(Modifiers.DEMON_SWORD.getId(), 1), 0);
+        return amount;
+    }
+
+    public static ItemStack findProjectileSource(Player owner, ItemStack snapshot) {
         var launched = ToolHelper.getToolStack(snapshot);
-        if (launched == null) return ItemStack.EMPTY;
-        ItemStack source = findSource(owner, launched.getPersistentData().getString(SOURCE_ID));
+        return launched == null ? ItemStack.EMPTY : findSource(owner, launched.getPersistentData().getString(SOURCE_ID));
+    }
+
+    public static ItemStack creditProjectileKill(Player owner, ItemStack snapshot) {
+        ItemStack source = findProjectileSource(owner, snapshot);
         var tool = ToolHelper.getToolStack(source);
         if (ToolHelper.getActiveModifierLevel(tool, Modifiers.DEMON_SWORD.getId()) <= 0) return ItemStack.EMPTY;
         var modifier = Modifiers.DEMON_SWORD.get();

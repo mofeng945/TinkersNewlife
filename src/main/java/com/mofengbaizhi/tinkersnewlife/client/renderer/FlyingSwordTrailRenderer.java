@@ -235,7 +235,14 @@ public final class FlyingSwordTrailRenderer {
             trail.lastSeenTick = tick;
 
             Vector3f c = sword.getTrailColor();
-            if (c != null) {
+            if (sword.isExplosive()) {
+                trail.baseR = 1F;
+                trail.baseG = .04F;
+                trail.baseB = .08F;
+                trail.headR = 1F;
+                trail.headG = .22F;
+                trail.headB = .26F;
+            } else if (c != null) {
                 // 与旧粒子完全一致的配色逻辑：
                 //   尾部 = 旧"拖尾尘埃"色，头部 = 旧"每 2 tick 那颗亮尘"色，沿拖尾插值
                 if (sword.isChaseMode()) {
