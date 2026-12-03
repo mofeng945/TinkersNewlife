@@ -2,6 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
@@ -193,7 +194,7 @@ public final class FlyingSwordMeleeAnimation {
         Vec3 hand = handPose(strike.step, progress);
         float weight = (float) (ease(progress / .16) * ease((1 - progress) / .20));
         arm.xRot = Mth.lerp(weight, arm.xRot, (float) (-Math.PI / 2 - hand.y * 1.6));
-        arm.yRot = Mth.lerp(weight, arm.yRot, (float) (hand.x * (left ? 1.45 : -1.45)));
+        arm.yRot = Mth.lerp(weight, arm.yRot, (float) (hand.x * (left ? -1.45 : 1.45)));
         arm.zRot = Mth.lerp(weight, arm.zRot, 0);
     }
 
@@ -214,8 +215,13 @@ public final class FlyingSwordMeleeAnimation {
         pose.pushPose();
         try {
             int sign = left ? -1 : 1;
-            pose.translate(hand.x * sign, hand.y - .45, hand.z);
-            pose.mulPose(new Quaternionf().rotationTo(0, -1, 0, sign * .24f, -.57f, .78f));
+            // Keep the shoulder near the camera and turn the forearm through the gesture.
+            // Only the third strike reaches into a brief point before the upward cue.
+            double reach = strike.step == 2 ? ease(t / .30) * ease((.76 - t) / .16) : 0;
+            pose.translate(hand.x * sign * .72, hand.y * .70 - .55, -.65 - .19 * reach);
+            pose.mulPose(new Quaternionf().rotationTo(0, -1, 0, sign * .25f, -.72f, .59f));
+            pose.mulPose(Axis.ZP.rotationDegrees((float) (hand.x * sign * 26)));
+            pose.mulPose(Axis.XP.rotationDegrees((float) (hand.y * 28)));
             pose.translate(sign * 5f / 16f, -10f / 16f, 0);
             if (left) renderer.renderLeftHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);
             else renderer.renderRightHand(pose, event.getMultiBufferSource(), event.getPackedLight(), player);

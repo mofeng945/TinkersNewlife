@@ -103,6 +103,8 @@ public class ModTooltips {
                 return;
             }
 
+            if (!net.minecraft.client.gui.screens.Screen.hasShiftDown()) return;
+
             String modeKey = FlyingSwordItem.getMode(stack) == 1
                     ? "tooltip.tinkersnewlife.flying_sword.mode.chase"
                     : "tooltip.tinkersnewlife.flying_sword.mode.normal";
