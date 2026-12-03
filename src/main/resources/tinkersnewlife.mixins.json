@@ -59,6 +59,7 @@
     "ServerBossEventMixin"
   ],
   "client": [
+    "ModifierSyncDiagnosticsMixin",
     "MomoBossMusicMixin",
     "AstralLocalPlayerMixin",
     "TinkerTabsWidgetMixin",
