@@ -97,7 +97,7 @@ public final class ToolHelper {
         }
         // 悠悠球：发射后玩家手中已无该工具，从球实体携带的完整工具栈读取（特性才能正常触发）
         if (source.getDirectEntity() instanceof YoYoEntity yoYo) {
-            return getValidTool(yoYo.getReturnStack());
+            return getValidTool(yoYo.getAttackStack());
         }
         /*
          * ⭐⭐§832／§833 用户实测：「**流血效果会自动触发一次手中武器的特性，导致出现超级大数字**」✗
