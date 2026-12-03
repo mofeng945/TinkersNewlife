@@ -116,7 +116,7 @@ public final class LaevatainHandler {
             net.minecraft.world.entity.Entity direct = source.getDirectEntity();
             // 悠悠球命中
             if (direct instanceof com.mofengbaizhi.tinkersnewlife.content.entity.YoYoEntity yoyo) {
-                ItemStack stack = yoyo.getReturnStack();
+                ItemStack stack = yoyo.getAttackStack();
                 if (hasLaevatain(stack)) return stack;
             }
             // 活物攻击者（玩家/怪物/仆从直接近战）

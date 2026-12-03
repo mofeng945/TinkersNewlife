@@ -81,6 +81,8 @@
     "SpearChargeSlowdownMixin",
     "VoidShelterArmorLayerMixin",
     "SpearFirstPersonSwingMixin",
+    "YoYoArmPoseMixin",
+    "YoYoHeldItemMixin",
     "SpearThirdPersonPoseMixin",
     "SpearThirdPersonItemMixin",
     "DragonStaffRecallRenderMixin",

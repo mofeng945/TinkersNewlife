@@ -67,7 +67,7 @@ public class LuckyDropHandler {
         ItemStack weaponStack = ItemStack.EMPTY;
         Entity directEntity = source.getDirectEntity();
         if (directEntity instanceof YoYoEntity yoYo) {
-            weaponStack = yoYo.getReturnStack();
+            weaponStack = yoYo.getAttackStack();
         } else if (directEntity instanceof Projectile projectile) {
             weaponStack = ProjectileWeaponHelper.getProjectileWeapon(projectile, player);
         }

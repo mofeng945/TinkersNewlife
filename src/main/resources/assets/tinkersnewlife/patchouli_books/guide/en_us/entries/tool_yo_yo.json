@@ -1,17 +1,17 @@
 {
-    "name":  "Yo-Yo",
-    "category":  "tinkersnewlife:tools",
-    "icon":  "tinkersnewlife:yo_yo",
-    "sortnum":  3,
-    "pages":  [
-                  {
-                      "type":  "patchouli:spotlight",
-                      "item":  "tinkersnewlife:yo_yo",
-                      "text":  "$(bold)Yo-Yo$()$(br2)Obtaining: craft it at the $(bold)Tinker Station$() — combining two Yo-Yo Wheels + a Reel + a Bowstring.$(br2)Features:$(li)$(bold)right-click$() to launch a spinning yo-yo forward$(li)after touching a creature or reaching its maximum flight distance, it $(bold)lingers for 3 seconds$()$(li)while lingering, it deals $(bold)10% of its total damage$() per frame to the entities it touches$(li)it then flies back on its own"
-                  },
-                  {
-                      "type":  "patchouli:text",
-                      "text":  "$(bold)Tips$(): during the yo-yo's 3-second linger you can repeatedly pass it through the target to rack up many hits, making it a powerful sustained-damage weapon; paired with material combat traits (such as Dragon Flame and Gale), the trait can trigger on every contact frame."
-                  }
-              ]
+  "name": "Yo-Yo",
+  "category": "tinkersnewlife:tools",
+  "icon": "tinkersnewlife:yo_yo",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "tinkersnewlife:yo_yo",
+      "text": "$(bold)Yo-Yo$()$(br2)Left-click to swing in alternating arcs, dealing 3 damage per tick along the path without knockback. Right-click to launch straight with knockback, linger for 1.5 seconds at the farthest point, then reel in. Range equals the Yo-Yo attack damage stat, capped at 30 blocks."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The Yo-Yo can hit on the way back. Hits wear down the held tool, and switching weapons ends the attack."
+    }
+  ]
 }

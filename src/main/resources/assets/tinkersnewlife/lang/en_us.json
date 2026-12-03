@@ -744,7 +744,7 @@
   "item_group.tinkersnewlife.slingshot": "Slingshot",
   "item_group.tinkersnewlife.slingshot.description": "Slingshot: one tool handle, one bow limb and a bowstring. Right-click to fire a stone shot; hitting an airborne target drags it down to the nearest ground below and deals impact damage (over the void it only tugs them down a little, with no damage).",
   "item_group.tinkersnewlife.yo_yo": "Yo-Yo",
-  "item_group.tinkersnewlife.yo_yo.description": "A weapon assembled from two yo-yo wheels, a spool and a bowstring. Right-click to launch a spinning yo-yo; on hitting a creature or reaching maximum range it stalls for 3 seconds, dealing 10% of total damage each frame to whatever it touches, then flies back.",
+  "item_group.tinkersnewlife.yo_yo.description": "Left-click to swing in alternating arcs, dealing 3 damage per tick along the path without knockback. Right-click to launch straight with knockback, linger for 1.5 seconds at the farthest point, then reel in. Range equals the Yo-Yo attack damage stat, capped at 30 blocks.",
   "jade.tinkersnewlife.curse_vault.fluid": "Curse Residue: %s / %s mb",
   "jade.tinkersnewlife.curse_vault.owner": "Owner: %s",
   "jade.tinkersnewlife.curse_vault.owner_self": "Owner: %s (you)",

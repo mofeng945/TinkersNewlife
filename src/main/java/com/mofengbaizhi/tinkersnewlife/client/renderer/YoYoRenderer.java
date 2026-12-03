@@ -54,7 +54,7 @@ public class YoYoRenderer extends EntityRenderer<YoYoEntity> {
         renderLine(entity, owner, partialTicks, poseStack, buffer);
 
         // 读取工具栈，获取三个部件的材质
-        ItemStack toolStack = entity.getReturnStack();
+        ItemStack toolStack = entity.getAppearance();
         if (toolStack.isEmpty()) return;
         ToolStack tool = ToolStack.from(toolStack);
         if (tool == null) return;
@@ -164,7 +164,7 @@ public class YoYoRenderer extends EntityRenderer<YoYoEntity> {
         if (owner == null) return;
 
         Vec3 entityPos = entity.getPosition(partialTicks);
-        Vec3 playerPos = owner.getPosition(partialTicks).add(0, owner.getEyeHeight() - 0.2, 0);
+        Vec3 playerPos = entity.handPosition(owner, partialTicks);
 
         float dx = (float) (playerPos.x - entityPos.x);
         float dy = (float) (playerPos.y - entityPos.y);
@@ -192,7 +192,7 @@ public class YoYoRenderer extends EntityRenderer<YoYoEntity> {
 
     /** 获取弓弦部件（索引 3）的材质颜色 */
     private static TextColor getBowstringColor(YoYoEntity entity) {
-        ItemStack stack = entity.getReturnStack();
+        ItemStack stack = entity.getAppearance();
         if (stack.isEmpty()) return null;
         ToolStack tool = ToolStack.from(stack);
         if (tool == null) return null;
