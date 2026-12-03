@@ -88,7 +88,7 @@ public final class FlyingSwordTrailRenderer {
     /** 相邻点最小间距（格） */
     private static final double MIN_STEP = 0.05;
     /** 拖尾最大总长度（格） */
-    private static final double MAX_LENGTH = 30.0;
+    private static final double MAX_LENGTH = 20.0;
     /** 轨迹点最大存活 tick：悬停时拖尾会自动收掉，不会僵在半空 */
     private static final int MAX_POINT_AGE = 18;
     /** 飞剑消失多久后清掉它的拖尾数据（tick） */

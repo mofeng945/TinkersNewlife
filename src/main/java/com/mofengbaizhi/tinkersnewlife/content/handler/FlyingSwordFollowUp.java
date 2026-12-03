@@ -97,8 +97,10 @@ public final class FlyingSwordFollowUp {
         double advance = Math.max(0, Math.min(1, (launchAge - 5) / 6.0));
         advance = advance * advance * (3 - 2 * advance);
         double time = owner.level().getGameTime();
-        Vec3 base = FlyingSwordFormation.offset(0, 1, time);
-        Vec3 fan = FlyingSwordFormation.offset(FlyingSwordFormation.phantomIndex(phantom, count - 1), count, time);
+        Vec3 base = FlyingSwordFormation.offset(0, 1 + FlyingSwordFormation.heldCount(owner), time);
+        Vec3 fanCenter = FlyingSwordFormation.offset(0, 1, time);
+        Vec3 fan = FlyingSwordFormation.offset(FlyingSwordFormation.phantomIndex(phantom, count - 1), count, time)
+                .add(base.subtract(fanCenter));
         Vec3 offset = base.lerp(fan, spread);
         double distance = -offset.z + .43 * rise - 2.55 * advance;
         double height = offset.y * (1 - rise) + (owner.getBbHeight() + .85) * rise;

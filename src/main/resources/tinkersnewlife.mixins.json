@@ -65,6 +65,7 @@
     "FlyingSwordStationScreenMixin",
     "FlyingSwordFlightToggleMixin",
     "FlyingSwordFlightPoseMixin",
+    "FlyingSwordHeldItemMixin",
     "FlyingSwordFlightBodyMixin",
     "ToolkitSideInventoryMixin",
     "GhostStationMenuMixin",

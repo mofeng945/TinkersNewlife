@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.mixin;
 
 import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordFlightAnimation;
+import com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordMeleeAnimation;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.util.Mth;
@@ -19,7 +20,9 @@ abstract class FlyingSwordFlightPoseMixin {
                                  float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
         HumanoidModel<?> model = (HumanoidModel<?>) (Object) this;
         if (model instanceof PlayerModel<?> && entity instanceof Player player) {
-            FlyingSwordFlightAnimation.pose(player, model, Mth.clamp(ageInTicks - entity.tickCount, 0, 1));
+            float partial = Mth.clamp(ageInTicks - entity.tickCount, 0, 1);
+            FlyingSwordFlightAnimation.pose(player, model, partial);
+            if (ageInTicks >= entity.tickCount) FlyingSwordMeleeAnimation.pose(player, model, partial);
         }
     }
 }

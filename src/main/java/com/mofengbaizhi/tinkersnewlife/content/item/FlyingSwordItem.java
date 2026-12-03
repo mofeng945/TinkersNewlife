@@ -167,6 +167,7 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
                 });
 
                 sword.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 0.75f, 1.0F);
+                sword.beginHandLaunch(player, hand);
                 level.addFreshEntity(sword);
 
                 return InteractionResultHolder.success(stack);

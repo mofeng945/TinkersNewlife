@@ -2,6 +2,8 @@ package com.mofengbaizhi.tinkersnewlife.content.entity;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFollowUp;
+import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
+import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordTargets;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
@@ -14,15 +16,19 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
 import org.joml.Vector3f;
@@ -65,6 +71,12 @@ public class FlyingSwordEntity extends Projectile {
 
     // 新增：存储发射时的方向（用于普通模式固定朝向）
     private Vec3 launchDirection;
+    private static final int HAND_LAUNCH_TICKS = 7;
+    private int handLaunchAge = HAND_LAUNCH_TICKS;
+    private float handLaunchYaw;
+    private int handLaunchSide;
+    private Vec3 handLaunchOffset = Vec3.ZERO;
+    private Vec3 handLaunchVelocity = Vec3.ZERO;
 
     private LivingEntity target;
     private static final int MAX_ATTACKS = 20;
@@ -162,6 +174,48 @@ public class FlyingSwordEntity extends Projectile {
     public void setLaunchDirection(Vec3 dir) { this.launchDirection = dir; }
     public Vec3 getLaunchDirection() { return this.launchDirection; }
 
+    public void beginHandLaunch(Player player, InteractionHand hand) {
+        boolean equippedOnBack = !FlyingSwordCuriosHandler.equippedSwordOf(player).isEmpty()
+                && !FlyingSwordFlight.isActive(player);
+        int count = FlyingSwordFormation.heldCount(player) + (equippedOnBack ? 1 : 0);
+        int index = FlyingSwordFormation.heldIndex(player, hand, equippedOnBack);
+        var arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        handLaunchSide = arm == HumanoidArm.RIGHT ? -1 : 1;
+        handLaunchYaw = FlyingSwordFlight.isActive(player) ? player.getYHeadRot() : player.yBodyRot;
+        handLaunchOffset = FlyingSwordFormation.offset(index, count, level().getGameTime());
+        handLaunchVelocity = getDeltaMovement();
+        handLaunchAge = 0;
+        setPos(player.position().add(FlyingSwordFormation.worldOffset(handLaunchOffset, handLaunchYaw)));
+        setDeltaMovement(Vec3.ZERO);
+    }
+
+    private void tickHandLaunch(LivingEntity owner) {
+        int age = ++handLaunchAge;
+        double progress = (double) age / HAND_LAUNCH_TICKS;
+        Vec3 sideBack = new Vec3(handLaunchSide * 1.35, owner.getEyeHeight() + .10, -.75);
+        Vec3 sideFront = new Vec3(handLaunchSide * 1.30, owner.getEyeHeight() + .07, .75);
+        Vec3 front = new Vec3(0, owner.getEyeHeight() - .20, .65);
+        Vec3 nearBack = handLaunchOffset.lerp(sideBack, progress);
+        Vec3 side = sideBack.lerp(sideFront, progress);
+        Vec3 nearFront = sideFront.lerp(front, progress);
+        Vec3 offset = nearBack.lerp(side, progress).lerp(side.lerp(nearFront, progress), progress);
+        Vec3 next = owner.position().add(FlyingSwordFormation.worldOffset(offset, handLaunchYaw));
+        if (level().clip(new ClipContext(position(), next, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS) {
+            handLaunchAge = HAND_LAUNCH_TICKS;
+            startReturn();
+            return;
+        }
+        Vec3 motion = next.subtract(position());
+        setPos(next);
+        if (age == HAND_LAUNCH_TICKS) {
+            startPos = owner.getEyePosition().subtract(0, .2, 0);
+            setDeltaMovement(handLaunchVelocity);
+        } else {
+            setDeltaMovement(motion);
+        }
+    }
+
     /** 拖尾配色（客户端流光拖尾用，与粒子同色系） */
     public Vector3f getTrailColor() { return this.trailColor; }
 
@@ -238,7 +292,9 @@ public class FlyingSwordEntity extends Projectile {
 
         LivingEntity owner = (LivingEntity) this.getOwner();
 
-        if (isFollowUp()) {
+        if (handLaunchAge < HAND_LAUNCH_TICKS) {
+            tickHandLaunch(owner);
+        } else if (isFollowUp()) {
             if (!(owner instanceof Player player)
                     || !FlyingSwordFollowUp.canContinue(player, getItemStack(), getPhantomIndex())) {
                 discard();
@@ -497,6 +553,13 @@ public class FlyingSwordEntity extends Projectile {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        if (tag.contains("HandLaunchAge")) {
+            handLaunchAge = tag.getInt("HandLaunchAge");
+            handLaunchYaw = tag.getFloat("HandLaunchYaw");
+            handLaunchSide = tag.getInt("HandLaunchSide");
+            handLaunchOffset = new Vec3(tag.getDouble("HandLaunchX"), tag.getDouble("HandLaunchY"), tag.getDouble("HandLaunchZ"));
+            handLaunchVelocity = new Vec3(tag.getDouble("HandLaunchVx"), tag.getDouble("HandLaunchVy"), tag.getDouble("HandLaunchVz"));
+        }
         this.setDamage(tag.getFloat("FlyingDamage"));
         if (tag.contains("FlyingItem")) {
             this.setItemStack(ItemStack.of(tag.getCompound("FlyingItem")));
@@ -564,6 +627,17 @@ public class FlyingSwordEntity extends Projectile {
         }
         if (!this.getTargetUUID().isEmpty()) {
             tag.putString("FlyingTargetUUID", this.getTargetUUID());
+        }
+        if (handLaunchAge < HAND_LAUNCH_TICKS) {
+            tag.putInt("HandLaunchAge", handLaunchAge);
+            tag.putFloat("HandLaunchYaw", handLaunchYaw);
+            tag.putInt("HandLaunchSide", handLaunchSide);
+            tag.putDouble("HandLaunchX", handLaunchOffset.x);
+            tag.putDouble("HandLaunchY", handLaunchOffset.y);
+            tag.putDouble("HandLaunchZ", handLaunchOffset.z);
+            tag.putDouble("HandLaunchVx", handLaunchVelocity.x);
+            tag.putDouble("HandLaunchVy", handLaunchVelocity.y);
+            tag.putDouble("HandLaunchVz", handLaunchVelocity.z);
         }
         if (this.launchDirection != null) {
             var dirTag = new net.minecraft.nbt.ListTag();

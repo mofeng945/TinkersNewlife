@@ -553,6 +553,10 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::encode,
                 com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::new,
                 com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::handle);
+        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordMeleeView.class,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordMeleeView::encode,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordMeleeView::new,
+                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordMeleeView::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 
