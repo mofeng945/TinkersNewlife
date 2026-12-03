@@ -49,6 +49,8 @@ public class FlyingSwordEntity extends Projectile {
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<ItemStack> ITEM_STACK =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.ITEM_STACK);
+    private static final EntityDataAccessor<ItemStack> APPEARANCE =
+            SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Integer> HIT_COUNT =
             SynchedEntityData.defineId(FlyingSwordEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> IS_CHASE_MODE =
@@ -108,7 +110,8 @@ public class FlyingSwordEntity extends Projectile {
         super(ModEntities.FLYING_SWORD.get(), level);
         this.setOwner(owner);
         this.setDamage(damage);
-        this.setItemStack(stack.copy());
+        this.setItemStack(stack);
+        this.entityData.set(APPEARANCE, FlyingSwordItem.chooseAppearance(stack, random));
         this.setPos(owner.getX(), owner.getEyeY() - 0.2, owner.getZ());
         this.startPos = this.position();
         this.setHitCount(0);
@@ -129,6 +132,7 @@ public class FlyingSwordEntity extends Projectile {
     protected void defineSynchedData() {
         this.getEntityData().define(DAMAGE, 0f);
         this.getEntityData().define(ITEM_STACK, ItemStack.EMPTY);
+        this.getEntityData().define(APPEARANCE, ItemStack.EMPTY);
         this.getEntityData().define(HIT_COUNT, 0);
         this.getEntityData().define(IS_CHASE_MODE, false);
         this.getEntityData().define(TARGET_UUID, "");
@@ -140,8 +144,9 @@ public class FlyingSwordEntity extends Projectile {
 
     public void setDamage(float damage) { this.getEntityData().set(DAMAGE, damage); }
     public float getDamage() { return this.getEntityData().get(DAMAGE); }
-    public void setItemStack(ItemStack stack) { this.getEntityData().set(ITEM_STACK, stack.copy()); }
+    public void setItemStack(ItemStack stack) { this.getEntityData().set(ITEM_STACK, FlyingSwordItem.projectileStack(stack)); }
     public ItemStack getItemStack() { return this.getEntityData().get(ITEM_STACK); }
+    public ItemStack getAppearance() { return this.entityData.get(APPEARANCE); }
     public void setHitCount(int count) { this.getEntityData().set(HIT_COUNT, count); this.hitCount = count; }
     public int getHitCount() { return this.getEntityData().get(HIT_COUNT); }
     public void setChaseMode(boolean chase) { this.getEntityData().set(IS_CHASE_MODE, chase); }
@@ -563,6 +568,7 @@ public class FlyingSwordEntity extends Projectile {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        this.entityData.set(APPEARANCE, ItemStack.of(tag.getCompound("SwordAppearance")));
         if (tag.contains("HandLaunchAge")) {
             handLaunchAge = tag.getInt("HandLaunchAge");
             handLaunchYaw = tag.getFloat("HandLaunchYaw");
@@ -618,6 +624,7 @@ public class FlyingSwordEntity extends Projectile {
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        if (!getAppearance().isEmpty()) tag.put("SwordAppearance", getAppearance().save(new CompoundTag()));
         tag.putFloat("FlyingDamage", this.getDamage());
         if (!this.getItemStack().isEmpty()) {
             tag.put("FlyingItem", this.getItemStack().save(new CompoundTag()));

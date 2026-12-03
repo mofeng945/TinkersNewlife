@@ -1,0 +1,11 @@
+{
+  "name": "Sword Metamorphosis",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:purple_dye",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A slotless Flying Sword modifier. Apply one each of red, yellow, green, blue and purple dye. Pick up the Flying Sword in your inventory and right-click another sword to record its appearance. Each launched or follow-up phantom randomly takes one of the recorded forms."
+    }
+  ]
+}

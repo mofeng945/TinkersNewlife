@@ -1,0 +1,11 @@
+{
+  "name": "奇剑幻化",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:purple_dye",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "飞剑专用强化。使用红色、黄色、绿色、蓝色和紫色染料各一份，无需槽位。$(br2)在物品栏用鼠标拿起飞剑，对其他剑右键即可记录外观。右键投射和剑随心动释放的每把幻影剑都会随机选取一个记录过的外观。"
+    }
+  ]
+}

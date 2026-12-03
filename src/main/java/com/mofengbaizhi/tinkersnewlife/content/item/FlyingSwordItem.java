@@ -9,6 +9,18 @@ import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.Item;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -32,6 +44,61 @@ import java.util.Random;
 import java.util.UUID;
 
 public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
+    private static final String APPEARANCES = "tnl_sword_appearances";
+    private static final TagKey<Item> FORGE_SWORDS =
+            TagKey.create(Registries.ITEM, new ResourceLocation("forge", "tools/swords"));
+
+    @Override
+    public boolean overrideStackedOnOther(ItemStack stack, Slot slot, ClickAction action, Player player) {
+        if (action == ClickAction.SECONDARY && slot.mayPickup(player) && recordAppearance(stack, slot.getItem(), player)) {
+            return true;
+        }
+        return super.overrideStackedOnOther(stack, slot, action, player);
+    }
+
+    @Override
+    public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, Slot slot, ClickAction action,
+                                             Player player, SlotAccess access) {
+        if (action == ClickAction.SECONDARY && slot.allowModification(player) && recordAppearance(stack, other, player)) {
+            if (!player.level().isClientSide) slot.setChanged();
+            return true;
+        }
+        return super.overrideOtherStackedOnMe(stack, other, slot, action, player, access);
+    }
+
+    private static boolean recordAppearance(ItemStack sword, ItemStack target, Player player) {
+        if (target == sword || !(target.getItem() instanceof SwordItem || target.getItem() instanceof FlyingSwordItem
+                || target.is(ItemTags.SWORDS) || target.is(FORGE_SWORDS)) || !canTransform(sword)) return false;
+        if (!player.level().isClientSide) {
+            ItemStack sample = target.copyWithCount(1);
+            sample.removeTagKey(APPEARANCES);
+            CompoundTag appearance = sample.save(new CompoundTag());
+            CompoundTag data = sword.getOrCreateTag();
+            ListTag appearances = data.getList(APPEARANCES, Tag.TAG_COMPOUND);
+            if (!appearances.contains(appearance)) {
+                appearances.add(appearance);
+                data.put(APPEARANCES, appearances);
+            }
+        }
+        return true;
+    }
+
+    private static boolean canTransform(ItemStack sword) {
+        return ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(sword),
+                Modifiers.SWORD_METAMORPHOSIS.getId()) > 0;
+    }
+
+    public static ItemStack chooseAppearance(ItemStack sword, RandomSource random) {
+        if (sword.getTag() == null || !canTransform(sword)) return ItemStack.EMPTY;
+        ListTag appearances = sword.getTag().getList(APPEARANCES, Tag.TAG_COMPOUND);
+        return appearances.isEmpty() ? ItemStack.EMPTY : ItemStack.of(appearances.getCompound(random.nextInt(appearances.size())));
+    }
+
+    public static ItemStack projectileStack(ItemStack sword) {
+        ItemStack copy = sword.copy();
+        copy.removeTagKey(APPEARANCES);
+        return copy;
+    }
 
     /** A Curios AttributeModifiers list replaces the item's defaults in vanilla ItemStack. */
     @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)

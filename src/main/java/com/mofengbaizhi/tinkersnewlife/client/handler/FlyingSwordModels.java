@@ -58,20 +58,29 @@ public final class FlyingSwordModels {
                 resolveRidingModel(stack, level, seed));
     }
 
-    public static void renderPhantom(ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, Level level) {
-        renderTranslucent(stack, pose, buffers, light, level, .68f, true);
+    public static void renderPhantom(ItemStack stack, ItemStack appearance, PoseStack pose,
+                                     MultiBufferSource buffers, int light, Level level) {
+        renderTranslucent(stack, appearance.isEmpty() ? stack : appearance, pose, buffers, light, level, .68f, true);
     }
 
     public static void renderAfterimage(ItemStack stack, PoseStack pose, MultiBufferSource buffers,
                                         int light, Level level, float opacity) {
-        renderTranslucent(stack, pose, buffers, light, level, opacity, false);
+        renderTranslucent(stack, stack, pose, buffers, light, level, opacity, false);
     }
 
-    private static void renderTranslucent(ItemStack stack, PoseStack pose, MultiBufferSource buffers,
+    private static void renderTranslucent(ItemStack stack, ItemStack appearance, PoseStack pose, MultiBufferSource buffers,
                                           int light, Level level, float opacity, boolean effects) {
         pose.pushPose();
         try {
-            var model = resolveRidingModel(stack, level, 0).applyTransform(ItemDisplayContext.NONE, pose, false);
+            var renderer = Minecraft.getInstance().getItemRenderer();
+            var model = appearance.getItem() instanceof com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem
+                    ? resolveRidingModel(appearance, level, 0) : renderer.getModel(appearance, level, null, 0);
+            if (model.isCustomRenderer()) {
+                renderer.renderStatic(appearance, ItemDisplayContext.NONE, light,
+                        OverlayTexture.NO_OVERLAY, pose, buffers, level, 0);
+                return;
+            }
+            model = model.applyTransform(ItemDisplayContext.NONE, pose, false);
             pose.translate(-.5, -.5, -.5);
             var translucent = buffers.getBuffer(net.minecraft.client.renderer.Sheets.translucentItemSheet());
             var ghost = new net.minecraftforge.client.model.pipeline.VertexConsumerWrapper(translucent) {
@@ -80,7 +89,7 @@ public final class FlyingSwordModels {
                 }
             };
             for (var part : model.getRenderPasses(stack, true)) {
-                Minecraft.getInstance().getItemRenderer().renderModelLists(part, stack, light,
+                renderer.renderModelLists(part, appearance, light,
                         net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, pose, ghost);
             }
             if (effects) com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordEdgeFlow.enqueue(stack,

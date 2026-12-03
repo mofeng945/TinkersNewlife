@@ -46,7 +46,7 @@ public class FlyingSwordRenderer extends EntityRenderer<FlyingSwordEntity> {
                     ? new Vector3f(0, 1, 0) : new Vector3f((float) motion.x, (float) motion.y, (float) motion.z).normalize();
             poseStack.mulPose(new Quaternionf().rotateTo(DEFAULT_FORWARD, targetDir));
             poseStack.scale(1.2f, 1.2f, 1.2f);
-            FlyingSwordModels.renderPhantom(stack, poseStack, buffer, packedLight, entity.level());
+            FlyingSwordModels.renderPhantom(stack, entity.getAppearance(), poseStack, buffer, packedLight, entity.level());
         } finally {
             poseStack.popPose();
         }
