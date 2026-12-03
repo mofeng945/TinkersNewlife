@@ -2,6 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordFlightAnimation;
+import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordEdgeFlow;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordTrailRenderer;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
@@ -73,6 +74,7 @@ public final class FlyingSwordFootRenderHandler {
             pose.pushPose();
             try {
                 pose.translate(offset.x, offset.y, offset.z);
+                FlyingSwordEdgeFlow.renderGuardSparks(pose, buffers, camera.subtract(guard.position), age);
                 pose.mulPose(new Quaternionf().rotateTo(new Vector3f(.7071f, .7071f, 0),
                         new Vector3f((float) direction.x, (float) direction.y, (float) direction.z)));
                 pose.scale(scale, scale, scale);

@@ -6,8 +6,6 @@ import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
 import com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordGuardView;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -21,7 +19,6 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
-import org.joml.Vector3f;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
@@ -36,13 +33,13 @@ public final class RighteousSwordModifier extends Modifier {
     public static void onImpact(ProjectileImpactEvent event) {
         if (!(event.getRayTraceResult() instanceof EntityHitResult hit) || !(hit.getEntity() instanceof Player player)
                 || event.getImpactResult() != ProjectileImpactEvent.ImpactResult.DEFAULT) return;
-        if (tryBlock(player, event.getProjectile(), hit.getLocation())) {
+        if (tryBlock(player, event.getProjectile())) {
             event.setImpactResult(ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE);
             event.getProjectile().discard();
         }
     }
 
-    public static boolean tryBlock(Player player, Projectile projectile, Vec3 point) {
+    public static boolean tryBlock(Player player, Projectile projectile) {
         if (!(player.level() instanceof ServerLevel level) || !player.isAlive() || player.isSpectator()
                 || projectile.getOwner() == player) return false;
         ItemStack sword = player.getMainHandItem();
@@ -53,21 +50,26 @@ public final class RighteousSwordModifier extends Modifier {
         int rank = level(sword);
         if (rank <= 0 || player.getRandom().nextInt(5) >= rank) return false;
 
-        Vec3 torso = player.getBoundingBox().getCenter();
-        Vec3 outward = projectile.getDeltaMovement().normalize().scale(-1);
-        if (outward.lengthSqr() < 1.0e-6) outward = point.subtract(torso).normalize();
-        if (outward.lengthSqr() < 1.0e-6) outward = player.getLookAngle();
-        Vec3 guard = point.add(outward.scale(.35 + Math.max(0, .38 - point.subtract(torso).dot(outward))));
+        var bounds = player.getBoundingBox().inflate(.20);
+        Vec3 start = projectile.position();
+        Vec3 velocity = projectile.getDeltaMovement();
+        Vec3 incoming = velocity.normalize();
+        if (incoming.lengthSqr() < 1.0e-6) incoming = bounds.getCenter().subtract(start).normalize();
+        if (incoming.lengthSqr() < 1.0e-6) incoming = player.getLookAngle().scale(-1);
+        Vec3 outward = incoming.scale(-1);
+        // Some vanilla projectiles report only the entity, whose position is at its feet.
+        // Reconstruct the entry point on the incoming ray against the expanded hitbox.
+        Vec3 entryStart = bounds.contains(start) ? start.add(outward.scale(3)) : start;
+        Vec3 end = start.add(incoming.scale(Math.max(2, velocity.length() + 1)));
+        Vec3 nearest = start.add(incoming.scale(Math.max(0, bounds.getCenter().subtract(start).dot(incoming))));
+        Vec3 guard = bounds.clip(entryStart, end).orElse(nearest);
         Vec3 blade = outward.cross(new Vec3(0, 1, 0)).normalize();
         if (blade.lengthSqr() < 1.0e-6) blade = new Vec3(1, 0, 0);
         blade = blade.add(blade.cross(outward).normalize().scale(.55)).normalize();
         TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),
                 new FlyingSwordGuardView(sword.copy(), guard, blade));
 
-        var sparkle = new DustParticleOptions(new Vector3f(1f, .74f, .24f), 1.1f);
-        level.sendParticles(sparkle, guard.x, guard.y, guard.z, 14, .16, .16, .16, .06);
-        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, guard.x, guard.y, guard.z, 12, .10, .10, .10, .16);
-        level.playSound(null, guard.x, guard.y, guard.z, SoundEvents.ANVIL_HIT, SoundSource.PLAYERS, .68f, 1.45f);
+        level.playSound(null, guard.x, guard.y, guard.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, .9f, 1.25f);
         return true;
     }
 }

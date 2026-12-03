@@ -496,7 +496,7 @@ public class FlyingSwordEntity extends Projectile {
     }
 
     private void attackEntity(LivingEntity owner, LivingEntity target) {
-        if (target instanceof Player player && RighteousSwordModifier.tryBlock(player, this, target.getBoundingBox().getCenter())) {
+        if (target instanceof Player player && RighteousSwordModifier.tryBlock(player, this)) {
             startReturn();
             return;
         }

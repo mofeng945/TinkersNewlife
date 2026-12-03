@@ -80,6 +80,30 @@ public final class FlyingSwordEdgeFlow {
 
     private FlyingSwordEdgeFlow() {}
 
+    public static void renderGuardSparks(PoseStack pose, MultiBufferSource buffers, Vec3 towardCamera, double age) {
+        double life = age / 6;
+        if (life >= 1) return;
+        Vec3 facing = towardCamera.normalize();
+        if (facing.lengthSqr() < 1.0e-6) facing = new Vec3(0, 0, 1);
+        Vec3 horizontal = facing.cross(new Vec3(0, 1, 0)).normalize();
+        if (horizontal.lengthSqr() < 1.0e-6) horizontal = new Vec3(1, 0, 0);
+        Vec3 vertical = horizontal.cross(facing);
+        var matrix = pose.last().pose();
+        var vertices = buffers.getBuffer(DragonStaffSouls.LIGHT);
+        int alpha = (int) (250 * (1 - life));
+        for (int ray = 0; ray < 12; ray++) {
+            double angle = ray * Math.PI / 6 + .17 * Math.sin(ray * 4.3);
+            Vec3 radial = horizontal.scale(Math.cos(angle)).add(vertical.scale(Math.sin(angle)));
+            Vec3 tangent = facing.cross(radial);
+            double speed = .33 + .48 * (.5 + .5 * Math.sin(ray * 7.1));
+            double distance = speed * life;
+            Vec3 from = radial.scale(distance);
+            Vec3 tip = radial.scale(distance + speed * .33 * (1 - life));
+            strip(vertices, matrix, from, tip, tangent.scale(.028 * (1 - life)), 0xFF8B25, alpha / 2, 0);
+            strip(vertices, matrix, from, tip, tangent.scale(.009 * (1 - life)), 0xFFF2C2, alpha, 0);
+        }
+    }
+
     public static void clearModels() {
         MESHES.clear();
         HAND.clear();
