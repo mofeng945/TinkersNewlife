@@ -157,7 +157,7 @@ public class FlyingSwordCuriosHandler {
     private static void revokeFlight(Player player) {
         if (!GRANTED.remove(player.getUUID())) return;
         Boolean prev = PREV_MAYFLY.remove(player.getUUID());
-        if (!player.isCreative() && !player.isSpectator()) {
+        if (!player.isCreative() && !player.isSpectator() && !AstralProjection.active(player)) {
             player.getAbilities().mayfly = prev != null && prev;   // 快照缺失时保守收回 ✓
             player.getAbilities().flying = false;
             player.onUpdateAbilities();
@@ -264,7 +264,7 @@ public class FlyingSwordCuriosHandler {
         if (tickCounter % 100 != 0) return;
 
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
-            if (!player.isAlive() || !player.getAbilities().flying) continue;
+            if (!player.isAlive() || !player.getAbilities().flying || AstralProjection.active(player)) continue;
             // ⭐ 只有飞剑饰品槽的飞剑才消耗耐久（手持的不消耗）
             ItemStack stack = getEquippedSword(player);
             if (stack.isEmpty()) continue;

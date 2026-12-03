@@ -64,7 +64,8 @@ public final class AstralProjection {
         if(!p.addEffect(new MobEffectInstance(ModEffects.SOUL_PROJECTION.get(),600*rank,rank-1,false,true,true))){finish(p);return;}
         a.putInt("Rank",rank);
         broadcast(p,true);
-        FlyingSwordFlight.updateProjectionFlight(p);
+        FlyingSwordFlight.request(p, false);
+        p.getAbilities().mayfly=true;p.getAbilities().flying=true;p.onUpdateAbilities();
         p.fallDistance=0;
     }
     private static void finish(ServerPlayer p){
@@ -82,13 +83,10 @@ public final class AstralProjection {
             }finally{level.getChunkSource().removeRegionTicket(BODY_TICKET,chunk,2,p.getUUID());}
         }
         p.removeEffect(ModEffects.SOUL_PROJECTION.get());p.setDeltaMovement(Vec3.ZERO);p.fallDistance=0;
-        boolean keepSwordFlight = a.getBoolean("SwordFlight") && FlyingSwordFlight.canRide(p)
-                && FlyingSwordFlight.isActive(p);
-        if (!keepSwordFlight) FlyingSwordFlight.request(p, false);
         p.getAbilities().mayfly = p.isCreative() || p.isSpectator() || a.getBoolean("MayFly");
+        p.getAbilities().flying = p.isSpectator() || p.getAbilities().mayfly && a.getBoolean("Flying");
         FlyingSwordCuriosHandler.updateFlightPermission(p);
-        p.getAbilities().flying = p.isSpectator() || p.getAbilities().mayfly && a.getBoolean("Flying")
-                && (!a.getBoolean("SwordFlight") || keepSwordFlight || a.getBoolean("MayFly") || p.isCreative());
+        if (a.getBoolean("SwordFlight") && p.isAlive()) FlyingSwordFlight.request(p, true);
         p.onUpdateAbilities();
         broadcast(p,false);
     }

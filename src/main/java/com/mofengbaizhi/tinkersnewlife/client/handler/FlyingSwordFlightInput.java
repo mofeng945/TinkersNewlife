@@ -28,6 +28,10 @@ public final class FlyingSwordFlightInput {
     }
 
     public static void stopped(LocalPlayer player) {
+        if (AstralProjection.active(player)) {
+            reset();
+            return;
+        }
         if (previousMayfly == null) return;
         player.getAbilities().flying = false;
         player.getAbilities().mayfly = previousMayfly || FlyingSwordCuriosHandler.usesCreativeFlight(player);
@@ -39,13 +43,14 @@ public final class FlyingSwordFlightInput {
     public static void input(MovementInputUpdateEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer player)) return;
         var minecraft = Minecraft.getInstance();
-        if (!FlyingSwordFlight.canRide(player) || FlyingSwordCuriosHandler.usesCreativeFlight(player)) {
+        if (!FlyingSwordFlight.canRide(player)
+                || FlyingSwordCuriosHandler.usesCreativeFlight(player)) {
             heldTicks = 0;
             return;
         }
         if (FlyingSwordFlightAnimation.isFlying(player)) {
             heldTicks = 0;
-            if (event.getInput().shiftKeyDown && !AstralProjection.active(player)) {
+            if (event.getInput().shiftKeyDown) {
                 FlyingSwordFlightAnimation.update(player.getUUID(), Stage.IDLE, 0);
                 TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(false));
                 player.onUpdateAbilities();
@@ -55,7 +60,7 @@ public final class FlyingSwordFlightInput {
             }
             return;
         }
-        if (AstralProjection.active(player) || minecraft.screen != null || !minecraft.options.keyJump.isDown() || minecraft.options.keyShift.isDown()) {
+        if (minecraft.screen != null || !minecraft.options.keyJump.isDown() || minecraft.options.keyShift.isDown()) {
             heldTicks = 0;
             return;
         }
