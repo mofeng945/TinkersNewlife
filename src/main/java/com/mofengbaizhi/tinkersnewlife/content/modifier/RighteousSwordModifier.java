@@ -43,10 +43,17 @@ public final class RighteousSwordModifier extends Modifier {
         if (!(player.level() instanceof ServerLevel level) || !player.isAlive() || player.isSpectator()
                 || projectile.getOwner() == player) return false;
         ItemStack sword = player.getMainHandItem();
+        var source = FlyingSwordGuardView.Source.MAIN_HAND;
         ItemStack offhand = player.getOffhandItem();
-        if (level(offhand) > level(sword)) sword = offhand;
+        if (level(offhand) > level(sword)) {
+            sword = offhand;
+            source = FlyingSwordGuardView.Source.OFF_HAND;
+        }
         ItemStack equipped = FlyingSwordCuriosHandler.equippedSwordOf(player);
-        if (level(equipped) > level(sword)) sword = equipped;
+        if (level(equipped) > level(sword)) {
+            sword = equipped;
+            source = FlyingSwordGuardView.Source.CURIO;
+        }
         int rank = level(sword);
         if (rank <= 0 || player.getRandom().nextInt(5) >= rank) return false;
 
@@ -67,9 +74,10 @@ public final class RighteousSwordModifier extends Modifier {
         if (blade.lengthSqr() < 1.0e-6) blade = new Vec3(1, 0, 0);
         blade = blade.add(blade.cross(outward).normalize().scale(.55)).normalize();
         TinkersNewlife.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),
-                new FlyingSwordGuardView(sword.copy(), guard, blade));
+                new FlyingSwordGuardView(player.getId(), source, guard, blade));
 
-        level.playSound(null, guard.x, guard.y, guard.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, .9f, 1.25f);
+        level.playSound(null, guard.x, guard.y, guard.z, SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, .95f, 1.35f);
+        level.playSound(null, guard.x, guard.y, guard.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, .30f, 1.2f);
         return true;
     }
 }

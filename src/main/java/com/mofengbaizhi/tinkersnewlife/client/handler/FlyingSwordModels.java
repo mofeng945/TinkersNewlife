@@ -59,6 +59,16 @@ public final class FlyingSwordModels {
     }
 
     public static void renderPhantom(ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, Level level) {
+        renderTranslucent(stack, pose, buffers, light, level, .68f, true);
+    }
+
+    public static void renderAfterimage(ItemStack stack, PoseStack pose, MultiBufferSource buffers,
+                                        int light, Level level, float opacity) {
+        renderTranslucent(stack, pose, buffers, light, level, opacity, false);
+    }
+
+    private static void renderTranslucent(ItemStack stack, PoseStack pose, MultiBufferSource buffers,
+                                          int light, Level level, float opacity, boolean effects) {
         pose.pushPose();
         try {
             var model = resolveRidingModel(stack, level, 0).applyTransform(ItemDisplayContext.NONE, pose, false);
@@ -66,14 +76,14 @@ public final class FlyingSwordModels {
             var translucent = buffers.getBuffer(net.minecraft.client.renderer.Sheets.translucentItemSheet());
             var ghost = new net.minecraftforge.client.model.pipeline.VertexConsumerWrapper(translucent) {
                 @Override public com.mojang.blaze3d.vertex.VertexConsumer color(int r, int g, int b, int a) {
-                    return super.color(r, g, b, Math.round(a * .68f));
+                    return super.color(r, g, b, Math.round(a * opacity));
                 }
             };
             for (var part : model.getRenderPasses(stack, true)) {
                 Minecraft.getInstance().getItemRenderer().renderModelLists(part, stack, light,
                         net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, pose, ghost);
             }
-            com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordEdgeFlow.enqueue(stack,
+            if (effects) com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordEdgeFlow.enqueue(stack,
                     ItemDisplayContext.NONE, model, pose, buffers);
         } finally {
             pose.popPose();
