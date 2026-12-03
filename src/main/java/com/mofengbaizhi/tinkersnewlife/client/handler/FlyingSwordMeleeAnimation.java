@@ -30,7 +30,6 @@ public final class FlyingSwordMeleeAnimation {
     private static final int COMBO_RESET = 24;
     private static final int SWORD_DELAY = 3;
     private static final Map<Player, Strike> STRIKES = new WeakHashMap<>();
-    private static final Map<Player, Target> PENDING = new WeakHashMap<>();
     private static final Vec3 REST = new Vec3(.45, -.62, -.72);
     private static final Vec3 POINT = new Vec3(.18, -.24, -1.12);
 
@@ -44,6 +43,11 @@ public final class FlyingSwordMeleeAnimation {
     public static void attack(InputEvent.InteractionKeyMappingTriggered event) {
         var mc = Minecraft.getInstance();
         if (event.isAttack() && mc.player != null && FlyingSwordFormation.isSword(mc.player.getMainHandItem())) {
+            if (isStrikeActive(mc.player)) {
+                event.setSwingHand(false);
+                event.setCanceled(true);
+                return;
+            }
             begin(mc.player, mc.hitResult instanceof EntityHitResult hit ? hit.getEntity() : null);
         }
     }
@@ -61,34 +65,26 @@ public final class FlyingSwordMeleeAnimation {
         var mc = Minecraft.getInstance();
         if (mc.level == null) {
             STRIKES.clear();
-            PENDING.clear();
             return;
         }
         for (var player : mc.level.players()) {
             if (!player.isAlive() || !FlyingSwordFormation.isSword(player.getMainHandItem())) {
                 STRIKES.remove(player);
-                PENDING.remove(player);
-                continue;
-            }
-            Strike strike = STRIKES.get(player);
-            if (strike != null && swordProgress(player, strike, 0) >= 1) {
-                Target next = PENDING.remove(player);
-                if (next != null) start(player, next, strike);
             }
         }
     }
 
     private static void begin(Player player, Entity target) {
-        if (!player.isAlive() || player.isSpectator()) return;
+        if (!player.isAlive() || player.isSpectator() || isStrikeActive(player)) return;
         Vec3 aim = player.getEyePosition().add(player.getLookAngle().scale(2.35));
         Target view = new Target(target == null ? -1 : target.getId(),
                 target == null ? aim : target.getBoundingBox().getCenter());
-        Strike previous = STRIKES.get(player);
-        if (previous != null && swordProgress(player, previous, 0) < 1) {
-            PENDING.put(player, view);
-        } else {
-            start(player, view, previous);
-        }
+        start(player, view, STRIKES.get(player));
+    }
+
+    private static boolean isStrikeActive(Player player) {
+        Strike strike = STRIKES.get(player);
+        return strike != null && swordProgress(player, strike, 0) < 1;
     }
 
     private static void start(Player player, Target target, Strike previous) {
