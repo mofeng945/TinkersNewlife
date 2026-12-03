@@ -5,7 +5,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "A Flying Sword ability with no displayed level, installed once.$(br2)At a Tinker Station or Tinker Anvil, combine the sword with 1 Nether Star, 4 Phantom Membranes and 4 Ender Pearls. Costs one ability slot.$(br2)Equip it in the dedicated Flying Sword curio slot for creative-style free flight. Double-tap jump to toggle flight, move to fly horizontally, jump to ascend and sneak to descend.$(br2)Basic sword riding starts after holding jump for 0.5 seconds, continues along your view after release, and ends when sneaking. Both forms of flight retain their durability cost."
+      "text": "A Flying Sword ability with no displayed level, installed once.$(br2)At a Tinker Station or Tinker Anvil, combine the sword with any Elytra ×1, 4 Phantom Membranes and 4 Ender Pearls. Costs one ability slot.$(br2)Equip it in the dedicated Flying Sword curio slot for creative-style free flight. Double-tap jump to toggle flight, move to fly horizontally, jump to ascend and sneak to descend.$(br2)Basic sword riding starts after holding jump for 0.5 seconds, continues along your view after release, and ends when sneaking. Both forms of flight retain their durability cost."
     }
   ]
 }

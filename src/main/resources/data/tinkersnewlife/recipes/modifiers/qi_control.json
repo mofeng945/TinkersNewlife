@@ -2,7 +2,7 @@
   "type": "tconstruct:modifier",
   "allow_crystal": false,
   "inputs": [
-    { "item": "minecraft:nether_star" },
+    { "tag": "tinkersnewlife:elytra" },
     { "item": "minecraft:phantom_membrane", "amount_needed": 4 },
     { "item": "minecraft:ender_pearl", "amount_needed": 4 }
   ],

@@ -5,7 +5,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "A Flying Sword modifier with levels I–V. Each level adds one follow-up attack and one phantom sword, reaching five of each at level V.$(br2)For level I, use 1 Eye of Ender, 2 Diamonds and 4 Amethyst Shards at a Tinker Station or Tinker Anvil. Costs one ability slot.$(br2)For each level from II to V, use 1 Ender Pearl, 2 Diamonds and 4 Amethyst Shards. Each level costs one upgrade slot."
+      "text": "A Flying Sword modifier with levels I–V. Each level adds one follow-up attack and one phantom sword, reaching five of each at level V.$(br2)For level I, use 1 Eye of Ender, 2 Diamonds and 4 Amethyst Shards at a Tinker Station or Tinker Anvil. Costs one ability slot.$(br2)For each level from II to V, use 1 Eye of Ender, 5 Phantom Membranes, 9 Diamonds and 9 Amethyst Shards. Each level costs one upgrade slot."
     },
     {
       "type": "patchouli:text",
