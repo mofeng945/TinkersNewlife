@@ -33,7 +33,7 @@ public final class ModConfig {
     /**
      * ⭐ §1173 启动到主菜单时自动跑一次匠魂材质生成器（⭐ 只补缺失的 ✓）并强制启用生成的资源包 ✓。
      * <p>⭐ 用户口径 ✓：「**这个功能添加到配置文件中可以自由开关，默认开启**」✓
-     * （⭐ 配置键 ⭐ {@code auto_part_textures.enable_auto_part_textures} ✓ 默认 `true` ✓）。
+     * 配置键 {@code auto_part_textures.enable_auto_part_textures}，默认关闭。
      */
     public static final ConfigValue<Boolean> AUTO_PART_TEXTURES;
 
@@ -450,7 +450,7 @@ public final class ModConfig {
         b.push("auto_part_textures").comment(
                 "进入主菜单时自动运行匠魂部件材质生成器，只生成缺失材质，并自动启用生成的资源包。",
                 "默认开启；改为 false 可完全禁用。");
-        AUTO_PART_TEXTURES = b.define("enable_auto_part_textures", true);
+        AUTO_PART_TEXTURES = b.define("enable_auto_part_textures", false);
         b.pop();
 
         // 古老者水晶 · 魔力台座（§545 起：五条来源并行叠加，其中默认开四条 · 亮度默认降到 0.5）
