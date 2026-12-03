@@ -8,6 +8,7 @@ import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -23,10 +24,33 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayDeque;
+
 /** World-stage attachments also work with custom player renderers. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class FlyingSwordFootRenderHandler {
+    private static final int GUARD_TICKS = 8;
+    private static final ArrayDeque<Guard> GUARDS = new ArrayDeque<>();
+    private static ClientLevel guardLevel;
+
+    private record Guard(ItemStack sword, Vec3 position, Vec3 direction, long start) {}
+
     private FlyingSwordFootRenderHandler() {}
+
+    public static void showGuard(ItemStack sword, Vec3 position, Vec3 direction) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !FlyingSwordFormation.isSword(sword)) return;
+        resetGuards(level);
+        if (GUARDS.size() >= 64) GUARDS.removeFirst();
+        GUARDS.addLast(new Guard(sword, position, direction, level.getGameTime()));
+    }
+
+    private static void resetGuards(ClientLevel level) {
+        if (guardLevel != level) {
+            GUARDS.clear();
+            guardLevel = level;
+        }
+    }
 
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -38,6 +62,26 @@ public final class FlyingSwordFootRenderHandler {
         var camera = event.getCamera().getPosition();
         var pose = event.getPoseStack();
         var buffers = mc.renderBuffers().bufferSource();
+        resetGuards(level);
+        long now = level.getGameTime();
+        GUARDS.removeIf(guard -> now - guard.start >= GUARD_TICKS);
+        for (Guard guard : GUARDS) {
+            double age = now - guard.start + partial;
+            float scale = (float) (1.15 * Math.max(0, Math.min(1, (GUARD_TICKS - age) / 4)));
+            Vec3 offset = guard.position.subtract(camera);
+            var direction = guard.direction;
+            pose.pushPose();
+            try {
+                pose.translate(offset.x, offset.y, offset.z);
+                pose.mulPose(new Quaternionf().rotateTo(new Vector3f(.7071f, .7071f, 0),
+                        new Vector3f((float) direction.x, (float) direction.y, (float) direction.z)));
+                pose.scale(scale, scale, scale);
+                int light = LevelRenderer.getLightColor(level, BlockPos.containing(guard.position));
+                FlyingSwordModels.renderRiding(guard.sword, pose, buffers, light, OverlayTexture.NO_OVERLAY, level, 0);
+            } finally {
+                pose.popPose();
+            }
+        }
         FlyingSwordTrailRenderer.beginRidingFrame(level);
         for (var player : level.players()) {
             if (!player.isAlive() || player.isSpectator() || player.isInvisible()) continue;
