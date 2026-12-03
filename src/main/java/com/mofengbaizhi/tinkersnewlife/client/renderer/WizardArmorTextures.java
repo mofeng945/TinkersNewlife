@@ -50,31 +50,6 @@ public final class WizardArmorTextures {
         return new ResourceLocation(TinkersNewlife.MOD_ID, "textures/" + path);
     }
 
-    /** 渲染层是否正常工作（正常 ⇒ 本模组自己画、原版层画透明图避免重复 ✓；异常 ⇒ 回退原版层画灰图 ✓） */
-    private static volatile boolean layerOk = false;
-    /** 懒烘焙的自绘模型（渲染层用 ✓） */
-    private static com.mofengbaizhi.tinkersnewlife.client.model.WizardArmorModel model;
-
-    public static boolean isLayerOk() { return layerOk; }
-    public static void setLayerOk(boolean ok) { layerOk = ok; }
-
-    /** 透明贴图（渲染层接手时用，避免原版层重复绘制 ✓；由 tools 脚本生成 ✓） */
-    public static final ResourceLocation TRANSPARENT = tex("armor/wizard/transparent.png");
-
-    /** 懒烘焙自绘模型（失败返回 null ⇒ 渲染层直接跳过，外观由原版层兜底 ✓） */
-    public static com.mofengbaizhi.tinkersnewlife.client.model.WizardArmorModel model() {
-        try {
-            if (model == null) {
-                model = new com.mofengbaizhi.tinkersnewlife.client.model.WizardArmorModel(
-                        net.minecraft.client.Minecraft.getInstance().getEntityModels()
-                                .bakeLayer(com.mofengbaizhi.tinkersnewlife.client.model.WizardArmorModel.LAYER));
-            }
-            return model;
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
     /** 材质包/资源重载后清缓存 ✓ */
     public static void clearCache() {
         RESOLVED.clear();
@@ -191,40 +166,6 @@ public final class WizardArmorTextures {
             // 兜底到灰阶图 ✓
         }
         return GREY.getNamespace() + ":" + GREY.getPath();
-    }
-
-    /**
-     * ⭐ 本模组的**自绘路径**会不会画这个实体 ✓ —— 决定 {@code getArmorTexture} 要不要给透明图 ✓。
-     *
-     * <p>为什么必须逐实体判断 ✗：以前玩家/盔甲架看全局标志 {@link #isLayerOk()}、其余一律给真贴图 ✗
-     * ⇒ 仆从 / 模组人形身上，原版盔甲层会拿**原版模型 + 我们的图集**再画一遍 ✗
-     * （用户实测："裤子在身上额外渲染一条、衣服在腿上额外渲染一件" ✓）。
-     *
-     * <p>规则与本模组渲染路径**一一对应** ✓：
-     * <ul>
-     *   <li>玩家 / 盔甲架 ⇒ {@code WizardArmorLayer} 画 ✓（受 layerOk 控制 ✓）；</li>
-     *   <li>其余实体 ⇒ 只要它的渲染器模型是 {@code HumanoidModel} ✓，
-     *       就会由 {@code WizardArmorRenderHandler}（RenderLivingEvent.Post ✓）补画 ✓ ⇒ 同样给透明图 ✓。</li>
-     * </ul>
-     */
-    public static boolean drawsWizardLayer(net.minecraft.world.entity.Entity entity) {
-        if (!(entity instanceof net.minecraft.world.entity.LivingEntity living)) return false;
-        if (living instanceof net.minecraft.world.entity.player.Player
-                || living instanceof net.minecraft.world.entity.decoration.ArmorStand) {
-            return isLayerOk();
-        }
-        try {
-            net.minecraft.client.renderer.entity.EntityRenderer<?> renderer =
-                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(living);
-            if (!(renderer instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?> ler)) return false;
-            if (!(ler.getModel() instanceof net.minecraft.client.model.HumanoidModel<?>)) return false;
-            // ⚠ 只接管**原版模型**的人形 ✗→✓：模组渲染器（Goety 仆从那类）常在自己模型外面套一层翻转/缩放 ✗，
-            //   而 RenderLivingEvent.Post 的姿势栈**不保证**等于模型自己的姿势 ✗ ⇒ 我们的甲会整件上下翻转 ✗
-            //   （用户实测 ✓）。交给原版盔甲层反而正常 ✓（形状是原版甲、贴图仍是我们的 ✓）。
-            return ler.getModel().getClass().getName().startsWith("net.minecraft.");
-        } catch (Throwable ignored) {
-            return false;   // 拿不到渲染器 ⇒ 交给原版层兜底 ✓
-        }
     }
 
     /** 腿部层判定：护腿与靴子这两件会取 {@code ...leggings.png} ✓ */

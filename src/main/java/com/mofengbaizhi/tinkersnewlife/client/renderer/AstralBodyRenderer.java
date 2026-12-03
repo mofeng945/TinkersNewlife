@@ -34,8 +34,6 @@ public final class AstralBodyRenderer extends EntityRenderer<AstralBodyEntity> {
     private static final class BodyPlayerRenderer extends PlayerRenderer {
         BodyPlayerRenderer(EntityRendererProvider.Context context, boolean slim) {
             super(context, slim);
-            // These private renderers are outside the player skin map used by AddLayers.
-            addLayer(new WizardArmorLayer<>(this));
         }
         @Override protected void renderNameTag(AbstractClientPlayer p, Component text, PoseStack pose, MultiBufferSource buffers, int light) {}
     }
