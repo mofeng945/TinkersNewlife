@@ -203,7 +203,11 @@ public final class FlyingSwordEdgeFlow {
     }
 
     private static void render(Overlay overlay, MultiBufferSource buffers, double time) {
-        if (overlay.soulFire()) soulFire(overlay.pose(), buffers.getBuffer(SOUL_FIRE), time);
+        if (overlay.soulFire()) {
+            var fire = buffers.getBuffer(SOUL_FIRE);
+            soulMist(overlay.pose(), fire, time);
+            soulFire(overlay.pose(), fire, time);
+        }
         if (overlay.runes()) FlyingSwordRunes.render(overlay.model(), overlay.pose(), buffers, time);
         if (overlay.lightning()) lightning(overlay.pose(), buffers.getBuffer(DragonStaffSouls.LIGHT), time);
         if (!overlay.edges()) return;
@@ -229,6 +233,36 @@ public final class FlyingSwordEdgeFlow {
                 strip(vertices, overlay.pose(), a, b, edge.width(), color, alpha0, alpha1);
                 strip(vertices, overlay.pose(), a, b, edge.width().scale(.45), 0xF2FFFF, alpha0, alpha1);
             }
+        }
+    }
+
+    private static void soulMist(Matrix4f pose, VertexConsumer vertices, double time) {
+        for (int puff = 0; puff < 8; puff++) {
+            double phase = (time / 24 + puff * .618) % 1;
+            double along = .16 + puff * .095;
+            double angle = puff * 2.4 + phase * 2.1;
+            double drift = .065 + phase * .24;
+            Vec3 center = new Vec3(along + Math.cos(angle) * drift + phase * .12,
+                    along - Math.cos(angle) * drift + phase * .12, .5 + Math.sin(angle) * drift);
+            double radius = .09 + phase * .14;
+            int alpha = (int) (135 * Math.sin(Math.PI * phase) * (1 - phase * .4));
+            Vec3 vertical = new Vec3(radius * .80, radius * .80, 0);
+            mistFan(vertices, pose, center, new Vec3(radius, -radius, 0), vertical, alpha);
+            mistFan(vertices, pose, center, new Vec3(0, 0, radius * 1.4), vertical, alpha);
+        }
+    }
+
+    private static void mistFan(VertexConsumer vertices, Matrix4f pose, Vec3 center,
+                                Vec3 horizontal, Vec3 vertical, int alpha) {
+        Vec3 previous = center.add(horizontal);
+        for (int side = 1; side <= 8; side++) {
+            double angle = side * Math.PI / 4;
+            Vec3 next = center.add(horizontal.scale(Math.cos(angle))).add(vertical.scale(Math.sin(angle)));
+            vertex(vertices, pose, center, 0x705B81, alpha);
+            vertex(vertices, pose, previous, 0x392842, 0);
+            vertex(vertices, pose, next, 0x392842, 0);
+            vertex(vertices, pose, next, 0x392842, 0);
+            previous = next;
         }
     }
 
