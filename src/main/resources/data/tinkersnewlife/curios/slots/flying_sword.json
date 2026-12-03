@@ -1,7 +1,7 @@
 {
   "order": 85,
   "size": 1,
-  "icon": "tinkersnewlife:slot/empty_flying_sword_slot",
+  "icon": "tinkersnewlife:slot/empty_flying_sword_slot_outline",
   "validators": [
     "curios:tag"
   ]

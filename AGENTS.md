@@ -18,8 +18,8 @@
 
 ## 2. 每次改动都要走的流程
 1. `powershell -ExecutionPolicy Bypass -File tools\check-json.ps1` → 必须 **bad 0**
-2. `cmd /c ".\gradlew build --console=plain"` → **BUILD SUCCESSFUL**
-3. 部署（见第 3 条）
+2. 仅在用户明确要求编译时运行 `cmd /c ".\gradlew build --console=plain"`，确认 **BUILD SUCCESSFUL**
+3. 需要部署时按第 3 条执行
 4. 在 `docs/开发备忘录.md` **末尾**追加一节（节号接最后一节；旧节不要改，以新节为准）
 5. `git add -A && git commit && git push`（push 往 stderr 写进度 ⇒ PowerShell 报 exit 1 属正常，看 `main -> main`）
 
