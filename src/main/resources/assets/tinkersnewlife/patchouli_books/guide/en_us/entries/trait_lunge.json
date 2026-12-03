@@ -1,0 +1,15 @@
+{
+  "name": "Lunge",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:rabbit_foot",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Spear upgrade with three levels. Each level costs one upgrade slot, one rabbit foot, two feathers, and one copper ingot."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A jab adds 0.458 blocks per tick of horizontal momentum per level and costs 4 exhaustion per level plus one durability. Requires at least 7 food points in survival. Riding, touching water, and elytra gliding disable it."
+    }
+  ]
+}

@@ -290,6 +290,33 @@ public final class SpearCombatHandler {
     //  戳刺（左键）：贴身打不到 ✓ ＋ 射程内其它目标也一并戳到 ✓
     // ============================================================
 
+    public static void lungeOnSwing(ServerPlayer player, ItemStack stack) {
+        int level = lungeLevel(player, stack);
+        if (level == 0
+                || !com.mofengbaizhi.tinkersnewlife.util.MeleeRecovery.begin(player)) return;
+        lunge(player, stack, level);
+    }
+
+    private static int lungeLevel(Player player, ItemStack stack) {
+        if (player.isSpectator() || player.isPassenger() || player.isFallFlying() || player.isInWater()
+                || (!player.getAbilities().instabuild && player.getFoodData().getFoodLevel() < 7)) return 0;
+        var tool = com.mofengbaizhi.tinkersnewlife.util.ToolHelper.getToolStack(stack);
+        return Math.min(3, com.mofengbaizhi.tinkersnewlife.util.ToolHelper.getActiveModifierLevel(
+                tool, com.mofengbaizhi.tinkersnewlife.content.Modifiers.LUNGE.getId()));
+    }
+
+    private static void lunge(ServerPlayer player, ItemStack stack, int level) {
+        if (level == 0) return;
+        Vec3 look = player.getLookAngle();
+        player.push(look.x * .458 * level, 0, look.z * .458 * level);
+        player.hurtMarked = true;
+        if (!player.getAbilities().instabuild) {
+            player.causeFoodExhaustion(4F * level);
+            slimeknights.tconstruct.library.tools.helper.ToolDamageUtil.damage(
+                    slimeknights.tconstruct.library.tools.nbt.ToolStack.from(stack), 1, player, stack);
+        }
+    }
+
     @SubscribeEvent
     public static void onAttackEntity(AttackEntityEvent event) {
         Player player = event.getEntity();
@@ -300,6 +327,7 @@ public final class SpearCombatHandler {
             event.setCanceled(true);
             return;
         }
+        if (player instanceof ServerPlayer serverPlayer) lunge(serverPlayer, stack, lungeLevel(player, stack));
         if (!(event.getTarget() instanceof LivingEntity clicked)) return;
 
         /*

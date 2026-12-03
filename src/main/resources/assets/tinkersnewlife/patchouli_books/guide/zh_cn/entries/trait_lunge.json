@@ -1,0 +1,15 @@
+{
+  "name": "突刺",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:rabbit_foot",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "长矛专用升级，可强化至三级。每级消耗一个升级槽，需要兔子脚 ×1、羽毛 ×2、铜锭 ×1。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "左键戳刺或挥空时触发。每级增加 0.458 格/刻水平速度，并消耗 4 点饥饿消耗值，另扣 1 点耐久。饥饿值低于 7 点、骑乘、接触水或鞘翅滑翔时无法发动。"
+    }
+  ]
+}

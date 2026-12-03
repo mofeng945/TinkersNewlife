@@ -90,6 +90,14 @@ public class SpearItem extends ModifiableItem {
     }
 
     @Override
+    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
+        if (entity instanceof ServerPlayer player && player.getMainHandItem() == stack) {
+            SpearCombatHandler.lungeOnSwing(player, stack);
+        }
+        return super.onEntitySwing(stack, entity);
+    }
+
+    @Override
     public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
         if (slotChanged || !oldStack.is(this) || !newStack.is(this)) return true;
         // A landed jab updates durability NBT. Do not lower and raise the same held spear.
