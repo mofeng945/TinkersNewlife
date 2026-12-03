@@ -35,12 +35,18 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
     /** A Curios AttributeModifiers list replaces the item's defaults in vanilla ItemStack. */
     @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
     public static final class MeleeAttributes {
+        private static final net.minecraft.world.entity.ai.attributes.AttributeModifier REACH =
+                new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                        UUID.fromString("450260ae-7ca6-4b99-80de-ef23f88deb75"), "Flying sword melee reach", 2.0,
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION);
+
         @net.minecraftforge.eventbus.api.SubscribeEvent
         public static void restore(net.minecraftforge.event.ItemAttributeModifierEvent event) {
             var stack = event.getItemStack();
             var slot = net.minecraft.world.entity.EquipmentSlot.MAINHAND;
-            if (event.getSlotType() != slot || !(stack.getItem() instanceof FlyingSwordItem sword)
-                    || stack.getTag() == null || !stack.getTag().contains("AttributeModifiers", net.minecraft.nbt.Tag.TAG_LIST)) return;
+            if (event.getSlotType() != slot || !(stack.getItem() instanceof FlyingSwordItem sword)) return;
+            event.addModifier(net.minecraftforge.common.ForgeMod.ENTITY_REACH.get(), REACH);
+            if (stack.getTag() == null || !stack.getTag().contains("AttributeModifiers", net.minecraft.nbt.Tag.TAG_LIST)) return;
             var defaults = sword.getAttributeModifiers(slot, stack);
             for (var attribute : List.of(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE,
                     net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED)) {

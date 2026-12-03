@@ -28,6 +28,7 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class FlyingSwordMeleeAnimation {
     private static final int COMBO_RESET = 24;
+    private static final int SWORD_DELAY = 3;
     private static final Map<Player, Strike> STRIKES = new WeakHashMap<>();
     private static final Map<Player, Target> PENDING = new WeakHashMap<>();
     private static final Vec3 REST = new Vec3(.45, -.62, -.72);
@@ -70,7 +71,7 @@ public final class FlyingSwordMeleeAnimation {
                 continue;
             }
             Strike strike = STRIKES.get(player);
-            if (strike != null && progress(player, strike, 0) >= 1) {
+            if (strike != null && swordProgress(player, strike, 0) >= 1) {
                 Target next = PENDING.remove(player);
                 if (next != null) start(player, next, strike);
             }
@@ -83,7 +84,7 @@ public final class FlyingSwordMeleeAnimation {
         Target view = new Target(target == null ? -1 : target.getId(),
                 target == null ? aim : target.getBoundingBox().getCenter());
         Strike previous = STRIKES.get(player);
-        if (previous != null && progress(player, previous, 0) < 1) {
+        if (previous != null && swordProgress(player, previous, 0) < 1) {
             PENDING.put(player, view);
         } else {
             start(player, view, previous);
@@ -96,15 +97,23 @@ public final class FlyingSwordMeleeAnimation {
         STRIKES.put(player, new Strike(step, player.tickCount, target));
     }
 
-    private static float progress(Player player, Strike strike, float partial) {
-        return (player.tickCount - strike.start + partial) / (strike.step == 2 ? 13f : 9f);
+    private static float elapsed(Player player, Strike strike, float partial) {
+        return player.tickCount - strike.start + partial;
+    }
+
+    private static float armProgress(Player player, Strike strike, float partial) {
+        return elapsed(player, strike, partial) / (strike.step == 2 ? 10f : 7f);
+    }
+
+    private static float swordProgress(Player player, Strike strike, float partial) {
+        return (elapsed(player, strike, partial) - SWORD_DELAY) / (strike.step == 2 ? 13f : 9f);
     }
 
     public static SwordPose swordPose(Player player, Vec3 back, Vec3 restDirection, float partial) {
         Strike strike = STRIKES.get(player);
         if (strike == null || !FlyingSwordFormation.isSword(player.getMainHandItem())) return null;
-        float t = progress(player, strike, partial);
-        if (t >= 1) return null;
+        float t = swordProgress(player, strike, partial);
+        if (t < 0 || t >= 1) return null;
         Vec3 origin = player.getPosition(partial);
         float yaw = Mth.rotLerp(partial, player.yRotO, player.getYRot());
         double rightSign = player.getMainArm() == HumanoidArm.RIGHT ? -1 : 1;
@@ -187,14 +196,20 @@ public final class FlyingSwordMeleeAnimation {
     public static void pose(Player player, HumanoidModel<?> model, float partial) {
         Strike strike = STRIKES.get(player);
         if (strike == null || !FlyingSwordFormation.isSword(player.getMainHandItem())) return;
-        float progress = progress(player, strike, partial);
+        float progress = armProgress(player, strike, partial);
         if (progress >= 1) return;
         boolean left = player.getMainArm() == HumanoidArm.LEFT;
         var arm = left ? model.leftArm : model.rightArm;
         Vec3 hand = handPose(strike.step, progress);
         float weight = (float) (ease(progress / .16) * ease((1 - progress) / .20));
-        arm.xRot = Mth.lerp(weight, arm.xRot, (float) (-Math.PI / 2 - hand.y * 1.6));
-        arm.yRot = Mth.lerp(weight, arm.yRot, (float) (hand.x * (left ? -1.45 : 1.45)));
+        // Aim the wrist from its actual shoulder in PlayerModel space: right is -X, up is -Y and forward is -Z.
+        double dx = hand.x * (left ? 12 : -12) - arm.x;
+        double dy = 2 - hand.y * 12 - arm.y;
+        double dz = hand.z * 12 - arm.z;
+        float pitch = (float) Math.atan2(-Math.hypot(dx, dz), dy);
+        float yaw = (float) Math.atan2(-dx, -dz);
+        arm.xRot = Mth.lerp(weight, arm.xRot, pitch);
+        arm.yRot = Mth.lerp(weight, arm.yRot, yaw);
         arm.zRot = Mth.lerp(weight, arm.zRot, 0);
     }
 
@@ -207,7 +222,7 @@ public final class FlyingSwordMeleeAnimation {
         if (player.isInvisible() || event.getHand() != InteractionHand.MAIN_HAND) return;
         Strike strike = STRIKES.get(player);
         if (strike == null || !(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
-        float t = progress(player, strike, event.getPartialTick());
+        float t = armProgress(player, strike, event.getPartialTick());
         if (t >= 1) return;
         Vec3 hand = handPose(strike.step, t);
         boolean left = player.getMainArm() == HumanoidArm.LEFT;
