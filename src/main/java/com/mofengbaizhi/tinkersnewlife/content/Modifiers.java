@@ -258,6 +258,9 @@ public class Modifiers {
     public static final StaticModifier<DemonSwordModifier> DEMON_SWORD =
         MODIFIERS.register("demon_sword", DemonSwordModifier::new);
 
+    public static final StaticModifier<RighteousSwordModifier> RIGHTEOUS_SWORD =
+        MODIFIERS.register("righteous_sword", RighteousSwordModifier::new);
+
     public static final StaticModifier<FlyingSwordTrait> FLYING_SWORD =
         MODIFIERS.register("flying_sword", FlyingSwordTrait::new);
 

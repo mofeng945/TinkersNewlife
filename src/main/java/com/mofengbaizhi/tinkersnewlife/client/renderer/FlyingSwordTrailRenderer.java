@@ -3,6 +3,7 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.config.ModConfig;
 import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordEntity;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.RighteousSwordModifier;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -19,6 +20,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -177,7 +179,7 @@ public final class FlyingSwordTrailRenderer {
         RIDING_TRAILS.values().removeIf(trail -> tick - trail.lastSeenTick > 2);
     }
 
-    public static void renderRidingTrail(Player player, Vec3 attachment, PoseStack poseStack,
+    public static void renderRidingTrail(Player player, ItemStack sword, Vec3 attachment, PoseStack poseStack,
                                          MultiBufferSource buffer, float partialTick) {
         if (!ModConfig.FLYING_SWORD_TRAIL.get() || !FlyingSwordFlightAnimation.isFlying(player)) {
             RIDING_TRAILS.remove(player.getUUID());
@@ -187,7 +189,8 @@ public final class FlyingSwordTrailRenderer {
             long tick = player.level().getGameTime();
             Trail trail = RIDING_TRAILS.computeIfAbsent(player.getUUID(), id -> new Trail());
             recordRidingPoint(trail, attachment, tick);
-            drawTrail(trail, poseStack, buffer, player.getPosition(partialTick));
+            drawTrail(trail, poseStack, buffer, player.getPosition(partialTick),
+                    RighteousSwordModifier.level(sword) > 0, tick + partialTick);
         } catch (RuntimeException exception) {
             RIDING_TRAILS.remove(player.getUUID());
             TinkersNewlife.LOGGER.warn("[飞剑] 御剑拖尾渲染失败: {}", exception.toString());
@@ -259,7 +262,8 @@ public final class FlyingSwordTrailRenderer {
             prune(trail, tick);
             dropStale(tick);
 
-            int vertices = drawTrail(trail, poseStack, buffer, origin);
+            int vertices = drawTrail(trail, poseStack, buffer, origin,
+                    RighteousSwordModifier.level(sword.getItemStack()) > 0, tick + partialTick);
 
             if (!loggedOnce && vertices > 0) {
                 loggedOnce = true;
@@ -271,14 +275,15 @@ public final class FlyingSwordTrailRenderer {
         }
     }
 
-    private static int drawTrail(Trail trail, PoseStack poseStack, MultiBufferSource buffer, Vec3 origin) {
+    private static int drawTrail(Trail trail, PoseStack poseStack, MultiBufferSource buffer, Vec3 origin,
+                                 boolean golden, double tick) {
         if (trail.points.size() < 2) return 0;
         RenderType type = renderType();
         if (type == null) return 0;
         float time = (float) (System.currentTimeMillis() % 1_000_000L) / 1000.0f;
         Matrix4f matrix = new Matrix4f(poseStack.last().pose());
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        return buildTube(buffer.getBuffer(type), matrix, trail, camera, origin, time);
+        return buildTube(buffer.getBuffer(type), matrix, trail, camera, origin, time, golden, tick);
     }
 
     /** 三重裁剪：点数、总长度、点存活时间 */
@@ -319,7 +324,7 @@ public final class FlyingSwordTrailRenderer {
      * @return 提交的顶点数
      */
     private static int buildTube(VertexConsumer consumer, Matrix4f matrix, Trail trail, Vec3 cam, Vec3 origin,
-                                 float time) {
+                                 float time, boolean golden, double tick) {
         List<Point> pts = new ArrayList<>(trail.points);   // 0 = 头（剑位置）→ 末尾 = 尾
         int n = pts.size();
         if (n < 2) return 0;
@@ -405,9 +410,57 @@ public final class FlyingSwordTrailRenderer {
                 emit(consumer, matrix, c1.add(n11.scale(r1)), n11, r1c, g1c, b1c, (int) (alpha1 * sh11), t1);
                 emit(consumer, matrix, c1.add(n10.scale(r1)), n10, r1c, g1c, b1c, (int) (alpha1 * sh10), t1);
                 emitted += 4;
+                if (golden) {
+                    emit(consumer, matrix, c0.add(n00.scale(r0 * 1.32)), n00, 255, 186, 64, alpha0 / 3, t0);
+                    emit(consumer, matrix, c0.add(n01.scale(r0 * 1.32)), n01, 255, 186, 64, alpha0 / 3, t0);
+                    emit(consumer, matrix, c1.add(n11.scale(r1 * 1.32)), n11, 255, 186, 64, alpha1 / 3, t1);
+                    emit(consumer, matrix, c1.add(n10.scale(r1 * 1.32)), n10, 255, 186, 64, alpha1 / 3, t1);
+                    emitted += 4;
+                }
             }
         }
+        if (golden) snowflakes(consumer, matrix, pts, cam, origin, tick);
         return emitted;
+    }
+
+    private static void snowflakes(VertexConsumer consumer, Matrix4f matrix, List<Point> points,
+                                   Vec3 camera, Vec3 origin, double tick) {
+        long lastEmission = Long.MAX_VALUE;
+        for (Point point : points) {
+            if ((point.tick & 1) != 0 || point.tick == lastEmission) continue;
+            lastEmission = point.tick;
+            double life = (tick - point.tick) / MAX_POINT_AGE;
+            if (life < 0 || life >= 1) continue;
+            double spin = point.tick * 2.399963 + life;
+            double drift = .12 + life * .75;
+            Vec3 position = point.pos.add(Math.cos(spin) * drift, .10 + life * .55, Math.sin(spin) * drift);
+            Vec3 normal = camera.subtract(position).normalize();
+            if (normal.lengthSqr() < 1.0e-8) continue;
+            Vec3 horizontal = arbitraryPerpendicular(normal);
+            Vec3 vertical = normal.cross(horizontal);
+            Vec3 center = position.subtract(origin);
+            double size = .065 + life * .045;
+            int alpha = (int) (215 * (1 - life));
+            for (int arm = 0; arm < 6; arm++) {
+                double angle = spin + arm * Math.PI / 3;
+                Vec3 direction = horizontal.scale(Math.cos(angle)).add(vertical.scale(Math.sin(angle)));
+                Vec3 end = center.add(direction.scale(size));
+                flakeLine(consumer, matrix, center, end, normal, alpha);
+                Vec3 side = normal.cross(direction).scale(size * .22);
+                Vec3 fork = center.add(direction.scale(size * .46));
+                flakeLine(consumer, matrix, end, fork.add(side), normal, alpha);
+                flakeLine(consumer, matrix, end, fork.subtract(side), normal, alpha);
+            }
+        }
+    }
+
+    private static void flakeLine(VertexConsumer consumer, Matrix4f matrix, Vec3 start, Vec3 end,
+                                  Vec3 normal, int alpha) {
+        Vec3 width = normal.cross(end.subtract(start)).normalize().scale(.006);
+        emit(consumer, matrix, start.subtract(width), normal, 255, 220, 108, alpha, .5f);
+        emit(consumer, matrix, end.subtract(width), normal, 255, 220, 108, alpha, .5f);
+        emit(consumer, matrix, end.add(width), normal, 255, 220, 108, alpha, .5f);
+        emit(consumer, matrix, start.add(width), normal, 255, 220, 108, alpha, .5f);
     }
 
     /**

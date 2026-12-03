@@ -1,0 +1,15 @@
+{
+  "name": "Paragon of Righteousness",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:shield",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A Flying Sword ability with five levels. Each level requires 64 Glowstone Dust, 32 Gold Ingots and 1 Shield. Level I costs one ability slot. Further levels cost no slots."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "While held or equipped in the Flying Sword curio slot, each level grants a 20% chance to block incoming projectiles. The highest level among your swords applies. The sword's trail shimmers with gold and sheds golden snowflakes."
+    }
+  ]
+}

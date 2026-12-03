@@ -1,0 +1,15 @@
+{
+  "name": "正道魁首",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:shield",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "飞剑专用强化，共五级。每级需要萤石粉 ×64、金锭 ×32、盾牌 ×1。首级消耗一个能力槽，后续升级无需槽位。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "手持飞剑或装备于飞剑饰栏时，每级获得 20% 的弹射物格挡概率。多把飞剑取最高等级。飞剑的拖尾带有一层金光，并沿途飘散金色雪花。"
+    }
+  ]
+}

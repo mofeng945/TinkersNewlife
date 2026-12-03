@@ -8,6 +8,7 @@ import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordTargets;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.DemonSwordModifier;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.RighteousSwordModifier;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -495,6 +496,10 @@ public class FlyingSwordEntity extends Projectile {
     }
 
     private void attackEntity(LivingEntity owner, LivingEntity target) {
+        if (target instanceof Player player && RighteousSwordModifier.tryBlock(player, this, target.getBoundingBox().getCenter())) {
+            startReturn();
+            return;
+        }
         float damage = this.getDamage();
         DamageSource source = this.damageSources().playerAttack((Player) owner);
         boolean previousSwordDamage = DEALING_DAMAGE.get();

@@ -1,0 +1,12 @@
+{
+  "type": "tconstruct:modifier",
+  "allow_crystal": false,
+  "inputs": [
+    { "item": "minecraft:glowstone_dust", "amount_needed": 64 },
+    { "item": "minecraft:gold_ingot", "amount_needed": 32 },
+    { "item": "minecraft:shield" }
+  ],
+  "level": { "min": 2, "max": 5 },
+  "result": "tinkersnewlife:righteous_sword",
+  "tools": { "item": "tinkersnewlife:flying_sword" }
+}

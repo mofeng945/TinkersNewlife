@@ -58,7 +58,7 @@ public final class FlyingSwordFootRenderHandler {
                 double time = level.getGameTime() + partial;
                 if (!sword.isEmpty()) {
                     var trailPosition = position.add(FlyingSwordFlightAnimation.trailOffset(frame, yaw, scale));
-                    FlyingSwordTrailRenderer.renderRidingTrail(player, trailPosition, pose, buffers, partial);
+                    FlyingSwordTrailRenderer.renderRidingTrail(player, sword, trailPosition, pose, buffers, partial);
                     var offset = flying ? frame.offset() : FlyingSwordFormation.offset(0, count, time);
                     draw(sword, pose, buffers, light, player, offset, yaw, flying ? frame.pitch() : 0,
                             flying ? frame.bank() : FlyingSwordFormation.bank(0, count), flying ? scale : 1);
