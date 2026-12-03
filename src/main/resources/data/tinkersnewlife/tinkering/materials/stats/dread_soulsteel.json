@@ -1,10 +1,10 @@
 {
   "stats": {
     "tconstruct:head": {
-      "durability": 355,
+      "durability": 1155,
       "mining_tier": "minecraft:iron",
-      "mining_speed": 3,
-      "melee_attack": 4
+      "mining_speed": 8,
+      "melee_attack": 5.5
     },
     "tconstruct:handle": {
       "durability": 0.05,
@@ -27,28 +27,28 @@
     "tconstruct:maille": {},
     "tconstruct:shield_core": {},
     "tconstruct:plating_helmet": {
-      "durability": 210,
-      "armor": 3,
-      "toughness": 1.5,
-      "knockback_resistance": 0.05
+      "durability": 400,
+      "armor": 4,
+      "toughness": 4,
+      "knockback_resistance": 0.2
     },
     "tconstruct:plating_chestplate": {
-      "durability": 325,
+      "durability": 510,
       "armor": 8,
-      "toughness": 1.5,
-      "knockback_resistance": 0.05
+      "toughness": 3,
+      "knockback_resistance": 0.2
     },
     "tconstruct:plating_leggings": {
-      "durability": 295,
-      "armor": 6,
-      "toughness": 1.5,
-      "knockback_resistance": 0.05
+      "durability": 505,
+      "armor": 7,
+      "toughness": 3,
+      "knockback_resistance": 0.2
     },
     "tconstruct:plating_boots": {
-      "durability": 215,
-      "armor": 2,
-      "toughness": 1.5,
-      "knockback_resistance": 0.05
+      "durability": 410,
+      "armor": 5,
+      "toughness": 3,
+      "knockback_resistance": 0.2
     },
     "tconstruct:plating_shield": {
       "durability": 300,

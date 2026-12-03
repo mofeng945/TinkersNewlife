@@ -24,20 +24,28 @@
             "melee_damage": 3.4
         },
         "tconstruct:plating_helmet": {
-            "durability": 300,
-            "armor": 3.5
+            "durability": 450,
+            "armor": 3.5,
+            "toughness": 2,
+            "knockback_resistance": 0.05
         },
         "tconstruct:plating_chestplate": {
-            "durability": 420,
-            "armor": 7.5
+            "durability": 810,
+            "armor": 7.5,
+            "toughness": 2,
+            "knockback_resistance": 0.05
         },
         "tconstruct:plating_leggings": {
-            "durability": 380,
-            "armor": 6.0
+            "durability": 660,
+            "armor": 6.0,
+            "toughness": 2,
+            "knockback_resistance": 0.05
         },
         "tconstruct:plating_boots": {
-            "durability": 330,
-            "armor": 3.5
+            "durability": 420,
+            "armor": 3.5,
+            "toughness": 2,
+            "knockback_resistance": 0.05
         },
         "tconstruct:plating_shield": {
             "durability": 400
