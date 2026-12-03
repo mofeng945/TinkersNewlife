@@ -44,6 +44,7 @@ public final class FlyingSwordFollowUp {
                 player.getBoundingBox().inflate(96), sword -> sword.isAlive() && sword.isFollowUpFor(player));
         if (!active.isEmpty()) return;
         var tool = ToolHelper.getToolStack(stack);
+        com.mofengbaizhi.tinkersnewlife.content.modifier.DemonSwordModifier.markSource(tool);
         if (tool.getPersistentData().getString(SWORD_ID).isEmpty()) {
             tool.getPersistentData().putString(SWORD_ID, UUID.randomUUID().toString());
         }

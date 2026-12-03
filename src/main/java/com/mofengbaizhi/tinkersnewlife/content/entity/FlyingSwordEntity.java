@@ -7,6 +7,7 @@ import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFormation;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordTargets;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.DemonSwordModifier;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -499,7 +500,11 @@ public class FlyingSwordEntity extends Projectile {
         boolean previousSwordDamage = DEALING_DAMAGE.get();
         DEALING_DAMAGE.set(true);
         try {
-            target.hurt(source, damage);
+            boolean alive = target.isAlive();
+            if (target.hurt(source, damage) && alive && target.isDeadOrDying() && owner instanceof Player player) {
+                ItemStack sword = DemonSwordModifier.creditProjectileKill(player, getItemStack());
+                if (!sword.isEmpty()) setItemStack(sword);
+            }
         } finally {
             DEALING_DAMAGE.set(previousSwordDamage);
         }

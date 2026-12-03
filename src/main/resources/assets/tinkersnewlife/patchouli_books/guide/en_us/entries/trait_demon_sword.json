@@ -1,0 +1,15 @@
+{
+  "name": "Demon Sword",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:wither_skeleton_skull",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A Flying Sword ability that costs one ability slot. Combine the sword with 2 Echo Shards, 4 Soul Sand and 1 Wither Skeleton Skull at a Tinker Station or Tinker Anvil."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A melee, projectile or phantom sword kill grants 20 soul power, up to 50. One soul power absorbs one point of durability loss. While soul power remains, its bar covers the durability bar and black flames surround the blade."
+    }
+  ]
+}

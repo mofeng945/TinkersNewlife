@@ -3,6 +3,7 @@ package com.mofengbaizhi.tinkersnewlife.content.item;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordEntity;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.DemonSwordModifier;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.network.chat.Component;
@@ -122,17 +123,20 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
                 fireData.putInt(KEY_LAST_FIRE, nowTick);
 
                 boolean hasUnbreakable = ToolHelper.getActiveModifierLevel(tool, UNBREAKABLE_MODIFIER) > 0;
+                String soulSource = DemonSwordModifier.markSource(tool);
                 int actualCost = 0;
 
                 if (!hasUnbreakable) {
                     // ✅ 走匠魂正常耐久逻辑：受粘液覆层（Overslime）等 onDamageTool 钩子减免（覆层优先吸收）
+                    int before = tool.getDamage();
                     boolean destroyed = slimeknights.tconstruct.library.tools.helper.ToolDamageUtil.damage(tool, 20, player, stack);
                     if (destroyed || tool.isBroken()) {
                         return InteractionResultHolder.fail(stack);
                     }
-                    // 命中返还基于名义消耗 20：无论覆层是否吸收，命中敌人都会返还工具耐久
-                    actualCost = 20;
+                    // 魔剑只返还实际扣除的剑身耐久，魂力吸收的部分不能修复剑身。
+                    actualCost = soulSource.isEmpty() ? 20 : tool.getDamage() - before;
                 }
+                if (!soulSource.isEmpty()) tool.updateStack(stack);
 
                 boolean isChaseMode = getMode(stack) == 1;
 
@@ -159,7 +163,8 @@ public class FlyingSwordItem extends ModifiableItem implements ICurioItem {
                     if (!level.isClientSide && cost > 0) {
                         int repair = Math.max(0, cost - hitCount);
                         if (repair > 0) {
-                            ItemStack currentStack = player.getItemInHand(hand);
+                            ItemStack currentStack = soulSource.isEmpty() ? player.getItemInHand(hand)
+                                    : DemonSwordModifier.findSource(player, soulSource);
                             // ✅ 使用 ToolHelper 安全获取
                             ToolStack currentTool = ToolHelper.getToolStack(currentStack);
                             // ⭐ 损坏的飞剑不接受返还修复（与"损坏即失效"统一口径）

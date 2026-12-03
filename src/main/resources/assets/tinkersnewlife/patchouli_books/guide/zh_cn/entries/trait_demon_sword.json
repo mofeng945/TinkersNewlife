@@ -1,0 +1,15 @@
+{
+  "name": "魔剑",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:wither_skeleton_skull",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "飞剑专用能力强化，消耗一个能力槽。在工匠站或工匠砧中放入飞剑、回响碎片 ×2、灵魂沙 ×4、凋灵骷髅头颅 ×1。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "飞剑通过近战、投射或幻影剑击败敌人时，获得 20 点魂力，最多储存 50 点。每点魂力优先抵消 1 点耐久损耗。有魂力时，魂力条覆盖耐久条，剑身被黑炎笼罩。"
+    }
+  ]
+}

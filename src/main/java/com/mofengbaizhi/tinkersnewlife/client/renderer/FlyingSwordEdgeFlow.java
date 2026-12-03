@@ -3,12 +3,17 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.DemonSwordModifier;
+import com.mofengbaizhi.tinkersnewlife.client.RenderStateAccess;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -36,6 +41,15 @@ public final class FlyingSwordEdgeFlow {
     private static final double HALF_WIDTH = .057 / 16;
     private static final double SURFACE_OFFSET = .045 / 16;
     private static final int PERIOD = 96;
+    private static final RenderType SOUL_FIRE = RenderType.create("tinkersnewlife:flying_sword_soul_fire",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1024, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateAccess.POSITION_COLOR_SHADER)
+                    .setTransparencyState(RenderStateAccess.TRANSLUCENT_TRANSPARENCY)
+                    .setDepthTestState(RenderStateAccess.LEQUAL_DEPTH_TEST)
+                    .setCullState(RenderStateAccess.NO_CULL)
+                    .setWriteMaskState(RenderStateAccess.COLOR_WRITE)
+                    .createCompositeState(false));
     private static final List<Overlay> HAND = new ArrayList<>();
     private static final List<Overlay> WORLD = new ArrayList<>();
     private static final Map<BakedModel, Mesh> MESHES = new IdentityHashMap<>();
@@ -61,7 +75,8 @@ public final class FlyingSwordEdgeFlow {
 
     private record Edge(Vec3 from, Vec3 to, Vec3 normal, Vec3 width) {}
     private record Mesh(List<Edge> edges, double minimum, double span) {}
-    private record Overlay(Mesh mesh, BakedModel model, Matrix4f pose, boolean edges, boolean runes, boolean lightning) {}
+    private record Overlay(Mesh mesh, BakedModel model, Matrix4f pose, boolean edges, boolean runes,
+                           boolean lightning, boolean soulFire) {}
 
     private FlyingSwordEdgeFlow() {}
 
@@ -90,10 +105,11 @@ public final class FlyingSwordEdgeFlow {
         boolean edges = ToolHelper.getActiveModifierLevel(tool, Modifiers.QI_CONTROL.getId()) > 0;
         boolean runes = ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_FOLLOW_HEART.getId()) > 0;
         boolean lightning = ToolHelper.getActiveModifierLevel(tool, Modifiers.SWORD_SENTIENCE.getId()) > 0;
-        if (!edges && !runes && !lightning) return;
+        boolean soulFire = DemonSwordModifier.hasSouls(stack);
+        if (!edges && !runes && !lightning && !soulFire) return;
         if (Minecraft.getInstance().level == null && view != ItemDisplayContext.GUI && !previewRendering) return;
         var mesh = edges ? mesh(model) : null;
-        var overlay = new Overlay(mesh, model, new Matrix4f(pose.last().pose()), edges, runes, lightning);
+        var overlay = new Overlay(mesh, model, new Matrix4f(pose.last().pose()), edges, runes, lightning, soulFire);
         if (view == ItemDisplayContext.GUI || previewRendering) {
             render(overlay, buffers, time());
             return;
@@ -187,6 +203,7 @@ public final class FlyingSwordEdgeFlow {
     }
 
     private static void render(Overlay overlay, MultiBufferSource buffers, double time) {
+        if (overlay.soulFire()) soulFire(overlay.pose(), buffers.getBuffer(SOUL_FIRE), time);
         if (overlay.runes()) FlyingSwordRunes.render(overlay.model(), overlay.pose(), buffers, time);
         if (overlay.lightning()) lightning(overlay.pose(), buffers.getBuffer(DragonStaffSouls.LIGHT), time);
         if (!overlay.edges()) return;
@@ -213,6 +230,41 @@ public final class FlyingSwordEdgeFlow {
                 strip(vertices, overlay.pose(), a, b, edge.width().scale(.45), 0xF2FFFF, alpha0, alpha1);
             }
         }
+    }
+
+    private static void soulFire(Matrix4f pose, VertexConsumer vertices, double time) {
+        for (int tongue = 0; tongue < 12; tongue++) {
+            double phase = (time / 12 + tongue * .618) % 1;
+            double along = .13 + (tongue % 6) * .133;
+            double angle = tongue * 2.4 + time * Math.PI / 24;
+            double direction = Math.cos(angle);
+            double depth = Math.sin(angle);
+            Vec3 root = new Vec3(along + direction * .08, along - direction * .08, .5 + depth * .08);
+            Vec3 across = new Vec3(direction, -direction, depth).normalize();
+            Vec3 lean = across.scale(.11 + phase * .14).add(.13, .13, 0);
+            double width = .065 * (1 - phase * .65);
+            int alpha = (int) (205 * Math.sin(Math.PI * phase));
+            for (int segment = 0; segment < 4; segment++) {
+                double a = segment / 4.0;
+                double b = (segment + 1) / 4.0;
+                Vec3 start = root.add(lean.scale(a)).add(across.scale(.035 * Math.sin(a * 6 - phase * 6) * a));
+                Vec3 end = root.add(lean.scale(b)).add(across.scale(.035 * Math.sin(b * 6 - phase * 6) * b));
+                Vec3 cross = lean.cross(across).normalize().scale(width);
+                flameQuad(vertices, pose, start, end, cross.scale(1 - a), cross.scale(1 - b), 0x40214F, alpha, a, b);
+                flameQuad(vertices, pose, start, end, cross.scale(.64 * (1 - a)), cross.scale(.64 * (1 - b)),
+                        0x0B0710, alpha, a, b);
+            }
+        }
+    }
+
+    private static void flameQuad(VertexConsumer vertices, Matrix4f pose, Vec3 start, Vec3 end,
+                                  Vec3 fromWidth, Vec3 toWidth, int color, int alpha, double a, double b) {
+        int fromAlpha = (int) (alpha * (1 - a));
+        int toAlpha = (int) (alpha * (1 - b));
+        vertex(vertices, pose, start.subtract(fromWidth), color, fromAlpha);
+        vertex(vertices, pose, end.subtract(toWidth), color, toAlpha);
+        vertex(vertices, pose, end.add(toWidth), color, toAlpha);
+        vertex(vertices, pose, start.add(fromWidth), color, fromAlpha);
     }
 
     private static void lightning(Matrix4f matrix, VertexConsumer vertices, double time) {
