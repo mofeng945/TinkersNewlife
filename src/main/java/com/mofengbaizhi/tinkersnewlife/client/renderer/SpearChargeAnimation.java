@@ -293,7 +293,7 @@ public final class SpearChargeAnimation {
     //  第一人称（原版 {@code firstPersonUse} 逐行照抄 ✓）
     // ============================================================
 
-    public static void firstPersonUse(PoseStack poseStack, float time, HumanoidArm arm) {
+    public static void firstPersonUse(PoseStack poseStack, float time, HumanoidArm arm, float feedbackAge) {
         // The reference is the 1.21.11 iron spear: delay 12, then 50/135/225 tick windows.
         float raise = progress(time, 0F, 12F);
         float sway = progress(time, 42F, 107F);
@@ -318,6 +318,7 @@ public final class SpearChargeAnimation {
         poseStack.rotateAround(Axis.YN.rotationDegrees((float) invert * (-90.0F * progress(p.raiseProgress(), 0.5F, 0.55F)
                         + 90.0F * p.swayProgress() + 2.0F * p.swayScaleSlow())),
                 (float) invert * 0.15F, 0.0F, 0.0F);
+        poseStack.translate(0F, -hitFeedbackAmount(feedbackAge), 0F);
 
     }
 

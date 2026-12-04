@@ -22,7 +22,19 @@ import net.minecraftforge.fml.common.Mod;
 /** First-person right-click pose. Vanilla still renders the hand and the tool. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class SpearFirstPersonHandler {
+    private static LocalPlayer feedbackPlayer;
+    private static ItemStack feedbackItem = ItemStack.EMPTY;
+    private static int feedbackTick;
+
     private SpearFirstPersonHandler() {}
+
+    public static void recordChargeHit() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !player.isUsingItem() || !(player.getUseItem().getItem() instanceof SpearItem)) return;
+        feedbackPlayer = player;
+        feedbackItem = player.getUseItem();
+        feedbackTick = player.tickCount;
+    }
 
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void onAttackInput(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
@@ -70,7 +82,10 @@ public final class SpearFirstPersonHandler {
             pose.translate(left ? -.56F : .56F, -.52F - .6F * equip, -.72);
             if (using) {
                 float time = stack.getUseDuration() - (player.getUseItemRemainingTicks() - event.getPartialTick() + 1F);
-                SpearChargeAnimation.firstPersonUse(pose, Math.max(0F, time), arm);
+                float feedbackAge = player == feedbackPlayer && player.getUseItem() == feedbackItem
+                        ? player.tickCount - feedbackTick + event.getPartialTick() : Float.POSITIVE_INFINITY;
+                if (feedbackAge > time) feedbackAge = Float.POSITIVE_INFINITY;
+                SpearChargeAnimation.firstPersonUse(pose, Math.max(0F, time), arm, feedbackAge);
             } else {
                 SpearChargeAnimation.nativeFirstPersonJab(pose, progress, arm);
             }

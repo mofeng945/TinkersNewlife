@@ -5,6 +5,8 @@ import com.mofengbaizhi.tinkersnewlife.content.entity.PuppetUtil;
 import com.mofengbaizhi.tinkersnewlife.content.item.SpearItem;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
+import com.mofengbaizhi.tinkersnewlife.network.PacketSpearHitFeedback;
+import net.minecraftforge.network.PacketDistributor;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -240,6 +242,7 @@ public final class SpearCombatHandler {
         if (affected && player.level() instanceof ServerLevel server) {
             // 原版：命中后广播实体事件 2 ＝ 暴击粒子 ✓
             server.broadcastEntityEvent(player, (byte) 2);
+            TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new PacketSpearHitFeedback());
         }
     }
 
