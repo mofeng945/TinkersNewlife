@@ -79,7 +79,7 @@ public class LeveledModifierRecipe extends ModifierRecipe {
         }
         int next = getNewLevel(inv.getTinkerable());
         int current = next - 1;
-        return next >= level.min() && next <= level.max()
+        return validateLevel(next) == null
                 && current >= this.minCurrentLevel && current <= this.maxCurrentLevel;
     }
 }
