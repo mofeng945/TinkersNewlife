@@ -3,13 +3,11 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffAnimation;
 import com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem;
-import com.mofengbaizhi.tinkersnewlife.util.TruePierce;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -20,7 +18,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class DragonStaffClientHandler {
@@ -34,13 +31,8 @@ public final class DragonStaffClientHandler {
         HitResult hit = minecraft.hitResult;
         if (hit == null || hit.getType() == HitResult.Type.BLOCK) return; // Leave block breaking alone.
         if (hit instanceof EntityHitResult entityHit
-                && TruePierce.resolveVictim(entityHit.getEntity()) instanceof TamableAnimal dragon
-                && dragon.isOwnedBy(player)) {
-            var id = ForgeRegistries.ENTITY_TYPES.getKey(dragon.getType());
-            // Owned-dragon commands have a separate server gate and authoritative animation.
-            if (id != null && id.getNamespace().equals("iceandfire") && id.getPath().contains("dragon")
-                    && !id.getPath().contains("multipart")) return;
-        }
+                && com.mofengbaizhi.tinkersnewlife.content.handler.DragonStaffHandler
+                        .ownedCommandDragon(player, entityHit.getEntity()) != null) return;
         if (player.getAttackStrengthScale(0) < 1 || player.isUsingItem()) {
             event.setSwingHand(false);
             event.setCanceled(true);

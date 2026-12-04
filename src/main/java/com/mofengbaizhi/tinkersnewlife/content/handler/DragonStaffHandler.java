@@ -361,18 +361,31 @@ public class DragonStaffHandler {
         event.setCanceled(true);
     }
 
+    @Nullable
+    public static TamableAnimal ownedCommandDragon(Player player, Entity target) {
+        Entity resolved = com.mofengbaizhi.tinkersnewlife.util.TruePierce.resolveVictim(target);
+        return resolved instanceof TamableAnimal dragon && isDragon(dragon)
+                && player.getUUID().equals(dragon.getOwnerUUID()) ? dragon : null;
+    }
+
     @SubscribeEvent public static void onAttackDragon(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
         Player player = event.getEntity();
-        Entity target = com.mofengbaizhi.tinkersnewlife.util.TruePierce.resolveVictim(event.getTarget());
-        if (!(target instanceof TamableAnimal dragon) || !isDragon(dragon) || !dragon.isOwnedBy(player)) {
-            if (!player.level().isClientSide && player.getMainHandItem().getItem() instanceof com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem
-                    && !com.mofengbaizhi.tinkersnewlife.util.MeleeRecovery.begin(player)) event.setCanceled(true);
-            return;
+        TamableAnimal dragon = ownedCommandDragon(player, event.getTarget());
+        if (dragon != null) {
+            ToolStack tool = getTool(player);
+            if (tool != null && (player.level().isClientSide || isOwner(tool, player))) {
+                event.setCanceled(true);
+                if (!player.level().isClientSide && checkCooldown(player.getMainHandItem(), player)) {
+                    cycleDragonCommand(player, dragon);
+                }
+                return;
+            }
         }
-        ToolStack tool = getTool(player);
-        if (tool == null) return;
-        event.setCanceled(true);
-        if (player.level().isClientSide || !isOwner(tool, player) || !checkCooldown(player.getMainHandItem(), player)) return;
+        if (!player.level().isClientSide && player.getMainHandItem().getItem() instanceof DragonStaffItem
+                && !com.mofengbaizhi.tinkersnewlife.util.MeleeRecovery.begin(player)) event.setCanceled(true);
+    }
+
+    private static void cycleDragonCommand(Player player, TamableAnimal dragon) {
         try {
             int current = ((Number)dragon.getClass().getMethod("getCommand").invoke(dragon)).intValue();
             int next = Math.floorMod(current + 1, 3);
