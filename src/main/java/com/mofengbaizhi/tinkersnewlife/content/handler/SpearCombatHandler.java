@@ -194,6 +194,9 @@ public final class SpearCombatHandler {
         Vec3 look = player.getLookAngle();
         Vec3 velocity = playerVelocity(player);                 // ⭐ §841 自己跟踪的位移 ✓（服务端玩家的 deltaMovement 是 0 ✗）
         List<LivingEntity> hits = targetsAlong(player, look, CHARGE_MIN_RANGE, velocity);
+        boolean steadfast = com.mofengbaizhi.tinkersnewlife.util.ToolHelper.getActiveModifierLevel(
+                com.mofengbaizhi.tinkersnewlife.util.ToolHelper.getToolStack(stack),
+                com.mofengbaizhi.tinkersnewlife.content.Modifiers.STEADFAST_POINT.getId()) > 0;
 
         boolean affected = false;
         int landedCount = 0;
@@ -208,7 +211,7 @@ public final class SpearCombatHandler {
 
             Vec3 targetVelocity = velocityOf(target);
             double closing = velocity.subtract(targetVelocity).dot(direction) * SPEED_SCALE;   // ×20 ⇒ 与原版同量级 ✓
-            if (closing < 4.317D) continue;
+            if (steadfast ? !(closing > 0D) : closing < 4.317D) continue;
             if (closing > bestClosing) bestClosing = closing;
 
             rememberStabbed(player, stabbed, target);        // 只在真打出去时才记 10 tick 冷却 ✓（§840 ✓）

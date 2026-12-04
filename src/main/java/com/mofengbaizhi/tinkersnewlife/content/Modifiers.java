@@ -255,6 +255,13 @@ public class Modifiers {
     public static final StaticModifier<Modifier> SWORD_SENTIENCE =
         MODIFIERS.register("sword_sentience", FlyingSwordAbilityModifier::new);
 
+    public static final StaticModifier<Modifier> STEADFAST_POINT =
+        MODIFIERS.register("steadfast_point", () -> new Modifier() {
+            @Override
+            public net.minecraft.network.chat.Component getDisplayName(int level) {
+                return slimeknights.tconstruct.library.modifiers.util.ModifierLevelDisplay.NO_LEVELS.nameForLevel(this, level);
+            }
+        });
     public static final StaticModifier<Modifier> LUNGE =
         MODIFIERS.register("lunge", Modifier::new);
     public static final StaticModifier<Modifier> SWORD_BURST =

@@ -1,0 +1,15 @@
+{
+  "name": "Steadfast Point",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:quartz",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A single-application spear upgrade. Costs one upgrade slot, two quartz, two flint, and one redstone."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Any positive relative closing speed deals damage using the existing charge formula. Hits below the high-speed threshold do not knock targets back."
+    }
+  ]
+}

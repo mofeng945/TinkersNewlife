@@ -1,0 +1,15 @@
+{
+  "name": "坚锋",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:quartz",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "长矛专用升级，无等级。消耗一个升级槽，需要石英 ×2、燧石 ×2、红石 ×1。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "冲锋时，只要与目标的相对接近速度大于零，即可按原有速度公式造成伤害。低于高速阈值时没有击退。"
+    }
+  ]
+}
