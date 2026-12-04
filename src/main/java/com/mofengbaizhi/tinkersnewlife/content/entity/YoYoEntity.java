@@ -81,7 +81,7 @@ public class YoYoEntity extends Entity {
         this(ModEntities.YO_YO.get(), owner.level());
         held = stack;
         float speedFactor = Float.isFinite(attackSpeed) ? Math.max(.1F, attackSpeed / BASE_ATTACK_SPEED) : 1F;
-        flightSpeed = BASE_SPEED * speedFactor;
+        flightSpeed = BASE_SPEED * speedFactor * (2.0 / 3.0);
         entityData.set(SWEEP_DURATION, Math.max(4, Math.round(BASE_SWEEP_TICKS / speedFactor)));
         this.range = Math.min(30F, attackDamage);
         this.frameDamage = attackDamage * .1F;
@@ -206,7 +206,7 @@ public class YoYoEntity extends Entity {
         entityData.set(YAW, owner.getYRot());
         entityData.set(PITCH, owner.getXRot());
 
-        ropeLength = reeling ? Math.max(0, ropeLength - flightSpeed) : Math.min(range, ropeLength + flightSpeed);
+        ropeLength = reeling ? Math.max(0, ropeLength - flightSpeed * .75) : Math.min(range, ropeLength + flightSpeed);
         Vec3 hand = handPosition(owner, 1);
         Vec3 destination = clip(hand, hand.add(getLaunchDir().scale(ropeLength)));
         moveAndHit(owner, destination);
