@@ -310,7 +310,7 @@ public final class SpearCombatHandler {
         if (level == 0) return;
         Vec3 look = player.getLookAngle();
         player.push(look.x * .458 * level, 0, look.z * .458 * level);
-        player.hurtMarked = true;
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
         if (!player.getAbilities().instabuild) {
             player.causeFoodExhaustion(4F * level);
             slimeknights.tconstruct.library.tools.helper.ToolDamageUtil.damage(

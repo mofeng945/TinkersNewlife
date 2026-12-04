@@ -5,7 +5,11 @@ import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.anim.AnimationClip;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.SpearChargeAnimation;
 import com.mofengbaizhi.tinkersnewlife.content.item.SpearItem;
+import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
+import com.mofengbaizhi.tinkersnewlife.network.PacketSpearLunge;
+import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -25,7 +29,8 @@ public final class SpearFirstPersonHandler {
 
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void onAttackInput(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
-        LocalPlayer player = Minecraft.getInstance().player;
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
         if (!event.isAttack() || player == null || !(player.getMainHandItem().getItem() instanceof SpearItem)) return;
         if (player.isUsingItem() || player.getAttackStrengthScale(0f) < 1f
                 || player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem())) {
@@ -33,6 +38,11 @@ public final class SpearFirstPersonHandler {
             event.setCanceled(true);
         } else {
             SpearChargeAnimation.beginLocalJab(player);
+            if (minecraft.hitResult != null && minecraft.hitResult.getType() == HitResult.Type.MISS
+                    && ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(player.getMainHandItem()),
+                            Modifiers.LUNGE.getId()) > 0) {
+                TinkersNewlife.CHANNEL.sendToServer(new PacketSpearLunge());
+            }
         }
     }
 
