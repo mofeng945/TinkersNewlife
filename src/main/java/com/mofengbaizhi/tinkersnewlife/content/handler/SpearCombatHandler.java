@@ -7,6 +7,7 @@ import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import com.mofengbaizhi.tinkersnewlife.network.PacketSpearHitFeedback;
 import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -469,12 +470,16 @@ public final class SpearCombatHandler {
      * @param velocity 攻击者这一 tick 的位移 ✓（自己跟踪的 ✓ 见 {@link #LAST_POS} ✓）
      */
     private static List<LivingEntity> targetsAlong(Player player, Vec3 look, double minRange, Vec3 velocity) {
-        double maxRange = player.isCreative() ? MAX_RANGE_CREATIVE : MAX_RANGE;
+        double maxRange = player.getAttributeValue(ForgeMod.ENTITY_REACH.get());
+        if (maxRange <= 0.0D) return List.of();
+        // Preserve the spear's creative bonus while including equipment and modifier attributes.
+        if (player.isCreative()) maxRange += MAX_RANGE_CREATIVE - MAX_RANGE;
 
         Vec3 eye = player.getEyePosition();
         Vec3 from = eye.add(look.scale(minRange));
         // ⭐ §841 用自己跟踪的位移 ✓（服务端玩家的 getDeltaMovement() 恒约 0 ✗）
         double forward = Math.max(0.0D, velocity.dot(look));
+        if (maxRange + forward <= minRange) return List.of();
         Vec3 to = eye.add(look.scale(maxRange + forward));
 
         // 方块遮挡：原版用 Block.COLLIDER ✓ 撞到就把终点收到撞点 ✓

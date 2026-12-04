@@ -21,6 +21,7 @@ import net.minecraft.world.level.Level;
 import slimeknights.tconstruct.library.tools.definition.ToolDefinition;
 import slimeknights.tconstruct.library.tools.item.ModifiableItem;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
+import slimeknights.tconstruct.library.tools.nbt.IToolStackView;
 
 import java.util.UUID;
 
@@ -107,8 +108,8 @@ public class SpearItem extends ModifiableItem {
     }
 
     @Override
-    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-        Multimap<Attribute, AttributeModifier> map = ArrayListMultimap.create(super.getAttributeModifiers(slot, stack));
+    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(IToolStackView tool, EquipmentSlot slot) {
+        Multimap<Attribute, AttributeModifier> map = ArrayListMultimap.create(super.getAttributeModifiers(tool, slot));
         if (slot == EquipmentSlot.MAINHAND) {
             // ⚠ 属性名必须 forge:entity_reach（够生物 ✓）——本仓 §806 踩过 forge:reach_distance 不存在的坑 ✗
             map.put(net.minecraftforge.common.ForgeMod.ENTITY_REACH.get(),
