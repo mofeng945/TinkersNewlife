@@ -156,6 +156,7 @@ def render(model, atlas, yaw, pitch, width=480, height=1040):
                              [a[0], a[1], b[2]], [b[0], a[1], b[2]], [b[0], b[1], b[2]], [a[0], b[1], b[2]]])
         angle = math.radians(element["rotation"][2])
         rotation = np.array([[math.cos(angle), -math.sin(angle), 0], [math.sin(angle), math.cos(angle), 0], [0, 0, 1]])
+        rotation = np.asarray(element.get("preview_rotation_matrix", rotation))
         origin = np.array(element["origin"])
         vertices = (vertices - origin) @ rotation.T + origin
         centered = vertices - [0, 23.5, 0]
