@@ -21,7 +21,7 @@ abstract class FlyingSwordEdgeFlowMixin {
             @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V", ordinal = 1),
             @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;m_85849_()V", ordinal = 1)
     }, remap = false, require = 0)
-+    private void tnl$edgeFlow(ItemStack stack, ItemDisplayContext view, boolean left, PoseStack pose,
+    private void tnl$edgeFlow(ItemStack stack, ItemDisplayContext view, boolean left, PoseStack pose,
                               MultiBufferSource buffers, int light, int overlay, BakedModel model, CallbackInfo ci) {
         if (!(stack.getItem() instanceof FlyingSwordItem) || model.isCustomRenderer()) return;
         // Forge has already resolved the display-context model into the model argument.
