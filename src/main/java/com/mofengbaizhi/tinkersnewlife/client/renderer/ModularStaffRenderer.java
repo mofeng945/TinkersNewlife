@@ -32,6 +32,7 @@ public final class ModularStaffRenderer {
     private static final ResourceLocation MESH = TinkersNewlife.prefix("item_meshes/modular_staff.mesh");
     private static final String TEXTURE = "item/tool/modular_staff_mesh/";
     private static final String[] PARTS = {"head", "binding", "handle1", "handle2"};
+    private static final float GRIP_CENTER = 30.7F;
     private static final Paint[] DEFAULT_PAINT = new Paint[PARTS.length];
     private static final Map<MaterialKey, Paint> PAINTS = new LinkedHashMap<>(32, .75F, true) {
         @Override
@@ -118,18 +119,21 @@ public final class ModularStaffRenderer {
         float side = left ? -1 : 1;
         switch (view) {
             case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> {
-                pose.translate(.14 * side, -.14, -.14);
-                pose.mulPose(Axis.YP.rotationDegrees(-18 * side));
-                pose.mulPose(Axis.XP.rotationDegrees(-17));
-                pose.mulPose(Axis.ZP.rotationDegrees(-21 * side));
-                pose.scale(.019F, .019F, .019F);
-                pose.translate(0, -30.7, 0);
+                pose.translate(-.12F * side, -.06F, -.19F);
+                pose.mulPose(Axis.ZP.rotationDegrees(16 * side));
+                pose.mulPose(Axis.XP.rotationDegrees(-13));
+                pose.mulPose(Axis.YP.rotationDegrees(-23 * side));
+                pose.scale(.0155F, .0155F, .0155F);
+                pose.translate(0, -GRIP_CENTER, 0);
             }
             case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND -> {
-                pose.mulPose(Axis.XP.rotationDegrees(80));
-                pose.mulPose(Axis.YP.rotationDegrees(12 * side));
-                pose.scale(.027F, .027F, .027F);
-                pose.translate(0, -30.7, 0);
+                // Undo the lateral and depth offsets of ItemInHandLayer at the palm.
+                pose.translate(-side / 16F, -.125F, .0625F);
+                pose.mulPose(Axis.ZP.rotationDegrees(-9 * side));
+                pose.mulPose(Axis.XP.rotationDegrees(68));
+                pose.mulPose(Axis.YP.rotationDegrees(22 * side));
+                pose.scale(.0235F, .0235F, .0235F);
+                pose.translate(0, -GRIP_CENTER, 0);
             }
             case GROUND -> {
                 pose.translate(0, .06, 0);
