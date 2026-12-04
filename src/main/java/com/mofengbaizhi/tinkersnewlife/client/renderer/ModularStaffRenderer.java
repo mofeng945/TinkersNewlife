@@ -44,7 +44,7 @@ public final class ModularStaffRenderer {
     private static final ItemTransform THIRDPERSON_LEFTHAND = display(
             43.31F, 13.62F, -3.46F, -0.25F, -0.5F, 1.75F, 2.4083F, 2.24228F, 2.2872F);
     private static final ItemTransform GROUND = display(
-            -2.17F, 0.28F, -88.33F, 0F, 3.25F, 0F, 0.96289F, 1.44727F, 1F);
+            -3.76F, -25.15F, -28.87F, 0F, 3.25F, 0F, 0.96289F, 1.44727F, 1F);
     private static final ItemTransform FIXED = display(
             0F, 0F, 39.75F, 0F, 0F, 0F, 1F, 1F, 1F);
     private static final Paint[] DEFAULT_PAINT = new Paint[PARTS.length];
