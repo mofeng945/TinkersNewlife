@@ -7,11 +7,11 @@
     {
       "type": "patchouli:spotlight",
       "item": "tinkersnewlife:yo_yo",
-      "text": "$(bold)Yo-Yo$()$(br2)Left-click to swing in alternating arcs, dealing 3 damage per tick along the path without knockback. Right-click to launch straight with knockback, linger for 1.5 seconds at the farthest point, then reel in. Range equals the Yo-Yo attack damage stat, capped at 30 blocks."
+      "text": "$(bold)Yo-Yo$()$(br2)Left-click to swing in an ellipse along your sightline. Its major axis equals the aim hit distance, capped at half the maximum string length. Right-click to extend the yo-yo along your aim. Hold right-click again to reel it in, or release to extend again. The attack ends when the string is fully reeled in."
     },
     {
       "type": "patchouli:text",
-      "text": "The Yo-Yo can hit on the way back. Hits wear down the held tool, and switching weapons ends the attack."
+      "text": "Contact deals 3 base damage per game tick. Left-click has no knockback; right-click knocks targets back. Maximum string length equals the attack damage stat, capped at 30 blocks."
     }
   ]
 }

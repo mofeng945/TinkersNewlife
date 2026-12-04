@@ -100,12 +100,7 @@ public class YoYoRenderer extends EntityRenderer<YoYoEntity> {
         poseStack.mulPose(orient);
 
         // 滚动：绕模型自身 Z 轴（即运动方向轴）旋转——飞行/飞回快速滚动，停滞慢转
-        float roll;
-        if (entity.getPhase() == YoYoEntity.PHASE_STALLED) {
-            roll = (entity.tickCount + partialTicks) * 0.5f;
-        } else {
-            roll = (entity.tickCount + partialTicks) * 1.5f;
-        }
+        float roll = (entity.tickCount + partialTicks) * 1.5f;
         poseStack.mulPose(new Quaternionf().rotationZ(roll));
 
         // 体积缩小 1/3（原 0.9 → 0.6）

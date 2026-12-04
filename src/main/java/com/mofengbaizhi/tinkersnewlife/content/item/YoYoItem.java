@@ -34,9 +34,24 @@ public class YoYoItem extends ModifiableItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        return level.isClientSide || start(player, hand, true)
-                ? InteractionResultHolder.sidedSuccess(stack, level.isClientSide)
-                : InteractionResultHolder.fail(stack);
+        YoYoEntity attack = YoYoEntity.findAttack(player);
+        if (attack != null && attack.isThrust() && attack.hand() == hand) {
+            player.startUsingItem(hand);
+            return InteractionResultHolder.consume(stack);
+        }
+        if (!level.isClientSide && !start(player, hand, true)) return InteractionResultHolder.fail(stack);
+        player.startUsingItem(hand);
+        return InteractionResultHolder.consume(stack);
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack) {
+        return 72000;
+    }
+
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || oldStack.getItem() != newStack.getItem();
     }
 
     @Override

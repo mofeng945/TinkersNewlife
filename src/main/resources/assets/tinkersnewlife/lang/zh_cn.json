@@ -745,7 +745,7 @@
   "item_group.tinkersnewlife.slingshot": "弹弓",
   "item_group.tinkersnewlife.slingshot.description": "弹弓：一个工具手柄＋一个弓臂＋一个弓弦；右键发射石弹，命中滞空目标会把它拽向下方最近的地面并造成撞击伤害（下方是虚空时只轻轻往下拽一段，不造成伤害）。",
   "item_group.tinkersnewlife.yo_yo": "悠悠球",
-  "item_group.tinkersnewlife.yo_yo.description": "左键交替向两侧弧甩，沿途每刻造成 3 点伤害，无击退。右键直射并击退沿途目标，在最远处停留 1.5 秒后收回。射程等于悠悠球面板伤害，最多 30 格。",
+  "item_group.tinkersnewlife.yo_yo.description": "左键沿视线甩出椭圆轨迹，长轴取准星命中距离，最多为最大绳长的一半。右键放线，悠悠球跟随视线。再次按住右键收线，松手继续放线，完全收回后结束。",
   "jade.tinkersnewlife.curse_vault.fluid": "咒力残秽：%s / %s mb",
   "jade.tinkersnewlife.curse_vault.owner": "主人：%s",
   "jade.tinkersnewlife.curse_vault.owner_self": "主人：%s（你）",

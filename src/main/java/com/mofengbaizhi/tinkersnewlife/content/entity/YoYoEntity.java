@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -47,19 +48,18 @@ public class YoYoEntity extends Entity {
     private static final EntityDataAccessor<Float> PITCH = key(EntityDataSerializers.FLOAT);
 
     public static final int PHASE_FLYING = 0;
-    public static final int PHASE_STALLED = 1;
-    public static final int PHASE_RETURNING = 2;
+    public static final int PHASE_RETURNING = 1;
     private static final int SWEEP_TICKS = 16;
-    private static final int HOLD_TICKS = 30;
     private static final int THRUST = 1, REVERSE = 2, OFFHAND = 4;
     private static final double SPEED = 5, HIT_RADIUS = .45;
     private static final ThreadLocal<LivingEntity> SUPPRESS_KNOCKBACK = new ThreadLocal<>();
     private ItemStack held = ItemStack.EMPTY;
     private ItemStack legacyReturn = ItemStack.EMPTY;
-    private Vec3 origin;
-    private Vec3 endpoint;
     private double range;
-    private int travelTicks;
+    private double sweepLength;
+    private double ropeLength;
+    private boolean awaitingFirstRelease = true;
+    private Vec3 sweepOrigin;
     private int age;
 
     private static <T> EntityDataAccessor<T> key(EntityDataSerializer<T> serializer) {
@@ -83,10 +83,16 @@ public class YoYoEntity extends Entity {
                 | (hand == InteractionHand.OFF_HAND ? OFFHAND : 0));
         entityData.set(YAW, owner.getYRot());
         entityData.set(PITCH, owner.getXRot());
-        origin = handPosition(owner, 1);
-        endpoint = clip(origin, origin.add(getLaunchDir().scale(range)));
-        travelTicks = Math.max(1, (int) Math.ceil(origin.distanceTo(endpoint) / SPEED));
-        setPos(origin);
+        sweepOrigin = handPosition(owner, 1);
+        if (!thrust) {
+            Vec3 eyes = owner.getEyePosition();
+            Vec3 end = clip(eyes, eyes.add(getLaunchDir().scale(range * .5)));
+            var hit = ProjectileUtil.getEntityHitResult(owner, eyes, end, new AABB(eyes, end).inflate(1),
+                    target -> target instanceof LivingEntity living && FlyingSwordTargets.canAttack(owner, living),
+                    eyes.distanceToSqr(end));
+            sweepLength = eyes.distanceTo(hit == null ? end : hit.getLocation());
+        }
+        setPos(sweepOrigin);
     }
 
     @Override protected void defineSynchedData() {
@@ -104,6 +110,7 @@ public class YoYoEntity extends Entity {
     public ItemStack getAttackStack() { return held; }
     public int getPhase() { return entityData.get(POSE) >> 8; }
     private boolean flag(int bit) { return (entityData.get(FLAGS) & bit) != 0; }
+    public boolean isThrust() { return flag(THRUST); }
     public InteractionHand hand() { return flag(OFFHAND) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND; }
     public HumanoidArm arm(Player player) {
         return flag(OFFHAND) ? player.getMainArm().getOpposite() : player.getMainArm();
@@ -142,7 +149,7 @@ public class YoYoEntity extends Entity {
         super.tick();
         if (level().isClientSide) return;
         Player owner = getOwnerUUID() == null ? null : level().getPlayerByUUID(getOwnerUUID());
-        if (origin == null) {
+        if (sweepOrigin == null) {
             if (!legacyReturn.isEmpty() && owner != null && owner.isAlive()) owner.getInventory().add(legacyReturn);
             if (!legacyReturn.isEmpty()) spawnAtLocation(legacyReturn);
             legacyReturn = ItemStack.EMPTY;
@@ -156,31 +163,46 @@ public class YoYoEntity extends Entity {
             return;
         }
 
-        int phase = getPhase();
-        entityData.set(POSE, phase << 8 | ++age);
-        Vec3 hand = handPosition(owner, 1);
-        if (!flag(THRUST)) {
-            double progress = (double) age / SWEEP_TICKS;
-            double angle = (flag(REVERSE) ? -1 : 1) * (.95 - 1.9 * progress);
-            Vec3 direction = getLaunchDir().scale(Math.cos(angle)).add(side().scale(Math.sin(angle)));
-            moveAndHit(owner, clip(hand, hand.add(direction.normalize().scale(range * Math.sin(Math.PI * progress)))));
-            if (age >= SWEEP_TICKS) discard();
-        } else if (phase == PHASE_FLYING) {
-            moveAndHit(owner, origin.lerp(endpoint, (double) age / travelTicks));
-            if (age >= travelTicks) phase(PHASE_STALLED);
-        } else if (phase == PHASE_STALLED) {
-            moveAndHit(owner, endpoint);
-            if (age >= HOLD_TICKS) phase(PHASE_RETURNING);
+        if (isThrust()) {
+            tickThrust(owner);
         } else {
-            Vec3 delta = hand.subtract(position());
-            moveAndHit(owner, position().add(delta.normalize().scale(Math.min(SPEED, delta.length()))));
-            if ((delta.lengthSqr() <= SPEED * SPEED && age >= 4) || age >= 12) discard();
+            tickSweep(owner);
         }
     }
 
-    private void phase(int phase) {
-        age = 0;
-        entityData.set(POSE, phase << 8);
+    private void tickSweep(Player owner) {
+        entityData.set(POSE, ++age);
+        double angle = 2 * Math.PI * age / SWEEP_TICKS;
+        double forward = sweepLength * .5 * (1 - Math.cos(angle));
+        double lateral = sweepLength * .22 * Math.sin(angle) * (flag(REVERSE) ? -1 : 1);
+        Vec3 hand = handPosition(owner, 1);
+        double progress = (double) age / SWEEP_TICKS;
+        Vec3 anchor = sweepOrigin.lerp(hand, progress * progress);
+        Vec3 destination = anchor.add(getLaunchDir().scale(forward)).add(side().scale(lateral));
+        moveAndHit(owner, clip(hand, destination));
+        if (age >= SWEEP_TICKS) discard();
+    }
+
+    private void tickThrust(Player owner) {
+        boolean pressing = owner.isUsingItem() && owner.getUsedItemHand() == hand()
+                && owner.getUseItem().getItem() == held.getItem();
+        if (!pressing) awaitingFirstRelease = false;
+        boolean reeling = pressing && !awaitingFirstRelease;
+        int phase = reeling ? PHASE_RETURNING : PHASE_FLYING;
+        if (phase != getPhase()) age = 0;
+        age = Math.min(255, age + 1);
+        entityData.set(POSE, phase << 8 | age);
+        entityData.set(YAW, owner.getYRot());
+        entityData.set(PITCH, owner.getXRot());
+
+        ropeLength = reeling ? Math.max(0, ropeLength - SPEED) : Math.min(range, ropeLength + SPEED);
+        Vec3 hand = handPosition(owner, 1);
+        Vec3 destination = clip(hand, hand.add(getLaunchDir().scale(ropeLength)));
+        moveAndHit(owner, destination);
+        if (ropeLength == 0) {
+            owner.stopUsingItem();
+            discard();
+        }
     }
 
     private Vec3 clip(Vec3 from, Vec3 to) {
