@@ -9,6 +9,7 @@ import com.mojang.math.Axis;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.ItemTransform;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -33,6 +34,19 @@ public final class ModularStaffRenderer {
     private static final String TEXTURE = "item/tool/modular_staff_mesh/";
     private static final String[] PARTS = {"head", "binding", "handle1", "handle2"};
     private static final float GRIP_CENTER = 30.7F;
+    // Display slots from modular-staff-display-tuning.bbmodel.
+    private static final ItemTransform FIRSTPERSON_RIGHTHAND = display(
+            9.52F, -49.25F, 9.09F, 4.08F, -1.71F, -3.04F, 1.60138F, 1.97442F, 2.02716F);
+    private static final ItemTransform FIRSTPERSON_LEFTHAND = display(
+            8.87F, -34.29F, 13.66F, 5.58F, -2.46F, -3.04F, 1.65216F, 2.02325F, 1.2713F);
+    private static final ItemTransform THIRDPERSON_RIGHTHAND = display(
+            38.31F, 13.62F, -3.46F, 0F, -0.25F, 3.25F, 1.98838F, 2.30673F, 2.42588F);
+    private static final ItemTransform THIRDPERSON_LEFTHAND = display(
+            43.31F, 13.62F, -3.46F, -0.25F, -0.5F, 1.75F, 2.4083F, 2.24228F, 2.2872F);
+    private static final ItemTransform GROUND = display(
+            -2.17F, 0.28F, -88.33F, 0F, 3.25F, 0F, 0.96289F, 1.44727F, 1F);
+    private static final ItemTransform FIXED = display(
+            0F, 0F, 39.75F, 0F, 0F, 0F, 1F, 1F, 1F);
     private static final Paint[] DEFAULT_PAINT = new Paint[PARTS.length];
     private static final Map<MaterialKey, Paint> PAINTS = new LinkedHashMap<>(32, .75F, true) {
         @Override
@@ -116,38 +130,25 @@ public final class ModularStaffRenderer {
     }
 
     private static void applyDisplay(PoseStack pose, ItemDisplayContext view, boolean left) {
-        float side = left ? -1 : 1;
-        switch (view) {
-            case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> {
-                pose.translate(-.12F * side, -.06F, -.19F);
-                pose.mulPose(Axis.ZP.rotationDegrees(16 * side));
-                pose.mulPose(Axis.XP.rotationDegrees(-13));
-                pose.mulPose(Axis.YP.rotationDegrees(-23 * side));
-                pose.scale(.0155F, .0155F, .0155F);
-                pose.translate(0, -GRIP_CENTER, 0);
-            }
-            case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND -> {
-                // Undo the lateral and depth offsets of ItemInHandLayer at the palm.
-                pose.translate(-side / 16F, -.125F, .0625F);
-                pose.mulPose(Axis.ZP.rotationDegrees(-9 * side));
-                pose.mulPose(Axis.XP.rotationDegrees(68));
-                pose.mulPose(Axis.YP.rotationDegrees(22 * side));
-                pose.scale(.0235F, .0235F, .0235F);
-                pose.translate(0, -GRIP_CENTER, 0);
-            }
-            case GROUND -> {
-                pose.translate(0, .06, 0);
-                pose.mulPose(Axis.ZP.rotationDegrees(-57));
-                pose.scale(.011F, .011F, .011F);
-                pose.translate(0, -32, 0);
-            }
-            case FIXED -> {
-                pose.mulPose(Axis.ZP.rotationDegrees(-30));
-                pose.scale(.013F, .013F, .013F);
-                pose.translate(0, -32, 0);
-            }
-            default -> {}
-        }
+        ItemTransform transform = switch (view) {
+            case FIRST_PERSON_LEFT_HAND -> FIRSTPERSON_LEFTHAND;
+            case FIRST_PERSON_RIGHT_HAND -> FIRSTPERSON_RIGHTHAND;
+            case THIRD_PERSON_LEFT_HAND -> THIRDPERSON_LEFTHAND;
+            case THIRD_PERSON_RIGHT_HAND -> THIRDPERSON_RIGHTHAND;
+            case GROUND -> GROUND;
+            case FIXED -> FIXED;
+            default -> ItemTransform.NO_TRANSFORM;
+        };
+        transform.apply(left, pose);
+        // The tuning copy is quarter-size and uses the standard 16-unit model grid.
+        pose.scale(1F / 64F, 1F / 64F, 1F / 64F);
+        pose.translate(0, -GRIP_CENTER, 0);
+    }
+
+    private static ItemTransform display(float rx, float ry, float rz, float x, float y, float z,
+                                         float sx, float sy, float sz) {
+        return new ItemTransform(new Vector3f(rx, ry, rz), new Vector3f(x / 16F, y / 16F, z / 16F),
+                new Vector3f(sx, sy, sz));
     }
 
     private static void rotateAround(PoseStack pose, float y, float degrees) {
