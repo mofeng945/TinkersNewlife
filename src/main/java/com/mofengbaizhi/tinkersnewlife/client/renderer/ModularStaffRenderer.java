@@ -36,9 +36,9 @@ public final class ModularStaffRenderer {
     private static final float GRIP_CENTER = 30.7F;
     // Display slots from modular-staff-display-tuning.bbmodel.
     private static final ItemTransform FIRSTPERSON_RIGHTHAND = display(
-            9.52F, -49.25F, 9.09F, 4.08F, -1.71F, -3.04F, 1.60138F, 1.97442F, 2.02716F);
+            26.51F, -68.79F, 15.23F, 4.08F, -1.71F, -3.04F, 1.89825F, 1.97442F, 2.55646F);
     private static final ItemTransform FIRSTPERSON_LEFTHAND = display(
-            8.87F, -34.29F, 13.66F, 5.58F, -2.46F, -3.04F, 1.65216F, 2.02325F, 1.52521F);
+            18.23F, -32.89F, 12.12F, 5.58F, -1.21F, -2.79F, 1.65216F, 2.02325F, 1.52521F);
     private static final ItemTransform THIRDPERSON_RIGHTHAND = display(
             38.31F, 13.62F, -3.46F, 0F, -0.25F, 3.25F, 2.29697F, 2.30673F, 2.42588F);
     private static final ItemTransform THIRDPERSON_LEFTHAND = display(
