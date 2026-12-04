@@ -40,6 +40,11 @@ public final class ContextModelHandler {
     private ContextModelHandler() {}
 
     @SubscribeEvent
+    public static void registerAdditional(ModelEvent.RegisterAdditional event) {
+        event.register(SPEAR_HELD);
+    }
+
+    @SubscribeEvent
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
         long __t0 = System.nanoTime();
         try {

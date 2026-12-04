@@ -1,9 +1,9 @@
 {
   "parent": "tconstruct:item/base/tall",
   "textures": {
-    "handle1": "tinkersnewlife:item/tool/spear/handle1",
-    "handle2": "tinkersnewlife:item/tool/spear/handle2",
-    "head": "tinkersnewlife:item/tool/spear/head"
+    "handle1": "tinkersnewlife:item/tool/spear_icon_v2/handle1",
+    "handle2": "tinkersnewlife:item/tool/spear_icon_v2/handle2",
+    "head": "tinkersnewlife:item/tool/spear_icon_v2/head"
   },
   "loader": "tconstruct:tool",
   "parts": [
@@ -20,41 +20,12 @@
       "index": 0
     }
   ],
-  "display": {
-    "_comment_third": "§933 第三人称的 display 覆盖**已撤掉** ✗ —— 用户口径：「未蓄力时的手持状态维持正常就好」✓。原因：物品的第三人称显示变换是**静态**的 ✗ ⇒ 一改，待机手持也跟着变 ✗。正解 = 用**动画文件**驱动第三人称物品姿势（空闲=原版 ✓ 蓄力=你的动画 ✓），等用户点单再接（见备忘录 §933）。",
-    "firstperson_righthand": {
-      "rotation": [
-        0,
-        -90,
-        55
-      ],
-      "translation": [
-        1.13,
-        3.2,
-        1.13
-      ],
-      "scale": [
-        1.35,
-        1.35,
-        1.35
-      ]
-    },
-    "firstperson_lefthand": {
-      "rotation": [
-        0,
-        90,
-        -55
-      ],
-      "translation": [
-        1.13,
-        3.2,
-        1.13
-      ],
-      "scale": [
-        1.35,
-        1.35,
-        1.35
-      ]
+  "overrides": [
+    {
+      "predicate": {
+        "tconstruct:broken": 1
+      },
+      "model": "tinkersnewlife:item/tool/spear/broken"
     }
-  }
+  ]
 }

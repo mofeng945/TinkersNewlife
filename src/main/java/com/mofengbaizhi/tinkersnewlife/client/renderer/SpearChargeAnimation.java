@@ -109,7 +109,7 @@ public final class SpearChargeAnimation {
     }
 
     // 1.21.11 SpearAnimations.firstPersonAttack: evaluated after the hand anchor.
-    public static void nativeFirstPersonJab(PoseStack pose, float p, float equip) {
+    public static void nativeFirstPersonJab(PoseStack pose, float p, HumanoidArm arm) {
         if (p <= 0 || p >= 1) return;
         float draw = (float)((1 - Math.cos(Math.PI * progress(p, 0, .05f))) / 2);
         float t = progress(p, .05f, .20f) - 1;
@@ -117,12 +117,10 @@ public final class SpearChargeAnimation {
         float r = progress(p, .40f, 1);
         float back = r == 0 || r == 1 ? r : (float)(r < .5f ? Math.pow(2, 20 * r - 10) / 2
                 : (2 - Math.pow(2, -20 * r + 10)) / 2);
-        double y = -.52f - .6f * equip;
-        pose.translate(.56f, y, -.72);
-        pose.translate(.1f * (draw - thrust), -.075f * (draw - back), .65f * (draw - thrust));
+        int sign = arm == HumanoidArm.RIGHT ? 1 : -1;
+        pose.translate(sign * .1f * (draw - thrust), -.075f * (draw - back), .65f * (draw - thrust));
         pose.mulPose(Axis.XP.rotationDegrees(-70 * (draw - back)));
         pose.translate(0, 0, -.25 * (back - thrust));
-        pose.translate(-.56f, -y, .72);
     }
 
     public static float thirdPersonTime(LivingEntity entity, float partial) {
@@ -318,7 +316,7 @@ public final class SpearChargeAnimation {
                 (float) invert * 0.15F, 0.0F, 0.0F);
         // §912 刺出：**移植诡厄遗物 `applyFirstPersonAttack`** ✓（替换 §911 那个偏弱的位移 ✗）
         if (p.thrustProgress() > 0.0F) {
-            firstPersonAttack(poseStack, invert, p.thrustProgress());
+            nativeFirstPersonJab(poseStack, p.thrustProgress(), arm);
         }
         poseStack.translate(0.0F, -hitFeedbackAmount(ticksSinceHitFeedback), 0.0F);
     }

@@ -1,10 +1,9 @@
 {
-  "_comment": "§939 【手持那一套 —— 可选文件】默认（item/spear.json）是「物品栏贴图」；只有想给「手持」单独一套贴图时才需要这个文件（没有它 ⇒ 手持也用默认 ✓）。现在三行 texture 和 spear.json 一样，所以外观暂时不变；要换就改这三行（新 PNG 建议放 textures/item/tool/spear/held/ 下）。生效场景：第一人称两只手 + 第三人称两只手。",
   "parent": "tconstruct:item/base/tall",
   "textures": {
-    "handle1": "tinkersnewlife:item/tool/spear/handle1",
-    "handle2": "tinkersnewlife:item/tool/spear/handle2",
-    "head": "tinkersnewlife:item/tool/spear/head"
+    "handle1": "tinkersnewlife:item/tool/spear_held_v2/handle1",
+    "handle2": "tinkersnewlife:item/tool/spear_held_v2/handle2",
+    "head": "tinkersnewlife:item/tool/spear_held_v2/head"
   },
   "loader": "tconstruct:tool",
   "parts": [
@@ -24,37 +23,80 @@
   "display": {
     "firstperson_righthand": {
       "rotation": [
-        0,
-        -90,
-        55
+        -20,
+        90,
+        -35
       ],
       "translation": [
-        1.13,
-        3.2,
-        1.13
+        3.13,
+        2.0,
+        0.13
       ],
       "scale": [
-        1.35,
-        1.35,
-        1.35
+        1.36,
+        1.36,
+        0.68
       ]
     },
     "firstperson_lefthand": {
       "rotation": [
-        0,
-        90,
-        -55
+        -20,
+        -90,
+        35
       ],
       "translation": [
-        1.13,
-        3.2,
-        1.13
+        3.13,
+        2.0,
+        0.13
       ],
       "scale": [
-        1.35,
-        1.35,
-        1.35
+        1.36,
+        1.36,
+        0.68
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        5,
+        270,
+        -40
+      ],
+      "translation": [
+        0,
+        2,
+        2
+      ],
+      "scale": [
+        1.7,
+        1.7,
+        0.85
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        5,
+        -270,
+        40
+      ],
+      "translation": [
+        0,
+        2,
+        2
+      ],
+      "scale": [
+        1.7,
+        1.7,
+        0.85
       ]
     }
-  }
+  },
+  "gui_light": "front",
+  "overrides": [
+    {
+      "predicate": {
+        "tconstruct:broken": 1
+      },
+      "model": "tinkersnewlife:item/tool/spear_held/broken"
+    }
+  ]
 }
