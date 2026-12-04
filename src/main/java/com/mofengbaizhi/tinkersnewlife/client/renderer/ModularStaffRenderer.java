@@ -119,6 +119,9 @@ public final class ModularStaffRenderer {
                             : RenderType.entityCutout(paint.texture);
                     int packedLight = batch.layer == Layer.ROTOR && !broken ? LightTexture.FULL_BRIGHT : light;
                     draw(batch, pose.last(), buffers.getBuffer(type), paint, broken ? .54F : 1F, packedLight, overlay);
+                    if (batch.layer == Layer.ROTOR && !broken) {
+                        ModularStaffCrystalEffects.render(pose.last(), buffers, DEFAULT_PAINT[0].texture, phase, overlay);
+                    }
                 } finally {
                     pose.popPose();
                 }
