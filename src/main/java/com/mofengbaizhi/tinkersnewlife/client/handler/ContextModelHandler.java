@@ -49,20 +49,15 @@ public final class ContextModelHandler {
         long __t0 = System.nanoTime();
         try {
             Map<ResourceLocation, BakedModel> models = event.getModels();
-            BakedModel base = models.get(SPEAR_BASE);
-            if (base == null) {
-                LOG.warn("[模型] 没找到 {}（长矛的按场景切模型没接上）", SPEAR_BASE);
-                return;
-            }
             BakedModel held = models.get(SPEAR_HELD);
             if (held == null) {
-                // 这是**设计上允许**的情况 ✓（用户口径：默认物品栏贴图，只有需要时才额外写手持 ✓）
-                held = base;
-                LOG.info("[模型] 长矛：没写 {} ⇒ 手持沿用默认贴图（默认＝物品栏那一套）", SPEAR_HELD);
-            } else {
-                LOG.info("[模型] 长矛：已接按场景切模型 —— 默认 {} ／ 手持 {}", SPEAR_BASE, SPEAR_HELD);
+                LOG.warn("Missing baked spear hand model {}", SPEAR_HELD);
+                return;
             }
-            models.put(SPEAR_BASE, new ContextModel(base, held));
+            var inventory = new net.minecraft.client.resources.model.ModelResourceLocation(
+                    TinkersNewlife.prefix("spear"), "inventory");
+            models.computeIfPresent(inventory, (key, base) -> new ContextModel(base, held));
+            models.computeIfPresent(SPEAR_BASE, (key, base) -> new ContextModel(base, held));
         } catch (Throwable t) {
             LOG.warn("[模型] 接按场景切模型时出错（已忽略）：{}", t.toString());
         }

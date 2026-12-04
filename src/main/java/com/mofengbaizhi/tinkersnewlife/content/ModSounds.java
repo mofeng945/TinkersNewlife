@@ -16,6 +16,13 @@ public class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUNDS =
             DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, TinkersNewlife.MOD_ID);
 
+    public static final RegistryObject<SoundEvent> SPEAR_ATTACK = reg("item.spear.attack");
+    public static final RegistryObject<SoundEvent> SPEAR_HIT = reg("item.spear.hit");
+    public static final RegistryObject<SoundEvent> SPEAR_LUNGE_1 = reg("item.spear.lunge_1");
+    public static final RegistryObject<SoundEvent> SPEAR_LUNGE_2 = reg("item.spear.lunge_2");
+    public static final RegistryObject<SoundEvent> SPEAR_LUNGE_3 = reg("item.spear.lunge_3");
+    public static final RegistryObject<SoundEvent> SPEAR_USE = reg("item.spear.use");
+
     // ===== 墨默（武器商人）语音 =====
     public static final RegistryObject<SoundEvent> MOMO_AMBIENT = reg("entity.momo.ambient");
     public static final RegistryObject<SoundEvent> MOMO_HURT = reg("entity.momo.hurt");

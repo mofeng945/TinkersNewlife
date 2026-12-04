@@ -35,6 +35,9 @@ public final class SpearFirstPersonHandler {
             event.setCanceled(true);
         } else {
             SpearChargeAnimation.beginLocalJab(player);
+            if (minecraft.hitResult != null && minecraft.hitResult.getType() != HitResult.Type.ENTITY) {
+                player.playSound(com.mofengbaizhi.tinkersnewlife.content.ModSounds.SPEAR_ATTACK.get(), 1F, 1F);
+            }
             if (minecraft.hitResult != null && minecraft.hitResult.getType() == HitResult.Type.MISS
                     && ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(player.getMainHandItem()),
                             Modifiers.LUNGE.getId()) > 0) {

@@ -86,5 +86,39 @@
         "stream": true
       }
     ]
+  },
+  "item.spear.attack": {
+    "sounds": [
+      "tinkersnewlife:item/spear/attack1",
+      "tinkersnewlife:item/spear/attack2",
+      "tinkersnewlife:item/spear/attack3"
+    ]
+  },
+  "item.spear.hit": {
+    "sounds": [
+      "tinkersnewlife:item/spear/hit1",
+      "tinkersnewlife:item/spear/hit2",
+      "tinkersnewlife:item/spear/hit3"
+    ]
+  },
+  "item.spear.lunge_1": {
+    "sounds": [
+      "tinkersnewlife:item/spear/lunge1"
+    ]
+  },
+  "item.spear.lunge_2": {
+    "sounds": [
+      "tinkersnewlife:item/spear/lunge2"
+    ]
+  },
+  "item.spear.lunge_3": {
+    "sounds": [
+      "tinkersnewlife:item/spear/lunge3"
+    ]
+  },
+  "item.spear.use": {
+    "sounds": [
+      "tinkersnewlife:item/spear/use"
+    ]
   }
 }

@@ -6,7 +6,7 @@ import com.mofengbaizhi.tinkersnewlife.content.item.SpearItem;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
+import com.mofengbaizhi.tinkersnewlife.content.ModSounds;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -139,6 +139,7 @@ public final class SpearCombatHandler {
     // ============================================================
 
     public static void startCharge(ServerPlayer player) {
+        player.level().playSound(null, player.blockPosition(), ModSounds.SPEAR_USE.get(), SoundSource.PLAYERS, 1F, 1F);
         RECENT_STABBED.put(player.getUUID(), new ConcurrentHashMap<>());
     }
 
@@ -274,12 +275,13 @@ public final class SpearCombatHandler {
         if (!(event.getSource().getDirectEntity() instanceof ServerPlayer player)) return;
         // §942：创造/旁观**不消耗耐久** ✓（对齐原版 hurtAndBreak 的 instabuild 语义 ✓
         //   —— 匠魂的 ToolDamageUtil 自己不管这个 ✗ 见上面注释 ✓）
-        if (player.isCreative() || player.isSpectator()) return;
         net.minecraft.world.entity.LivingEntity victim = event.getEntity();
         if (victim == player) return;
         ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof SpearItem)) return;
         if (slimeknights.tconstruct.library.tools.helper.ToolDamageUtil.isBroken(stack)) return;
+        player.level().playSound(null, victim.blockPosition(), ModSounds.SPEAR_HIT.get(), SoundSource.PLAYERS, 1F, 1F);
+        if (player.isCreative() || player.isSpectator()) return;
         String token = player.level().getGameTime() + "|" + victim.getUUID();
         if (token.equals(DURABILITY_CHARGED.put(player.getUUID(), token))) return;   // 这一 tick 已扣过 ✓
         slimeknights.tconstruct.library.tools.helper.ToolDamageUtil.damage(
@@ -308,6 +310,12 @@ public final class SpearCombatHandler {
 
     private static void lunge(ServerPlayer player, ItemStack stack, int level) {
         if (level == 0) return;
+        var sound = switch (level) {
+            case 1 -> ModSounds.SPEAR_LUNGE_1;
+            case 2 -> ModSounds.SPEAR_LUNGE_2;
+            default -> ModSounds.SPEAR_LUNGE_3;
+        };
+        player.level().playSound(null, player.blockPosition(), sound.get(), SoundSource.PLAYERS, 1F, 1F);
         Vec3 look = player.getLookAngle();
         player.push(look.x * .458 * level, 0, look.z * .458 * level);
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
@@ -328,6 +336,7 @@ public final class SpearCombatHandler {
             event.setCanceled(true);
             return;
         }
+        player.level().playSound(null, player.blockPosition(), ModSounds.SPEAR_ATTACK.get(), SoundSource.PLAYERS, 1F, 1F);
         if (player instanceof ServerPlayer serverPlayer) lunge(serverPlayer, stack, lungeLevel(player, stack));
         if (!(event.getTarget() instanceof LivingEntity clicked)) return;
 
@@ -466,8 +475,6 @@ public final class SpearCombatHandler {
             if (player.level() instanceof ServerLevel server) {
                 Vec3 mid = target.getBoundingBox().getCenter();
                 server.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 6, 0.2D, 0.2D, 0.2D, 0.1D);
-                server.playSound(null, target.blockPosition(), SoundEvents.TRIDENT_HIT,
-                        SoundSource.PLAYERS, 1.0F, dealsDamage ? 1.0F : 1.2F);
             }
         }
         return affected;
