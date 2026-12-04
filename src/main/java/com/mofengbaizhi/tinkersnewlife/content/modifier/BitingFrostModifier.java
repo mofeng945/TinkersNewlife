@@ -6,7 +6,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
 
 /**
  * 特性·<b>寒霜刺骨</b>（材料「冰封骨头」自带，<b>有等级</b>）：
@@ -40,11 +39,6 @@ public class BitingFrostModifier extends Modifier {
 
     public static int clampLevel(int level) {
         return Math.max(0, Math.min(MAX_LEVEL, level));
-    }
-
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
     }
 
     /** 该物品是否带寒霜刺骨 */

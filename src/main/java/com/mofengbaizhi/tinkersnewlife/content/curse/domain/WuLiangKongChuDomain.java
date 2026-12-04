@@ -5,20 +5,14 @@ import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModEffects;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
-import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import java.util.Map;
 import java.util.UUID;
@@ -54,25 +48,8 @@ public class WuLiangKongChuDomain extends BaseDomain {
 
     /** 尝试创建无量空处领域（工厂）：校验佩戴咒力核心、拥有无量空处特性、咒力 > 0 */
     public static WuLiangKongChuDomain tryCreate(ServerPlayer player) {
-        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
-        if (core.isEmpty()) {
-            // ⭐ 未佩戴核心：静默（不再提示）
-            return null;
-        }
-        ToolStack tool = ToolHelper.getToolStack(core);
-        if (tool == null || ToolHelper.getActiveModifierLevel(tool, Modifiers.WULIANG_KONGCHU.getId()) <= 0) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_trait");
-            return null;
-        }
-        int radius = CursePowerHelper.getCurseOutputLevel(player) * 5;
-        if (radius <= 0) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_trait");
-            return null;
-        }
-        if (!CursePowerHelper.isCurseInfinite(player) && !CursePowerHelper.canPayCurse(player, 1.0)) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_curse");
-            return null;
-        }
+        int radius = validateCreationRadius(player, Modifiers.WULIANG_KONGCHU.getId());
+        if (radius <= 0) return null;
         return new WuLiangKongChuDomain(player.getUUID(), player.position(), radius);
     }
 
@@ -87,9 +64,8 @@ public class WuLiangKongChuDomain extends BaseDomain {
 
     @Override
     public boolean isValid(ServerPlayer player) {
-        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
-        ToolStack tool = ToolHelper.getToolStack(core);
-        return ToolHelper.getActiveModifierLevel(tool, Modifiers.WULIANG_KONGCHU.getId()) > 0;
+        return CursePowerHelper.getModifierLevel(CursePowerHelper.findEquippedCurseCore(player),
+                Modifiers.WULIANG_KONGCHU.getId()) > 0;
     }
 
     @Override
@@ -171,9 +147,5 @@ public class WuLiangKongChuDomain extends BaseDomain {
         }
         insideTicks.clear();
         clearResist();
-    }
-
-    private static void sendMessage(ServerPlayer player, String key) {
-        player.displayClientMessage(Component.translatable(key), true);
     }
 }

@@ -12,7 +12,6 @@ import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
-import java.util.UUID;
 
 /** 玉犬：继承原版狼，渲染/动画/纹理/碰撞箱全复用原版 */
 public class ShikigamiWolf extends Wolf implements ShikigamiMob {
@@ -28,21 +27,12 @@ public class ShikigamiWolf extends Wolf implements ShikigamiMob {
                 .add(Attributes.FOLLOW_RANGE, 32.0);
     }
 
-    @Override public ShikigamiType getShikigamiType() { return state.type; }
     @Override public ShikigamiState getState() { return state; }
-    @Override public int getShikigamiVariant() { return state.variant; }
-    @Override public float getShikigamiScale() { return (float) state.scale; }
-    @Override public boolean isTamed() { return state.tamed; }
-    @Override public LivingEntity getLockedTarget() {
-        return state.lockedId != null && level() instanceof net.minecraft.server.level.ServerLevel sl
-                && sl.getEntity(state.lockedId) instanceof LivingEntity le ? le : null;
-    }
-    @Override public UUID getOwnerId() { return state.ownerId; }
 
     @Override
     public ServerPlayer getOwner() {
-        if (state.ownerId == null) return null;
-        return level() instanceof net.minecraft.server.level.ServerLevel sl && sl.getEntity(state.ownerId) instanceof ServerPlayer sp ? sp : null;
+        // 显式覆盖原版狼的主人查询，统一使用式神状态中的主人 UUID。
+        return ShikigamiMob.super.getOwner();
     }
 
     @Override

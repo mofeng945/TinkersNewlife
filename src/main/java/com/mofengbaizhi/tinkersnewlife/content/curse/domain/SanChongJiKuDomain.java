@@ -5,23 +5,19 @@ import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
 import com.mofengbaizhi.tinkersnewlife.content.curse.technique.CursedSpiritTechnique;
 import com.mofengbaizhi.tinkersnewlife.content.curse.technique.ConstructTechnique;
-import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import java.util.UUID;
 
@@ -60,10 +56,8 @@ public class SanChongJiKuDomain extends BaseDomain {
 
     @Override
     public boolean isValid(ServerPlayer player) {
-        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
-        if (core.isEmpty()) return false;
-        ToolStack tool = ToolHelper.getToolStack(core);
-        return ToolHelper.getActiveModifierLevel(tool, Modifiers.SAN_CHONG_JI_KU.getId()) > 0;
+        return CursePowerHelper.getModifierLevel(CursePowerHelper.findEquippedCurseCore(player),
+                Modifiers.SAN_CHONG_JI_KU.getId()) > 0;
     }
 
     @Override

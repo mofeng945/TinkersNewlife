@@ -7,7 +7,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
 
 /**
  * 铁魔法联动特性·<b>专注</b>（材料「秘银」工具自带，<b>有等级</b>）：
@@ -28,11 +27,6 @@ public class FocusModifier extends Modifier {
 
     public static int clampLevel(int level) {
         return Math.max(0, Math.min(MAX_LEVEL, level));
-    }
-
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
     }
 
     /** 该物品上的专注等级（没有则 0） */

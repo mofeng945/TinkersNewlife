@@ -7,7 +7,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,11 +36,6 @@ public class ColdBloodedModifier extends Modifier {
 
     public static int clampLevel(int level) {
         return Math.max(0, Math.min(MAX_LEVEL, level));
-    }
-
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
     }
 
     // ============================================================

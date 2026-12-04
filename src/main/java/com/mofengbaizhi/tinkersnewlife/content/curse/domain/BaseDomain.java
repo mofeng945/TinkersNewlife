@@ -2,13 +2,16 @@ package com.mofengbaizhi.tinkersnewlife.content.curse.domain;
 import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import slimeknights.tconstruct.library.modifiers.ModifierId;
 
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +31,26 @@ import java.util.concurrent.ConcurrentHashMap;
  * 构造参数即配置：球心、半径、每秒咒力消耗等。
  */
 public abstract class BaseDomain {
+
+    /** 校验展开条件，失败返回 0；未佩戴核心时静默，其余失败沿用动作栏提示。 */
+    protected static int validateCreationRadius(ServerPlayer player, ModifierId modifier) {
+        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
+        if (core.isEmpty()) return 0;
+        if (CursePowerHelper.getModifierLevel(core, modifier) <= 0) {
+            player.displayClientMessage(Component.translatable("message.tinkersnewlife.domain.no_trait"), true);
+            return 0;
+        }
+        int radius = CursePowerHelper.getCurseOutputLevel(player) * 5;
+        if (radius <= 0) {
+            player.displayClientMessage(Component.translatable("message.tinkersnewlife.domain.no_trait"), true);
+            return 0;
+        }
+        if (!CursePowerHelper.isCurseInfinite(player) && !CursePowerHelper.canPayCurse(player, 1.0)) {
+            player.displayClientMessage(Component.translatable("message.tinkersnewlife.domain.no_curse"), true);
+            return 0;
+        }
+        return radius;
+    }
 
     /** 领域主人 */
     protected final UUID owner;

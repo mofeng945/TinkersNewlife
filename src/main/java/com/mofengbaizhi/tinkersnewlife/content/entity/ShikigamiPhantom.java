@@ -18,7 +18,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
-import java.util.UUID;
 
 /** 鵺：继承原版幻翼（飞行/骑乘），渲染/动画/纹理全复用原版 */
 public class ShikigamiPhantom extends Phantom implements ShikigamiMob, net.minecraft.world.entity.PlayerRideableJumping {
@@ -62,20 +61,6 @@ public class ShikigamiPhantom extends Phantom implements ShikigamiMob, net.minec
         return ord >= 0 && ord < ShikigamiType.values().length ? ShikigamiType.values()[ord] : ShikigamiType.NUE;
     }
     @Override public ShikigamiState getState() { return state; }
-    @Override public int getShikigamiVariant() { return state.variant; }
-    @Override public float getShikigamiScale() { return (float) state.scale; }
-    @Override public boolean isTamed() { return state.tamed; }
-    @Override public LivingEntity getLockedTarget() {
-        return state.lockedId != null && level() instanceof net.minecraft.server.level.ServerLevel sl
-                && sl.getEntity(state.lockedId) instanceof LivingEntity le ? le : null;
-    }
-    @Override public UUID getOwnerId() { return state.ownerId; }
-
-    @Override
-    public ServerPlayer getOwner() {
-        if (state.ownerId == null) return null;
-        return level() instanceof net.minecraft.server.level.ServerLevel sl && sl.getEntity(state.ownerId) instanceof ServerPlayer sp ? sp : null;
-    }
 
     @Override
     public void initStats(ServerPlayer player, ShikigamiType type, boolean tamed, @Nullable LivingEntity locked, int variant) {

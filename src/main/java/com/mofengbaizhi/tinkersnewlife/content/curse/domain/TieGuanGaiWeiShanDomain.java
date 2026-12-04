@@ -4,16 +4,12 @@ import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
 import com.mofengbaizhi.tinkersnewlife.content.curse.skill.SkillHandler;
-import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import java.util.UUID;
 
@@ -56,10 +52,8 @@ public class TieGuanGaiWeiShanDomain extends BaseDomain {
 
     @Override
     public boolean isValid(ServerPlayer player) {
-        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
-        if (core.isEmpty()) return false;
-        ToolStack tool = ToolHelper.getToolStack(core);
-        return ToolHelper.getActiveModifierLevel(tool, Modifiers.TIE_GUAN_GAI_WEI_SHAN.getId()) > 0;
+        return CursePowerHelper.getModifierLevel(CursePowerHelper.findEquippedCurseCore(player),
+                Modifiers.TIE_GUAN_GAI_WEI_SHAN.getId()) > 0;
     }
 
     @Override

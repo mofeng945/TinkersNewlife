@@ -8,7 +8,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
 
 /**
  * 铁魔法联动特性·<b>秩序之初</b>（材料「源钻合金」盔甲自带，<b>无等级</b>）：
@@ -31,11 +30,6 @@ public class OrderOriginModifier extends Modifier {
     @Override
     public Component getDisplayName(int level) {
         return this.getDisplayName();
-    }
-
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
     }
 
     /** 该物品是否带秩序之初 */

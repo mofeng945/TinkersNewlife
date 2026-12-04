@@ -5,7 +5,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
 
 /**
  * 近战特性·神圣之力（神灵金近战头自带，联动铁魔法/启示录）：
@@ -20,11 +19,6 @@ public class DivinePowerModifier extends Modifier {
     @Override
     public net.minecraft.network.chat.Component getDisplayName(int level) {
         return this.getDisplayName();
-    }
-
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
     }
 
 }

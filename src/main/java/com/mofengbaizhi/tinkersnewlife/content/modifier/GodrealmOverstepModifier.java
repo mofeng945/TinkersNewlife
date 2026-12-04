@@ -5,7 +5,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
 
 /** 盔甲特性·越过神域（神灵金盔甲自带，参照原版 Apocalyptium IInvulnerableItem）：免疫爆炸/火焰/魔法伤害。 */
 public class GodrealmOverstepModifier extends Modifier {
@@ -16,11 +15,6 @@ public class GodrealmOverstepModifier extends Modifier {
     @Override
     public net.minecraft.network.chat.Component getDisplayName(int level) {
         return this.getDisplayName();
-    }
-
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
     }
 
 }

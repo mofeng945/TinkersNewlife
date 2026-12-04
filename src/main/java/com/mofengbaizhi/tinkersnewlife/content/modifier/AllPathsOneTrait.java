@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
 
 import javax.annotation.Nullable;
 
@@ -93,11 +92,6 @@ public class AllPathsOneTrait extends Modifier {
     @Override
     public Component getDisplayName(int level) {
         return this.getDisplayName();
-    }
-
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
     }
 
     // ============================================================

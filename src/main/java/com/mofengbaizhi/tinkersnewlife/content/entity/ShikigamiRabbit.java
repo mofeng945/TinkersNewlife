@@ -11,7 +11,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
-import java.util.UUID;
 
 /** 脱兔：继承原版net.minecraft.world.entity.animal.Rabbit，渲染/动画/纹理/碰撞箱全复用原版 */
 public class ShikigamiRabbit extends net.minecraft.world.entity.animal.Rabbit implements ShikigamiMob {
@@ -27,22 +26,7 @@ public class ShikigamiRabbit extends net.minecraft.world.entity.animal.Rabbit im
                 .add(Attributes.FOLLOW_RANGE, 32.0);
     }
 
-    @Override public ShikigamiType getShikigamiType() { return state.type; }
     @Override public ShikigamiState getState() { return state; }
-    @Override public int getShikigamiVariant() { return state.variant; }
-    @Override public float getShikigamiScale() { return (float) state.scale; }
-    @Override public boolean isTamed() { return state.tamed; }
-    @Override public LivingEntity getLockedTarget() {
-        return state.lockedId != null && level() instanceof net.minecraft.server.level.ServerLevel sl
-                && sl.getEntity(state.lockedId) instanceof LivingEntity le ? le : null;
-    }
-    @Override public UUID getOwnerId() { return state.ownerId; }
-
-    @Override
-    public ServerPlayer getOwner() {
-        if (state.ownerId == null) return null;
-        return level() instanceof net.minecraft.server.level.ServerLevel sl && sl.getEntity(state.ownerId) instanceof ServerPlayer sp ? sp : null;
-    }
 
     @Override
     public void initStats(ServerPlayer player, ShikigamiType type, boolean tamed, @Nullable LivingEntity locked, int variant) {

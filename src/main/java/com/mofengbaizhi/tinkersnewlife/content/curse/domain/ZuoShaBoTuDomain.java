@@ -2,16 +2,13 @@ package com.mofengbaizhi.tinkersnewlife.content.curse.domain;
 import com.mofengbaizhi.tinkersnewlife.content.curse.domain.BaseDomain;
 import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
 
-import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import java.util.UUID;
 
@@ -61,25 +58,8 @@ public class ZuoShaBoTuDomain extends BaseDomain {
      * 条件不满足时发送提示并返回 null。
      */
     public static ZuoShaBoTuDomain tryCreate(ServerPlayer player) {
-        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
-        if (core.isEmpty()) {
-            // ⭐ 未佩戴核心：静默（不再提示）
-            return null;
-        }
-        ToolStack tool = ToolHelper.getToolStack(core);
-        if (tool == null || ToolHelper.getActiveModifierLevel(tool, ZUOSHA_BOTU_ID) <= 0) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_trait");
-            return null;
-        }
-        int radius = CursePowerHelper.getCurseOutputLevel(player) * 5;
-        if (radius <= 0) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_trait");
-            return null;
-        }
-        if (!CursePowerHelper.isCurseInfinite(player) && !CursePowerHelper.canPayCurse(player, 1.0)) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_curse");
-            return null;
-        }
+        int radius = validateCreationRadius(player, ZUOSHA_BOTU_ID);
+        if (radius <= 0) return null;
         ZuoShaBoTuDomain domain = new ZuoShaBoTuDomain(player.getUUID(), player.position(), radius);
         // ⭐ 必须与 DomainRegistry 每 tick 传入的 server.getTickCount() 同源，
         // 不能用 level.getGameTime()（老存档里该值远大于 tickCount，会导致摇奖永不触发）
@@ -98,9 +78,8 @@ public class ZuoShaBoTuDomain extends BaseDomain {
 
     @Override
     public boolean isValid(ServerPlayer player) {
-        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
-        ToolStack tool = ToolHelper.getToolStack(core);
-        return ToolHelper.getActiveModifierLevel(tool, ZUOSHA_BOTU_ID) > 0;
+        return CursePowerHelper.getModifierLevel(CursePowerHelper.findEquippedCurseCore(player),
+                ZUOSHA_BOTU_ID) > 0;
     }
 
     @Override
@@ -192,10 +171,6 @@ public class ZuoShaBoTuDomain extends BaseDomain {
             if (p.position().distanceToSqr(center) > radius * radius) continue;
             p.displayClientMessage(message, true);
         }
-    }
-
-    private static void sendMessage(ServerPlayer player, String key) {
-        sendMessage(player, Component.translatable(key));
     }
 
     private static void sendMessage(ServerPlayer player, Component component) {

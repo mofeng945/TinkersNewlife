@@ -4,8 +4,7 @@ import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import net.minecraft.resources.ResourceLocation;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
 import slimeknights.tconstruct.library.modifiers.hook.display.TooltipModifierHook;
-import slimeknights.tconstruct.library.modifiers.impl.SingleLevelModifier;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
+import slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier;
 
 /**
  * 虚空金属工具特性·<b>末影之力</b>（<b>无等级</b>，<b>铁魔法联动</b>）
@@ -28,7 +27,7 @@ import slimeknights.tconstruct.library.module.ModuleHookMap;
  * {@code .description} 里写着两个法术 ✗ —— 玩家会以为"坏了" ✗。这里实现 {@link TooltipModifierHook}：
  * <b>装了 ⇒ 正常提示；没装 ⇒ 明确告诉玩家需要铁魔法</b> ✓。
  */
-public class EnderPowerModifier extends SingleLevelModifier {
+public class EnderPowerModifier extends NoLevelsModifier {
 
     /** 强化 id */
     public static final ModifierId ID =
@@ -43,11 +42,6 @@ public class EnderPowerModifier extends SingleLevelModifier {
     /** 容器槽位数（两个法术 ⇒ 给 3 格，和"破法"那条特性统一 ✓） */
     public static final int CONTAINER_SLOTS = 3;
 
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
-    }
-
     /** 该物品是否带本强化（工具/盔甲通用，损坏时不算 ✓） */
     public static boolean has(net.minecraft.world.item.ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
@@ -55,15 +49,4 @@ public class EnderPowerModifier extends SingleLevelModifier {
         return com.mofengbaizhi.tinkersnewlife.util.ToolHelper.getActiveModifierLevel(tool, ID) > 0;
     }
 
-    /**
-     * <b>无等级</b> ✓（用户口径 §818）——不论匠魂给的 level 是几，名字后面都<b>不拼罗马数字</b> ✓。
-     * <p>为什么要显式写：材料特性是<b>按部件累加</b>的（{@code ModifierEntry#merge} = level + level ✓）
-     * ⇒ 一件"镶板 + 锁链基底"都是该材料的盔甲会让 level 变成 2 ✗，于是退回基类的
-     * {@code ModifierLevelDisplay.DEFAULT} 拼出「某特性 II」✗（匠魂官方方案 {@code NO_LEVELS} 可解 ✓）。
-     */
-    @Override
-    public net.minecraft.network.chat.Component getDisplayName(int level) {
-        return slimeknights.tconstruct.library.modifiers.util.ModifierLevelDisplay.NO_LEVELS
-                .nameForLevel(this, level);
-    }
 }

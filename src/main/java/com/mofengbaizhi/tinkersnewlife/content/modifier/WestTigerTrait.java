@@ -2,7 +2,6 @@ package com.mofengbaizhi.tinkersnewlife.content.modifier;
 
 import net.minecraft.network.chat.Component;
 import slimeknights.tconstruct.library.modifiers.Modifier;
-import slimeknights.tconstruct.library.module.ModuleHookMap;
 
 /**
  * 西中之虎特性
@@ -17,11 +16,6 @@ public class WestTigerTrait extends Modifier {
     @Override
     public net.minecraft.network.chat.Component getDisplayName(int level) {
         return this.getDisplayName();
-    }
-
-    @Override
-    protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
-        super.registerHooks(hookBuilder);
     }
 
 }

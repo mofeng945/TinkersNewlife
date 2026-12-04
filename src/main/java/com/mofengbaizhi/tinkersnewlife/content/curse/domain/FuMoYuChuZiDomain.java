@@ -3,8 +3,6 @@ import com.mofengbaizhi.tinkersnewlife.content.curse.domain.BaseDomain;
 import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModBlocks;
-import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
-import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -14,14 +12,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
-import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import java.util.UUID;
 
@@ -53,25 +48,8 @@ public class FuMoYuChuZiDomain extends BaseDomain {
 
     /** 尝试创建伏魔御厨子领域（工厂）：校验佩戴咒力核心、拥有该特性、咒力 > 0 */
     public static FuMoYuChuZiDomain tryCreate(ServerPlayer player) {
-        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
-        if (core.isEmpty()) {
-            // ⭐ 未佩戴核心：静默（不再提示）
-            return null;
-        }
-        ToolStack tool = ToolHelper.getToolStack(core);
-        if (tool == null || ToolHelper.getActiveModifierLevel(tool, FUMO_YUCHUZI_ID) <= 0) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_trait");
-            return null;
-        }
-        int radius = CursePowerHelper.getCurseOutputLevel(player) * 5;
-        if (radius <= 0) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_trait");
-            return null;
-        }
-        if (!CursePowerHelper.isCurseInfinite(player) && !CursePowerHelper.canPayCurse(player, 1.0)) {
-            sendMessage(player, "message.tinkersnewlife.domain.no_curse");
-            return null;
-        }
+        int radius = validateCreationRadius(player, FUMO_YUCHUZI_ID);
+        if (radius <= 0) return null;
         return new FuMoYuChuZiDomain(player.getUUID(), player.position(), radius);
     }
 
@@ -86,9 +64,8 @@ public class FuMoYuChuZiDomain extends BaseDomain {
 
     @Override
     public boolean isValid(ServerPlayer player) {
-        ItemStack core = CursePowerHelper.findEquippedCurseCore(player);
-        ToolStack tool = ToolHelper.getToolStack(core);
-        return ToolHelper.getActiveModifierLevel(tool, FUMO_YUCHUZI_ID) > 0;
+        return CursePowerHelper.getModifierLevel(CursePowerHelper.findEquippedCurseCore(player),
+                FUMO_YUCHUZI_ID) > 0;
     }
 
     @Override
@@ -176,9 +153,5 @@ public class FuMoYuChuZiDomain extends BaseDomain {
         if (!at.isAir()) return;
         if (!Block.canSupportCenter(level, pos.below(), Direction.UP)) return; // 无支撑会立即掉落
         level.setBlock(pos, ModBlocks.BLOOD_REDSTONE.get().defaultBlockState(), 2);
-    }
-
-    private static void sendMessage(ServerPlayer player, String key) {
-        player.displayClientMessage(Component.translatable(key), true);
     }
 }

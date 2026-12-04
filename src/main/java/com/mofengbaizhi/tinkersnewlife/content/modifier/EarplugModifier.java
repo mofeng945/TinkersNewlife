@@ -15,7 +15,7 @@ import slimeknights.tconstruct.library.modifiers.ModifierEntry;
 import slimeknights.tconstruct.library.modifiers.ModifierHooks;
 import slimeknights.tconstruct.library.modifiers.ModifierId;
 import slimeknights.tconstruct.library.modifiers.hook.interaction.KeybindInteractModifierHook;
-import slimeknights.tconstruct.library.modifiers.impl.SingleLevelModifier;
+import slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier;
 import slimeknights.tconstruct.library.module.ModuleHookMap;
 import slimeknights.tconstruct.library.tools.nbt.IToolStackView;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
@@ -23,7 +23,7 @@ import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 /**
  * 防御槽强化「闭耳塞听」：<b>只能装在头盔上</b>（材料标签 {@code tconstruct:modifiable/armor/helmets}）。
  * <p>
- * <b>无等级强化</b>（{@link SingleLevelModifier}：名字不带等级数字），<b>不占升级槽</b>，而是消耗
+ * <b>无等级强化</b>（{@link NoLevelsModifier}：名字不带等级数字），<b>不占升级槽</b>，而是消耗
  * <b>1 个防御槽</b>。
  * <p>
  * 按<b>匠魂的头盔交互键</b>（TCon「头盔交互」，默认 Z）开关耳塞：
@@ -39,7 +39,7 @@ import slimeknights.tconstruct.library.tools.nbt.ToolStack;
  * 所以"实现了钩子接口"还不够，必须在 {@link #registerHooks} 里显式登记
  * {@link ModifierHooks#ARMOR_INTERACT}——否则头盔交互键按下去<b>不会</b>调到本类（实测踩过）。
  */
-public class EarplugModifier extends SingleLevelModifier implements KeybindInteractModifierHook {
+public class EarplugModifier extends NoLevelsModifier implements KeybindInteractModifierHook {
 
     /** 强化 id */
     public static final ModifierId ID =
@@ -124,15 +124,4 @@ public class EarplugModifier extends SingleLevelModifier implements KeybindInter
         return tool != null && !tool.isBroken() && ToolHelper.getActiveModifierLevel(tool, ID) > 0 && isOn(tool);
     }
 
-    /**
-     * <b>无等级</b> ✓（用户口径 §818）——不论匠魂给的 level 是几，名字后面都<b>不拼罗马数字</b> ✓。
-     * <p>为什么要显式写：材料特性是<b>按部件累加</b>的（{@code ModifierEntry#merge} = level + level ✓）
-     * ⇒ 一件"镶板 + 锁链基底"都是该材料的盔甲会让 level 变成 2 ✗，于是退回基类的
-     * {@code ModifierLevelDisplay.DEFAULT} 拼出「某特性 II」✗（匠魂官方方案 {@code NO_LEVELS} 可解 ✓）。
-     */
-    @Override
-    public net.minecraft.network.chat.Component getDisplayName(int level) {
-        return slimeknights.tconstruct.library.modifiers.util.ModifierLevelDisplay.NO_LEVELS
-                .nameForLevel(this, level);
-    }
 }
