@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Tumbles the thrown weapon around its own flight axis rather than a fixed world axis. */
+/** Keeps the upper-right corner of the tool model pointed along the shot. */
 public final class SoulToolEchoRenderer extends EntityRenderer<SoulToolEcho> {
     private final ItemRenderer items;
     public SoulToolEchoRenderer(EntityRendererProvider.Context context) { super(context); items = context.getItemRenderer(); }
@@ -23,10 +23,12 @@ public final class SoulToolEchoRenderer extends EntityRenderer<SoulToolEcho> {
         Vec3 dir = motion.lengthSqr() < 1e-8 ? new Vec3(0, 0, 1) : motion.normalize();
         pose.pushPose();
         try {
-            // Map the model's local +Z onto the travel direction, then tumble about that local axis.
-            pose.mulPose(new Quaternionf().rotationTo(0, 0, 1, (float) dir.x, (float) dir.y, (float) dir.z));
-            pose.mulPose(new Quaternionf().fromAxisAngleRad(0, 0, 1,
-                    entity.spin(partial) * (float) Math.PI / 180f));
+            // After aligning local +Z to flight, turn the sprite diagonal onto +Z.
+            // Roll about +Z before that adjustment so the leading corner stays on the flight axis.
+            pose.mulPose(new Quaternionf().rotationTo(0, 0, 1, (float) dir.x, (float) dir.y, (float) dir.z)
+                    .rotateZ(entity.spin(partial) * net.minecraft.util.Mth.DEG_TO_RAD)
+                    .rotateY(-net.minecraft.util.Mth.HALF_PI)
+                    .rotateZ(-net.minecraft.util.Mth.PI / 4));
             items.renderStatic(entity.appearance(), ItemDisplayContext.GROUND, light, OverlayTexture.NO_OVERLAY,
                     pose, buffers, entity.level(), entity.getId());
         } finally { pose.popPose(); }
