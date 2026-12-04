@@ -87,6 +87,7 @@
     "SpearThirdPersonItemMixin",
     "DragonStaffRecallRenderMixin",
     "DragonStaffSoulRenderMixin",
+    "ModularStaffRenderMixin",
     "FlyingSwordEdgeFlowMixin",
     "DragonStaffSoulHandMixin",
     "DragonStaffInventoryGlowMixin",
