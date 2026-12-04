@@ -293,13 +293,17 @@ public final class SpearChargeAnimation {
     //  第一人称（原版 {@code firstPersonUse} 逐行照抄 ✓）
     // ============================================================
 
-    public static void firstPersonUse(float ticksSinceHitFeedback, PoseStack poseStack, float timeHeld,
-                                      float retractProgress, HumanoidArm arm) {
-        // §911 收回（松手后 ✓）：把"有效时间"从刺出末端往 0 倒着走 ✓ ⇒ 姿势自然 unwind 回静止 ✓
-        //   （不用再写一套反向公式 ✓ 也不引入任何客户端状态 ✓）
-        float t = timeHeld > 0.0F ? timeHeld
-                : THRUST_END * (1.0F - Mth.clamp(retractProgress, 0.0F, 1.0F));
-        UseParams p = UseParams.at(t);
+    public static void firstPersonUse(PoseStack poseStack, float time, HumanoidArm arm) {
+        // The reference is the 1.21.11 iron spear: delay 12, then 50/135/225 tick windows.
+        float raise = progress(time, 0F, 12F);
+        float sway = progress(time, 42F, 107F);
+        float lower = Ease.outCubic(Ease.inOutElastic(progress(time - 20F, 107F, 147F)));
+        float raiseBack = progress(time, 232F, 237F);
+        float intensity = 2F * Ease.outCirc(sway) - 2F * Ease.inCirc(raiseBack);
+        UseParams p = new UseParams(raise, progress(raise, 0F, .5F), progress(raise, .5F, .8F),
+                progress(raise, .8F, 1F), sway, lower, raiseBack, intensity,
+                Mth.sin(time * 19F * Mth.DEG_TO_RAD) * intensity,
+                Mth.sin(time * 30F * Mth.DEG_TO_RAD) * intensity, 0F);
         int invert = arm == HumanoidArm.RIGHT ? 1 : -1;
 
         poseStack.translate(
@@ -314,11 +318,7 @@ public final class SpearChargeAnimation {
         poseStack.rotateAround(Axis.YN.rotationDegrees((float) invert * (-90.0F * progress(p.raiseProgress(), 0.5F, 0.55F)
                         + 90.0F * p.swayProgress() + 2.0F * p.swayScaleSlow())),
                 (float) invert * 0.15F, 0.0F, 0.0F);
-        // §912 刺出：**移植诡厄遗物 `applyFirstPersonAttack`** ✓（替换 §911 那个偏弱的位移 ✗）
-        if (p.thrustProgress() > 0.0F) {
-            nativeFirstPersonJab(poseStack, p.thrustProgress(), arm);
-        }
-        poseStack.translate(0.0F, -hitFeedbackAmount(ticksSinceHitFeedback), 0.0F);
+
     }
 
     // ============================================================

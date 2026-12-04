@@ -49,24 +49,28 @@ public final class SpearFirstPersonHandler {
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void onRenderHand(RenderHandEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || event.getHand() != InteractionHand.MAIN_HAND) return;
-        float time = SpearChargeAnimation.visualTime(player, event.getPartialTick());
+        if (player == null) return;
         ItemStack stack = event.getItemStack();
         if (!(stack.getItem() instanceof SpearItem)) return;
         float progress = SpearChargeAnimation.jabProgress(player, event.getPartialTick());
-        if (time <= 0 && (player.isUsingItem() || progress <= 0 || progress >= 1)) return;
+        boolean using = player.isUsingItem() && player.getUsedItemHand() == event.getHand();
+        boolean jabbing = event.getHand() == InteractionHand.MAIN_HAND
+                && !player.isUsingItem() && progress > 0 && progress < 1;
+        if (!using && !jabbing) return;
 
         event.setCanceled(true);
-        HumanoidArm arm = player.getMainArm();
+        HumanoidArm arm = event.getHand() == InteractionHand.MAIN_HAND
+                ? player.getMainArm() : player.getMainArm().getOpposite();
         boolean left = arm == HumanoidArm.LEFT;
         var context = left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
         try {
-            float equip = event.getEquipProgress();
+            float equip = using ? 0F : event.getEquipProgress();
             pose.translate(left ? -.56F : .56F, -.52F - .6F * equip, -.72);
-            if (time > 0) {
-                SpearChargeAnimation.firstPersonUse(Float.POSITIVE_INFINITY, pose, time, 0, arm);
+            if (using) {
+                float time = stack.getUseDuration() - (player.getUseItemRemainingTicks() - event.getPartialTick() + 1F);
+                SpearChargeAnimation.firstPersonUse(pose, Math.max(0F, time), arm);
             } else {
                 SpearChargeAnimation.nativeFirstPersonJab(pose, progress, arm);
             }
