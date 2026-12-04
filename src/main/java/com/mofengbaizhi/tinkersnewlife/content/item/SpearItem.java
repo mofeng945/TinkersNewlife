@@ -18,6 +18,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.common.ForgeMod;
+import net.minecraftforge.event.ItemAttributeModifierEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import slimeknights.tconstruct.library.tools.definition.ToolDefinition;
 import slimeknights.tconstruct.library.tools.item.ModifiableItem;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
@@ -69,6 +74,19 @@ public class SpearItem extends ModifiableItem {
     /** 实体交互距离 +1.5 格 ⇒ 合计 <b>4.5</b> 格 ✓ ＝ 原版 {@code AttackRange.maxRange} ✓ */
     public static final double REACH_BONUS = 1.5D;
 
+    private static final AttributeModifier REACH_MODIFIER = new AttributeModifier(
+            REACH_UUID, "Spear Entity Reach", REACH_BONUS, AttributeModifier.Operation.ADDITION);
+
+    @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
+    public static final class ReachAttributes {
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public static void restore(ItemAttributeModifierEvent event) {
+            if (event.getSlotType() != EquipmentSlot.MAINHAND
+                    || !(event.getItemStack().getItem() instanceof SpearItem)) return;
+            event.addModifier(ForgeMod.ENTITY_REACH.get(), REACH_MODIFIER);
+        }
+    }
+
     /** 长按才能冲锋 ⇒ 基础使用时长给满 ✓；匠魂自己有"使用中"词条时让位 ✓（字节码实读：无词条时 super 返回 0 ✓） */
     private static final int CHARGE_USE_TICKS = 72000;
 
@@ -111,10 +129,7 @@ public class SpearItem extends ModifiableItem {
     public Multimap<Attribute, AttributeModifier> getAttributeModifiers(IToolStackView tool, EquipmentSlot slot) {
         Multimap<Attribute, AttributeModifier> map = ArrayListMultimap.create(super.getAttributeModifiers(tool, slot));
         if (slot == EquipmentSlot.MAINHAND) {
-            // ⚠ 属性名必须 forge:entity_reach（够生物 ✓）——本仓 §806 踩过 forge:reach_distance 不存在的坑 ✗
-            map.put(net.minecraftforge.common.ForgeMod.ENTITY_REACH.get(),
-                    new AttributeModifier(REACH_UUID, "Spear Entity Reach",
-                            REACH_BONUS, AttributeModifier.Operation.ADDITION));
+            map.put(ForgeMod.ENTITY_REACH.get(), REACH_MODIFIER);
         }
         return map;
     }
