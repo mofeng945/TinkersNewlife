@@ -99,13 +99,13 @@ public final class ModularStaffRenderer {
     }
 
     public static boolean renderPreview(ItemStack stack, PoseStack pose, MultiBufferSource buffers,
-                                        float height) {
+                                        float height, long time) {
         if (batches.isEmpty()) return false;
         pose.pushPose();
         try {
             pose.mulPoseMatrix(new org.joml.Matrix4f().scaling(1, -1, 1));
             pose.mulPose(Axis.ZP.rotationDegrees(-32));
-            pose.mulPose(Axis.YP.rotationDegrees(22));
+            pose.mulPose(Axis.YP.rotationDegrees(22 + 360F * (time % 9500L) / 9500F));
             float scale = height / 64F;
             pose.scale(scale, scale, scale);
             pose.translate(0, -32, 0);

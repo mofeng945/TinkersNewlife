@@ -180,7 +180,7 @@ public final class DragonStaffTooltipRenderer {
             pose.translate((left + right) * .5, (top + bottom) * .5, TOOLTIP_DEPTH + 36);
             if (stack.getItem() instanceof ModularStaffItem) {
                 if (ModularStaffRenderer.renderPreview(stack, pose, graphics.bufferSource(),
-                        Math.min((right - left) * 1.38F, (bottom - top) * .85F))) {
+                        Math.min((right - left) * 1.38F, (bottom - top) * .85F), time)) {
                     graphics.flush();
                     return;
                 }
