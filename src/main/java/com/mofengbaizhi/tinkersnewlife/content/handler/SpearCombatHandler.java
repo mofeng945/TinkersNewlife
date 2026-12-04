@@ -291,6 +291,7 @@ public final class SpearCombatHandler {
     // ============================================================
 
     public static void lungeOnSwing(ServerPlayer player, ItemStack stack) {
+        if (!player.isAlive() || !(stack.getItem() instanceof SpearItem)) return;
         int level = lungeLevel(player, stack);
         if (level == 0
                 || !com.mofengbaizhi.tinkersnewlife.util.MeleeRecovery.begin(player)) return;
