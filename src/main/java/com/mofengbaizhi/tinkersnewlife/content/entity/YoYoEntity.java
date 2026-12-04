@@ -55,7 +55,9 @@ public class YoYoEntity extends Entity {
     private static final ThreadLocal<LivingEntity> SUPPRESS_KNOCKBACK = new ThreadLocal<>();
     private ItemStack held = ItemStack.EMPTY;
     private ItemStack legacyReturn = ItemStack.EMPTY;
+    private static final int REEL_COOLDOWN_TICKS = 10;
     private double range;
+    private float frameDamage;
     private double sweepLength;
     private double ropeLength;
     private boolean awaitingFirstRelease = true;
@@ -71,11 +73,12 @@ public class YoYoEntity extends Entity {
         noPhysics = true;
     }
 
-    public YoYoEntity(Player owner, InteractionHand hand, ItemStack stack, float range,
+    public YoYoEntity(Player owner, InteractionHand hand, ItemStack stack, float attackDamage,
                       String bowstring, boolean thrust, boolean reverse) {
         this(ModEntities.YO_YO.get(), owner.level());
         held = stack;
-        this.range = range;
+        this.range = Math.min(30F, attackDamage);
+        this.frameDamage = attackDamage * .1F;
         entityData.set(OWNER, Optional.of(owner.getUUID()));
         entityData.set(APPEARANCE, stack.copy());
         entityData.set(BOWSTRING, bowstring);
@@ -200,6 +203,7 @@ public class YoYoEntity extends Entity {
         Vec3 destination = clip(hand, hand.add(getLaunchDir().scale(ropeLength)));
         moveAndHit(owner, destination);
         if (ropeLength == 0) {
+            owner.getCooldowns().addCooldown(held.getItem(), REEL_COOLDOWN_TICKS);
             owner.stopUsingItem();
             discard();
         }
@@ -241,7 +245,7 @@ public class YoYoEntity extends Entity {
         SUPPRESS_KNOCKBACK.set(target);
         boolean landed;
         try {
-            landed = target.hurt(source, 3F);
+            landed = target.hurt(source, frameDamage);
         } finally {
             target.invulnerableTime = immunity;
             if (suppressed == null) SUPPRESS_KNOCKBACK.remove();

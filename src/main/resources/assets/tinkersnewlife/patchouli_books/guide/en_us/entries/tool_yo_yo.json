@@ -11,7 +11,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Contact deals 3 base damage per game tick. Left-click has no knockback; right-click knocks targets back. Maximum string length equals the attack damage stat, capped at 30 blocks."
+      "text": "Contact deals 10% of the attack damage stat per game tick. Left-click has no knockback; right-click knocks targets back and starts a 0.5-second item cooldown when fully reeled in. Maximum string length equals the attack damage stat, capped at 30 blocks."
     }
   ]
 }

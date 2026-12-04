@@ -34,6 +34,7 @@ public class YoYoItem extends ModifiableItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (player.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.fail(stack);
         YoYoEntity attack = YoYoEntity.findAttack(player);
         if (attack != null && attack.isThrust() && attack.hand() == hand) {
             player.startUsingItem(hand);
@@ -75,11 +76,12 @@ public class YoYoItem extends ModifiableItem {
         if (!(stack.getItem() instanceof YoYoItem)) return false;
         ToolStack tool = ToolHelper.getToolStack(stack);
         if (tool == null || tool.isBroken()) return false;
-        float range = Math.min(30F, tool.getStats().get(ToolStats.ATTACK_DAMAGE));
-        if (!(range > 0F)) return false;
+        if (player.getCooldowns().isOnCooldown(stack.getItem())) return false;
+        float attackDamage = tool.getStats().get(ToolStats.ATTACK_DAMAGE);
+        if (!(attackDamage > 0F)) return false;
 
         boolean reverse = player.getPersistentData().getBoolean("tnlYoYoReverse");
-        YoYoEntity attack = new YoYoEntity(player, hand, stack, range, getBowstringVariantId(tool), thrust, reverse);
+        YoYoEntity attack = new YoYoEntity(player, hand, stack, attackDamage, getBowstringVariantId(tool), thrust, reverse);
         if (!player.level().addFreshEntity(attack)) return false;
         if (!thrust) player.getPersistentData().putBoolean("tnlYoYoReverse", !reverse);
         return true;
