@@ -88,6 +88,7 @@
     "DragonStaffRecallRenderMixin",
     "DragonStaffSoulRenderMixin",
     "ModularStaffRenderMixin",
+    "ModularStaffHotbarMixin",
     "FlyingSwordEdgeFlowMixin",
     "DragonStaffSoulHandMixin",
     "DragonStaffInventoryGlowMixin",

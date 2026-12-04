@@ -16,16 +16,14 @@ final class ModularStaffCrystalEffects {
     static void render(PoseStack.Pose pose, MultiBufferSource buffers, ResourceLocation atlas, float phase, int overlay) {
         float clock = phase * BURSTS_PER_LOOP;
         int burst = (int) clock;
-        float age = (clock - burst) / .34F;
-        if (age >= 1) return;
-        float fade = Math.min(1F, age * 12F) * (1F - age);
-        if (fade <= 0) return;
+        float age = clock - burst;
+        float fade = (float) Math.sin(age * Math.PI);
 
         VertexConsumer glow = buffers.getBuffer(RenderType.entityTranslucentEmissive(atlas));
         float side = (burst & 1) == 0 ? 1F : -1F;
         float y = CENTER_Y + (burst % 3 - 1) * 1.15F;
-        float z = burst % 2 == 0 ? -.64F : .64F;
-        float x = side * .79F;
+        float z = burst % 2 == 0 ? -1.75F : 1.75F;
+        float x = side * 2.1F;
 
         // A short zigzag rides beside the rotating spindle.
         stroke(glow, pose, x, y - 1.55F, x + side * .25F, y - .57F, z, .055F, fade, overlay);
@@ -33,9 +31,9 @@ final class ModularStaffCrystalEffects {
         stroke(glow, pose, x - side * .14F, y + .12F, x + side * .18F, y + .76F, z, .044F, fade, overlay);
         stroke(glow, pose, x + side * .18F, y + .76F, x - side * .08F, y + 1.38F, z, .034F, fade, overlay);
 
-        // A brief glint and three sparks share the same pulse, then drift away.
-        stroke(glow, pose, x - .30F, y, x + .30F, y, z, .065F, fade, overlay);
-        stroke(glow, pose, x, y - .41F, x, y + .41F, z, .052F, fade, overlay);
+        float pulse = fade * fade;
+        stroke(glow, pose, x - .61F, y, x + .61F, y, z, .09F, pulse, overlay);
+        stroke(glow, pose, x, y - .78F, x, y + .78F, z, .075F, pulse, overlay);
         for (int i = 0; i < 3; i++) {
             float dx = side * (.48F + .16F * i) * age;
             float dy = (i - 1) * (.31F + .75F * age);
@@ -49,8 +47,8 @@ final class ModularStaffCrystalEffects {
     private static void stroke(VertexConsumer out, PoseStack.Pose pose, float ax, float ay, float bx, float by,
                                float z, float width, float alpha, int overlay) {
         float length = (float) Math.hypot(bx - ax, by - ay);
-        float dx = (ay - by) * width / length;
-        float dy = (bx - ax) * width / length;
+        float dx = (ay - by) * width * 2.3F / length;
+        float dy = (bx - ax) * width * 2.3F / length;
         // A wide violet fringe and a narrower white center read at hand scale.
         quad(out, pose, ax, ay, bx, by, z, dx * 2.2F, dy * 2.2F, .64F, .40F, 1F, alpha * .28F, overlay);
         quad(out, pose, ax, ay, bx, by, z, dx, dy, .96F, .89F, 1F, alpha, overlay);

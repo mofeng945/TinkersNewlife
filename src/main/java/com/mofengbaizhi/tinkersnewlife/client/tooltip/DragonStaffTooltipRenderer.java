@@ -3,6 +3,8 @@ package com.mofengbaizhi.tinkersnewlife.client.tooltip;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.DragonStaffSouls;
+import com.mofengbaizhi.tinkersnewlife.client.renderer.ModularStaffRenderer;
+import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
 import java.util.List;
 import com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
@@ -36,7 +38,7 @@ public final class DragonStaffTooltipRenderer {
     private DragonStaffTooltipRenderer() {}
 
     private static boolean appliesTo(ItemStack stack) {
-        return stack.getItem() instanceof DragonStaffItem;
+        return stack.getItem() instanceof DragonStaffItem || stack.getItem() instanceof ModularStaffItem;
     }
 
     private static int preferredPanelWidth(int screenWidth) {
@@ -90,7 +92,8 @@ public final class DragonStaffTooltipRenderer {
         TooltipRenderUtil.renderTooltipBackground(graphics, x, y, size.width + panelWidth, height, TOOLTIP_DEPTH,
                 0xF2151021, 0xF20C101B, 0xC9B8794F, 0xB04A477B);
         long time = Util.getMillis();
-        if (ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(event.getItemStack()), Modifiers.DRAGON_STAFF.getId()) >= 5) {
+        if (event.getItemStack().getItem() instanceof DragonStaffItem
+                && ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(event.getItemStack()), Modifiers.DRAGON_STAFF.getId()) >= 5) {
             drawOrbitalBackdrop(graphics, x, y, size.width, height, DragonStaffSouls.previewOrbit(event.getItemStack()));
         }
         if (panelWidth != 0) {
@@ -175,6 +178,13 @@ public final class DragonStaffTooltipRenderer {
         pose.pushPose();
         try {
             pose.translate((left + right) * .5, (top + bottom) * .5, TOOLTIP_DEPTH + 36);
+            if (stack.getItem() instanceof ModularStaffItem) {
+                if (ModularStaffRenderer.renderPreview(stack, pose, graphics.bufferSource(),
+                        Math.min((right - left) * 1.38F, (bottom - top) * .85F))) {
+                    graphics.flush();
+                    return;
+                }
+            }
             pose.mulPoseMatrix(new Matrix4f().scaling(1, -1, 1));
             pose.scale(scale, scale, scale);
             pose.mulPose(Axis.ZP.rotationDegrees(-10));

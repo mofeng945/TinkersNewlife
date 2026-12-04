@@ -88,6 +88,35 @@ public final class ModularStaffRenderer {
             default -> { return false; }
         }
 
+        pose.pushPose();
+        try {
+            applyDisplay(pose, view, left);
+            drawStaff(stack, pose, buffers, light, overlay);
+        } finally {
+            pose.popPose();
+        }
+        return true;
+    }
+
+    public static boolean renderPreview(ItemStack stack, PoseStack pose, MultiBufferSource buffers,
+                                        float height) {
+        if (batches.isEmpty()) return false;
+        pose.pushPose();
+        try {
+            pose.mulPoseMatrix(new org.joml.Matrix4f().scaling(1, -1, 1));
+            pose.mulPose(Axis.ZP.rotationDegrees(-32));
+            pose.mulPose(Axis.YP.rotationDegrees(22));
+            float scale = height / 64F;
+            pose.scale(scale, scale, scale);
+            pose.translate(0, -32, 0);
+            drawStaff(stack, pose, buffers, LightTexture.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+        } finally {
+            pose.popPose();
+        }
+        return true;
+    }
+
+    private static void drawStaff(ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         var tool = ToolHelper.getToolStack(stack);
         boolean broken = tool != null && tool.isBroken();
         Paint[] paints = new Paint[PARTS.length];
@@ -97,39 +126,40 @@ public final class ModularStaffRenderer {
                     : PAINTS.computeIfAbsent(new MaterialKey(slot, id), ModularStaffRenderer::resolvePaint);
         }
         float phase = broken ? 0 : (System.nanoTime() / 1_000_000L % 4800L) / 4800F;
-        pose.pushPose();
-        try {
-            applyDisplay(pose, view, left);
-            for (Batch batch : batches) {
+        for (Batch batch : batches) {
+            pose.pushPose();
+            try {
+                switch (batch.layer) {
+                    case ROTOR -> rotateAround(pose, 55.8F, 720 * phase);
+                    case ORBIT -> {
+                        pose.translate(0, .4 * Math.sin(phase * Math.PI * 4), 0);
+                        pose.translate(0, 54.5, 0);
+                        pose.mulPose(Axis.ZP.rotationDegrees(-19));
+                        pose.mulPose(Axis.YP.rotationDegrees(360 * phase));
+                        pose.translate(0, -54.5, 0);
+                    }
+                    default -> {}
+                }
+                Paint paint = paints[batch.slot];
+                RenderType type = batch.layer == Layer.SHELL ? RenderType.entityTranslucentCull(paint.texture)
+                        : RenderType.entityCutout(paint.texture);
+                int packedLight = batch.layer == Layer.ROTOR && !broken ? LightTexture.FULL_BRIGHT : light;
+                draw(batch, pose.last(), buffers.getBuffer(type), paint, broken ? .54F : 1F, packedLight, overlay);
+            } finally {
+                pose.popPose();
+            }
+        }
+        if (!broken) {
+            for (int plane = 0; plane < 2; plane++) {
                 pose.pushPose();
                 try {
-                    switch (batch.layer) {
-                        case ROTOR -> rotateAround(pose, 55.8F, 720 * phase);
-                        case ORBIT -> {
-                            pose.translate(0, .4 * Math.sin(phase * Math.PI * 4), 0);
-                            pose.translate(0, 54.5, 0);
-                            pose.mulPose(Axis.ZP.rotationDegrees(-19));
-                            pose.mulPose(Axis.YP.rotationDegrees(360 * phase));
-                            pose.translate(0, -54.5, 0);
-                        }
-                        default -> {}
-                    }
-                    Paint paint = paints[batch.slot];
-                    RenderType type = batch.layer == Layer.SHELL ? RenderType.entityTranslucentCull(paint.texture)
-                            : RenderType.entityCutout(paint.texture);
-                    int packedLight = batch.layer == Layer.ROTOR && !broken ? LightTexture.FULL_BRIGHT : light;
-                    draw(batch, pose.last(), buffers.getBuffer(type), paint, broken ? .54F : 1F, packedLight, overlay);
-                    if (batch.layer == Layer.ROTOR && !broken) {
-                        ModularStaffCrystalEffects.render(pose.last(), buffers, DEFAULT_PAINT[0].texture, phase, overlay);
-                    }
+                    pose.mulPose(Axis.YP.rotationDegrees(720 * phase + 90 * plane));
+                    ModularStaffCrystalEffects.render(pose.last(), buffers, DEFAULT_PAINT[0].texture, phase, overlay);
                 } finally {
                     pose.popPose();
                 }
             }
-        } finally {
-            pose.popPose();
         }
-        return true;
     }
 
     private static void applyDisplay(PoseStack pose, ItemDisplayContext view, boolean left) {
