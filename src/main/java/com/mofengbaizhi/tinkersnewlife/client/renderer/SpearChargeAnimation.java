@@ -295,11 +295,12 @@ public final class SpearChargeAnimation {
 
     public static void firstPersonUse(PoseStack poseStack, float time, HumanoidArm arm, float feedbackAge) {
         // The reference is the 1.21.11 iron spear: delay 12, then 50/135/225 tick windows.
+        // Loop the held sway without replaying the raise or returning to idle.
         float raise = progress(time, 0F, 12F);
         float sway = progress(time, 42F, 107F);
         float lower = Ease.outCubic(Ease.inOutElastic(progress(time - 20F, 107F, 147F)));
-        float raiseBack = progress(time, 232F, 237F);
-        float intensity = 2F * Ease.outCirc(sway) - 2F * Ease.inCirc(raiseBack);
+        float raiseBack = 0F;
+        float intensity = 2F * Ease.outCirc(sway);
         UseParams p = new UseParams(raise, progress(raise, 0F, .5F), progress(raise, .5F, .8F),
                 progress(raise, .8F, 1F), sway, lower, raiseBack, intensity,
                 Mth.sin(time * 19F * Mth.DEG_TO_RAD) * intensity,

@@ -49,13 +49,16 @@ public class YoYoEntity extends Entity {
 
     public static final int PHASE_FLYING = 0;
     public static final int PHASE_RETURNING = 1;
-    private static final int SWEEP_TICKS = 16;
+    private static final int BASE_SWEEP_TICKS = 16;
+    private static final float BASE_ATTACK_SPEED = 1.5F;
+    private static final EntityDataAccessor<Integer> SWEEP_DURATION = key(EntityDataSerializers.INT);
     private static final int THRUST = 1, REVERSE = 2, OFFHAND = 4;
-    private static final double SPEED = 5, HIT_RADIUS = .45;
+    private static final double BASE_SPEED = 5, HIT_RADIUS = .45;
     private static final ThreadLocal<LivingEntity> SUPPRESS_KNOCKBACK = new ThreadLocal<>();
     private ItemStack held = ItemStack.EMPTY;
     private ItemStack legacyReturn = ItemStack.EMPTY;
     private static final int REEL_COOLDOWN_TICKS = 10;
+    private double flightSpeed;
     private double range;
     private float frameDamage;
     private double sweepLength;
@@ -73,10 +76,13 @@ public class YoYoEntity extends Entity {
         noPhysics = true;
     }
 
-    public YoYoEntity(Player owner, InteractionHand hand, ItemStack stack, float attackDamage,
+    public YoYoEntity(Player owner, InteractionHand hand, ItemStack stack, float attackDamage, float attackSpeed,
                       String bowstring, boolean thrust, boolean reverse) {
         this(ModEntities.YO_YO.get(), owner.level());
         held = stack;
+        float speedFactor = Float.isFinite(attackSpeed) ? Math.max(.1F, attackSpeed / BASE_ATTACK_SPEED) : 1F;
+        flightSpeed = BASE_SPEED * speedFactor;
+        entityData.set(SWEEP_DURATION, Math.max(4, Math.round(BASE_SWEEP_TICKS / speedFactor)));
         this.range = Math.min(30F, attackDamage);
         this.frameDamage = attackDamage * .1F;
         entityData.set(OWNER, Optional.of(owner.getUUID()));
@@ -104,6 +110,7 @@ public class YoYoEntity extends Entity {
         entityData.define(BOWSTRING, "");
         entityData.define(FLAGS, 0);
         entityData.define(POSE, 0);
+        entityData.define(SWEEP_DURATION, BASE_SWEEP_TICKS);
         entityData.define(YAW, 0F);
         entityData.define(PITCH, 0F);
     }
@@ -131,7 +138,7 @@ public class YoYoEntity extends Entity {
     }
     public float armYaw(float partial) {
         if (flag(THRUST)) return 0;
-        return (flag(REVERSE) ? -1 : 1) * (.75F - 1.5F * Math.min(1F, phaseAge(partial) / SWEEP_TICKS));
+        return (flag(REVERSE) ? -1 : 1) * (.75F - 1.5F * Math.min(1F, phaseAge(partial) / entityData.get(SWEEP_DURATION)));
     }
     public Vec3 handPosition(Player owner, float partial) {
         int sign = arm(owner) == HumanoidArm.RIGHT ? 1 : -1;
@@ -175,15 +182,16 @@ public class YoYoEntity extends Entity {
 
     private void tickSweep(Player owner) {
         entityData.set(POSE, ++age);
-        double angle = 2 * Math.PI * age / SWEEP_TICKS;
+        int duration = entityData.get(SWEEP_DURATION);
+        double progress = (double) age / duration;
+        double angle = 2 * Math.PI * progress;
         double forward = sweepLength * .5 * (1 - Math.cos(angle));
         double lateral = sweepLength * .22 * Math.sin(angle) * (flag(REVERSE) ? -1 : 1);
         Vec3 hand = handPosition(owner, 1);
-        double progress = (double) age / SWEEP_TICKS;
         Vec3 anchor = sweepOrigin.lerp(hand, progress * progress);
         Vec3 destination = anchor.add(getLaunchDir().scale(forward)).add(side().scale(lateral));
         moveAndHit(owner, clip(hand, destination));
-        if (age >= SWEEP_TICKS) discard();
+        if (age >= duration) discard();
     }
 
     private void tickThrust(Player owner) {
@@ -198,7 +206,7 @@ public class YoYoEntity extends Entity {
         entityData.set(YAW, owner.getYRot());
         entityData.set(PITCH, owner.getXRot());
 
-        ropeLength = reeling ? Math.max(0, ropeLength - SPEED) : Math.min(range, ropeLength + SPEED);
+        ropeLength = reeling ? Math.max(0, ropeLength - flightSpeed) : Math.min(range, ropeLength + flightSpeed);
         Vec3 hand = handPosition(owner, 1);
         Vec3 destination = clip(hand, hand.add(getLaunchDir().scale(ropeLength)));
         moveAndHit(owner, destination);

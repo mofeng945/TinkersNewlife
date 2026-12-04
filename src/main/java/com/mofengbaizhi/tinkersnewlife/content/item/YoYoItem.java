@@ -81,7 +81,9 @@ public class YoYoItem extends ModifiableItem {
         if (!(attackDamage > 0F)) return false;
 
         boolean reverse = player.getPersistentData().getBoolean("tnlYoYoReverse");
-        YoYoEntity attack = new YoYoEntity(player, hand, stack, attackDamage, getBowstringVariantId(tool), thrust, reverse);
+        float attackSpeed = tool.getStats().get(ToolStats.ATTACK_SPEED);
+        YoYoEntity attack = new YoYoEntity(player, hand, stack, attackDamage, attackSpeed,
+                getBowstringVariantId(tool), thrust, reverse);
         if (!player.level().addFreshEntity(attack)) return false;
         if (!thrust) player.getPersistentData().putBoolean("tnlYoYoReverse", !reverse);
         return true;
