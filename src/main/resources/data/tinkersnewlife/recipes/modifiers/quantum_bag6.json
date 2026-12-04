@@ -1,5 +1,5 @@
 {
-  "type": "tconstruct:modifier",
+  "type": "tinkersnewlife:leveled_modifier",
   "allow_crystal": true,
   "inputs": [
     { "item": "minecraft:dragon_egg" },

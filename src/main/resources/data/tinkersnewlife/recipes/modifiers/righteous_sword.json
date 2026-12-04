@@ -1,5 +1,5 @@
 {
-  "type": "tconstruct:modifier",
+  "type": "tinkersnewlife:leveled_modifier",
   "allow_crystal": false,
   "inputs": [
     { "item": "minecraft:glowstone_dust", "amount_needed": 64 },

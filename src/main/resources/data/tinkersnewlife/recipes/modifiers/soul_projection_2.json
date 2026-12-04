@@ -1,5 +1,5 @@
 {
-  "type": "tconstruct:modifier",
+  "type": "tinkersnewlife:leveled_modifier",
   "conditions": [
     {
       "type": "forge:mod_loaded",

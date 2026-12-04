@@ -1,5 +1,5 @@
 {
-    "type":  "tconstruct:modifier",
+    "type":  "tinkersnewlife:leveled_modifier",
     "result":  "tinkersnewlife:dragon_blood_tank",
     "tools":  [
                   {

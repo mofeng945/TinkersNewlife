@@ -1,7 +1,9 @@
 package com.mofengbaizhi.tinkersnewlife.content.recipe;
 
+import com.mofengbaizhi.tinkersnewlife.content.ModRecipeSerializers;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import slimeknights.mantle.data.loadable.field.ContextKey;
 import slimeknights.mantle.data.loadable.primitive.IntLoadable;
@@ -32,11 +34,8 @@ import java.util.List;
  *   <li>{@code min_current_level}（默认 0）—— 工具上该特性的**当前等级**至少要这么多；</li>
  *   <li>{@code max_current_level}（默认 999）—— 当前等级至多这么多。</li>
  * </ul>
- * {@code matches} 里除了原生材料判定，再卡一道当前等级 ⇒ 两张配方**互斥**，谁先被选中都不会抢 ✓
- * （水晶（modifier crystal）路径同样会走这个检查 ✓）。
- *
- * <p>⚠ 与匠魂 {@code multilevel_modifier} 的区别：那种是"每级槽位不同但材料相同"；
- * 我们是"每级材料数量不同"，所以需要这两张互斥配方 ✓。
+ * 匹配时依据匠魂的等级计算检查配方的 {@code level}（升级后的等级），
+ * 同时保留可选的当前等级范围，以兼容已有数据包。各级配方可使用不同材料和槽位。
  */
 public class LeveledModifierRecipe extends ModifierRecipe {
 
@@ -69,11 +68,18 @@ public class LeveledModifierRecipe extends ModifierRecipe {
     }
 
     @Override
+    public RecipeSerializer<?> getSerializer() {
+        return ModRecipeSerializers.LEVELED_MODIFIER.get();
+    }
+
+    @Override
     public boolean matches(ITinkerStationContainer inv, Level world) {
         if (!super.matches(inv, world)) {
             return false;
         }
-        int current = inv.getTinkerable().getUpgrades().getLevel(this.result.getId());
-        return current >= this.minCurrentLevel && current <= this.maxCurrentLevel;
+        int next = getNewLevel(inv.getTinkerable());
+        int current = next - 1;
+        return next >= level.min() && next <= level.max()
+                && current >= this.minCurrentLevel && current <= this.maxCurrentLevel;
     }
 }
