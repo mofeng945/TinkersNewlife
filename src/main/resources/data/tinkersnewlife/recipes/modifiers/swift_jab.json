@@ -1,0 +1,23 @@
+{
+  "type": "tconstruct:modifier",
+  "allow_crystal": false,
+  "inputs": [
+    {
+      "item": "minecraft:feather",
+      "amount_needed": 2
+    },
+    {
+      "item": "minecraft:sugar"
+    }
+  ],
+  "level": {
+    "max": 3
+  },
+  "result": "tinkersnewlife:swift_jab",
+  "slots": {
+    "upgrades": 1
+  },
+  "tools": {
+    "item": "tinkersnewlife:spear"
+  }
+}

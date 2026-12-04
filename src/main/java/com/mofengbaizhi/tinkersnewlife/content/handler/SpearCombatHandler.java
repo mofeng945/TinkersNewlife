@@ -3,7 +3,12 @@ package com.mofengbaizhi.tinkersnewlife.content.handler;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.entity.PuppetUtil;
 import com.mofengbaizhi.tinkersnewlife.content.item.SpearItem;
+import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
+import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import com.mofengbaizhi.tinkersnewlife.content.ModSounds;
@@ -130,6 +135,11 @@ public final class SpearCombatHandler {
      * <p>⇒ 本版改为<b>自己记上一 tick 的位置，用位移差当速度</b> ✓
      * （服务端权威 ✓ 骑马时玩家的世界位移也自然包含坐骑速度 ✓ 比原版那套还稳 ✓）。
      */
+    private record JabMotion(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension, long tick, Vec3 position, Vec3 velocity) {}
+    private record JabHit(long tick, LivingEntity target, float multiplier) {}
+    private static final Map<UUID, JabMotion> JAB_MOTION = new ConcurrentHashMap<>();
+    private static final Map<UUID, JabHit> JAB_HITS = new ConcurrentHashMap<>();
+
     private static final Map<UUID, Vec3> LAST_POS = new ConcurrentHashMap<>();
 
     private SpearCombatHandler() {}
@@ -295,6 +305,56 @@ public final class SpearCombatHandler {
     //  戳刺（左键）：贴身打不到 ✓ ＋ 射程内其它目标也一并戳到 ✓
     // ============================================================
 
+    @SubscribeEvent
+    public static void sampleJabMotion(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
+        UUID id = player.getUUID();
+        long tick = player.level().getGameTime();
+        Vec3 position = player.position();
+        JabMotion previous = JAB_MOTION.get(id);
+        Vec3 velocity = previous != null && previous.dimension.equals(player.level().dimension()) && previous.tick == tick - 1
+                ? position.subtract(previous.position) : Vec3.ZERO;
+        JAB_MOTION.put(id, new JabMotion(player.level().dimension(), tick, position, velocity));
+        JAB_HITS.computeIfPresent(id, (key, hit) -> hit.tick < tick ? null : hit);
+    }
+
+    @SubscribeEvent
+    public static void clearJabState(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        JAB_MOTION.remove(id);
+        JAB_HITS.remove(id);
+    }
+
+    private static Vec3 jabVelocity(LivingEntity entity) {
+        if (!(entity instanceof ServerPlayer)) {
+            return entity.isPassenger() ? entity.getRootVehicle().getDeltaMovement() : entity.getDeltaMovement();
+        }
+        JabMotion sample = JAB_MOTION.get(entity.getUUID());
+        if (sample == null || !sample.dimension.equals(entity.level().dimension())
+                || entity.level().getGameTime() - sample.tick > 1) return Vec3.ZERO;
+        Vec3 moved = entity.position().subtract(sample.position);
+        return moved.lengthSqr() > 0 ? moved : sample.velocity;
+    }
+
+    private static float jabMultiplier(ServerPlayer player, ItemStack spear, LivingEntity first) {
+        int level = Math.min(3, ToolHelper.getActiveModifierLevel(ToolHelper.getToolStack(spear), Modifiers.SWIFT_JAB.getId()));
+        if (level == 0 || !canHitEntity(player, first)) return 1F;
+        Vec3 direction = first.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
+        double closing = jabVelocity(player).subtract(jabVelocity(first)).dot(direction) * SPEED_SCALE;
+        double t = Math.max(0, Math.min(1, closing / 21.6));
+        return (float) (1 + 2.6 * level / 3 * t * (2 - t));
+    }
+
+    @SubscribeEvent
+    public static void scaleDirectJab(LivingHurtEvent event) {
+        if (!event.getSource().is(DamageTypes.PLAYER_ATTACK)
+                || !(event.getSource().getDirectEntity() instanceof ServerPlayer player)) return;
+        JabHit hit = JAB_HITS.get(player.getUUID());
+        if (hit == null || hit.tick != player.level().getGameTime() || hit.target != event.getEntity()) return;
+        JAB_HITS.remove(player.getUUID());
+        event.setAmount(event.getAmount() * hit.multiplier);
+    }
+
     public static void lungeOnSwing(ServerPlayer player, ItemStack stack) {
         if (!player.isAlive() || !(stack.getItem() instanceof SpearItem)) return;
         int level = lungeLevel(player, stack);
@@ -368,18 +428,31 @@ public final class SpearCombatHandler {
          */
         if (!(player instanceof ServerPlayer serverPlayer)) return;
         Map<UUID, Long> stabbed = RECENT_STABBED.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>());
+        JAB_HITS.remove(player.getUUID());
         rememberStabbed(serverPlayer, stabbed, clicked);
 
         float damage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
         Vec3 look = player.getLookAngle();
+        List<LivingEntity> targets = targetsAlong(player, look, MIN_RANGE, Vec3.ZERO);
+        LivingEntity first = clicked;
+        for (LivingEntity target : targets) {
+            if (target != clicked && wasRecentlyStabbed(serverPlayer, target)) continue;
+            if (!canHitEntity(player, first) || target.distanceToSqr(player.getEyePosition()) < first.distanceToSqr(player.getEyePosition())) {
+                first = target;
+            }
+        }
+        float multiplier = jabMultiplier(serverPlayer, stack, first);
         boolean extra = false;
-        for (LivingEntity target : targetsAlong(player, look, MIN_RANGE, Vec3.ZERO)) {
+        for (LivingEntity target : targets) {
             if (target == clicked) continue;
             if (wasRecentlyStabbed(serverPlayer, target)) continue;
             rememberStabbed(serverPlayer, stabbed, target);
-            extra |= stab(serverPlayer, stack, target, damage, true, true, false, look, 0.0D);
+            extra |= stab(serverPlayer, stack, target, damage * multiplier, true, true, false, look, 0.0D);
         }
         if (extra) serverPlayer.level().broadcastEntityEvent(serverPlayer, (byte) 2);
+        if (multiplier > 1F) {
+            JAB_HITS.put(player.getUUID(), new JabHit(player.level().getGameTime(), clicked, multiplier));
+        }
     }
 
     // ============================================================

@@ -1,0 +1,15 @@
+{
+  "name": "疾刺",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:feather",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "长矛专用升级，最高三级。每级消耗一个升级槽、两根羽毛和一个糖。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "左键按首个有效目标的相对接近速度增伤，21.6 格/秒封顶，三级最高 3.6 倍。"
+    }
+  ]
+}

@@ -262,6 +262,8 @@ public class Modifiers {
                 return slimeknights.tconstruct.library.modifiers.util.ModifierLevelDisplay.NO_LEVELS.nameForLevel(this, level);
             }
         });
+    public static final StaticModifier<Modifier> SWIFT_JAB =
+        MODIFIERS.register("swift_jab", Modifier::new);
     public static final StaticModifier<Modifier> LUNGE =
         MODIFIERS.register("lunge", Modifier::new);
     public static final StaticModifier<Modifier> SWORD_BURST =

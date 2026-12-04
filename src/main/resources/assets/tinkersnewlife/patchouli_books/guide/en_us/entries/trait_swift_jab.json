@@ -1,0 +1,15 @@
+{
+  "name": "Swift Jab",
+  "category": "tinkersnewlife:traits",
+  "icon": "minecraft:feather",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Each level costs one upgrade slot, two feathers and one sugar. Maximum level III."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The first valid target sets the closing speed for the entire jab. The bonus caps at 21.6 blocks per second, reaching 3.6 times normal damage at level III."
+    }
+  ]
+}
