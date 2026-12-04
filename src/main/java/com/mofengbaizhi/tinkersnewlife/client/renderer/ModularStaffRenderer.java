@@ -38,11 +38,11 @@ public final class ModularStaffRenderer {
     private static final ItemTransform FIRSTPERSON_RIGHTHAND = display(
             9.52F, -49.25F, 9.09F, 4.08F, -1.71F, -3.04F, 1.60138F, 1.97442F, 2.02716F);
     private static final ItemTransform FIRSTPERSON_LEFTHAND = display(
-            8.87F, -34.29F, 13.66F, 5.58F, -2.46F, -3.04F, 1.65216F, 2.02325F, 1.2713F);
+            8.87F, -34.29F, 13.66F, 5.58F, -2.46F, -3.04F, 1.65216F, 2.02325F, 1.52521F);
     private static final ItemTransform THIRDPERSON_RIGHTHAND = display(
-            38.31F, 13.62F, -3.46F, 0F, -0.25F, 3.25F, 1.98838F, 2.30673F, 2.42588F);
+            38.31F, 13.62F, -3.46F, 0F, -0.25F, 3.25F, 2.29697F, 2.30673F, 2.42588F);
     private static final ItemTransform THIRDPERSON_LEFTHAND = display(
-            43.31F, 13.62F, -3.46F, -0.25F, -0.5F, 1.75F, 2.4083F, 2.24228F, 2.2872F);
+            43.31F, 13.62F, -3.46F, -0.25F, -0.5F, 1.75F, 2.57627F, 2.24228F, 2.53525F);
     private static final ItemTransform GROUND = display(
             -3.76F, -25.15F, -28.87F, 0F, 3.25F, 0F, 0.96289F, 1.44727F, 1F);
     private static final ItemTransform FIXED = display(
