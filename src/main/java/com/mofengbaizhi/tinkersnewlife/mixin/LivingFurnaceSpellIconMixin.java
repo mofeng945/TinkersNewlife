@@ -1,0 +1,20 @@
+package com.mofengbaizhi.tinkersnewlife.mixin;
+
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LivingFurnaceSpell;
+import net.minecraft.resources.ResourceLocation;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Pseudo
+@Mixin(targets = "io.redspace.ironsspellbooks.api.spells.AbstractSpell", remap = false)
+abstract class LivingFurnaceSpellIconMixin {
+    @Inject(method = "getSpellIconResource", at = @At("HEAD"), cancellable = true)
+    private void tnl$livingFurnaceIcon(CallbackInfoReturnable<ResourceLocation> result) {
+        if ((Object) this instanceof LivingFurnaceSpell) {
+            result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/living_furnace_approved.png"));
+        }
+    }
+}

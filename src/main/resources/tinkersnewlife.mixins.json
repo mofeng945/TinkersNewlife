@@ -63,6 +63,7 @@
   ],
   "client": [
     "MomoBossMusicMixin",
+    "LivingFurnaceSpellIconMixin",
     "StarwellIntroBeaconMixin",
     "StarwellIntroSoundMixin",
     "AstralLocalPlayerMixin",

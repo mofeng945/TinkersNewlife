@@ -52,8 +52,28 @@ public final class ArtificeSchool {
         ATTRIBUTES.register(bus);
         SCHOOLS.register(bus);
         SPELLS.register(bus);
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, ArtificeSchool::orderScrolls);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LivingFurnaceSpell::suppressAutomaticCooldown);
         bus.addListener(ArtificeSchool::addAttributes);
+    }
+
+    private static void orderScrolls(net.minecraftforge.event.BuildCreativeModeTabContentsEvent event) {
+        if (event.getTab() != io.redspace.ironsspellbooks.registries.CreativeTabRegistry.SCROLLS_TAB.get()) return;
+        var entries = event.getEntries();
+        var stackVisibility = new java.util.LinkedHashMap<net.minecraft.world.item.ItemStack,
+                net.minecraft.world.item.CreativeModeTab.TabVisibility>();
+        for (var entry : entries) {
+            var stack = entry.getKey();
+            if (!stack.is(io.redspace.ironsspellbooks.registries.ItemRegistry.SCROLL.get())) continue;
+            var container = io.redspace.ironsspellbooks.api.spells.ISpellContainer.get(stack);
+            if (container != null && container.getSpellAtIndex(0).getSpell() instanceof LivingFurnaceSpell) {
+                stackVisibility.put(stack, entry.getValue());
+            }
+        }
+        stackVisibility.forEach((stack, visibility) -> {
+            entries.remove(stack);
+            entries.put(stack, visibility);
+        });
     }
 
     private static RegistryObject<Attribute> registerAttribute(String name) {
