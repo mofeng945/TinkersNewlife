@@ -5,7 +5,9 @@ import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
 import io.redspace.ironsspellbooks.damage.SpellDamageSource;
 import io.redspace.ironsspellbooks.api.util.AnimationHolder;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -16,6 +18,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+
+import java.util.List;
+import java.util.Locale;
 
 public final class MeltingHellSpell extends AbstractSpell {
     public static final ResourceLocation ID = new ResourceLocation("tinkersnewlife", "melting_hell");
@@ -92,12 +97,29 @@ public final class MeltingHellSpell extends AbstractSpell {
 
     @Override public void onCast(Level level, int rank, LivingEntity caster, CastSource source, MagicData data) {
         if (caster instanceof ServerPlayer player && data.getAdditionalCastData() instanceof MeltingHellDomain.Target target) {
-            int index = Math.max(1, Math.min(rank, DAMAGE.length)) - 1;
-            double power = getEntityPowerMultiplier(player);
-            int duration = (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(DURATION_TICKS[index] * power)));
-            MeltingHellDomain.start(this, player, target.resolve(player.serverLevel()), SIZE[index], duration,
-                    (float) (DAMAGE[index] * power), CONVERSION[index]);
+            Stats stats = stats(rank, player);
+            MeltingHellDomain.start(this, player, target.resolve(player.serverLevel()), stats.size(), stats.duration(),
+                    stats.damage(), stats.conversion());
         }
         super.onCast(level, rank, caster, source, data);
     }
+
+    @Override public List<MutableComponent> getUniqueInfo(int rank, LivingEntity caster) {
+        Stats stats = stats(rank, caster);
+        return List.of(statLine("damage", stats.damage()), statLine("duration", stats.duration() / 20.0));
+    }
+
+    private static MutableComponent statLine(String stat, double value) {
+        return Component.translatable("spell.tinkersnewlife.melting_hell.stat." + stat,
+                Component.literal(String.format(Locale.ROOT, "%.2f", value)).withStyle(ChatFormatting.GREEN));
+    }
+
+    private Stats stats(int rank, LivingEntity caster) {
+        int index = Math.max(1, Math.min(rank, DAMAGE.length)) - 1;
+        double power = getEntityPowerMultiplier(caster);
+        int duration = (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(DURATION_TICKS[index] * power)));
+        return new Stats(SIZE[index], duration, (float) (DAMAGE[index] * power), CONVERSION[index]);
+    }
+
+    private record Stats(int size, int duration, float damage, int conversion) {}
 }
