@@ -46,6 +46,15 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private static final int[] HEALTH = {20,50,100,100,200};
     private static final int[] CAPACITY = {8000,18000,36000,40000,80000};
     private static final int[] TEMPERATURE = {1000,1000,1500,1750,2100};
+    public static final int TRANSITION_TICKS = 24;
+    private static final EntityDataAccessor<Long> ARRIVAL =
+            SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> DEPARTURE =
+            SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> REFUSAL =
+            SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Boolean> SITTING =
+            SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<CompoundTag> VIEW =
             SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.COMPOUND_TAG);
 
@@ -65,6 +74,10 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     @Override protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(VIEW, new CompoundTag());
+        entityData.define(ARRIVAL, -1L);
+        entityData.define(DEPARTURE, -1L);
+        entityData.define(REFUSAL, -1L);
+        entityData.define(SITTING, false);
     }
 
     @Override public boolean isInvulnerableTo(DamageSource source) {
@@ -104,12 +117,16 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         super.addAdditionalSaveData(tag);
         tag.put("Furnace", state());
         tag.put("Input", getStack().save(new CompoundTag()));
+        tag.putBoolean("Sitting", isSitting());
+        if (isDeparting()) tag.putLong("Departure", departure());
     }
 
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         restore(tag.getCompound("Furnace"));
         input.setItem(0, ItemStack.of(tag.getCompound("Input")));
+        entityData.set(SITTING, tag.getBoolean("Sitting"));
+        if (tag.contains("Departure")) entityData.set(DEPARTURE, tag.getLong("Departure"));
     }
 
     private static CompoundTag ownerData(ServerPlayer owner) {
@@ -145,7 +162,9 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         data.put(ACTIVE, active);
     }
 
-    public static boolean toggle(ServerPlayer owner, int level) {
+    public enum ToggleResult { FAILED, SUMMONED, RECALLED }
+
+    public static ToggleResult toggle(ServerPlayer owner, int level) {
         CompoundTag data = ownerData(owner);
         CompoundTag active = data.getCompound(ACTIVE);
         if (active.hasUUID("Id")) {
@@ -156,37 +175,61 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
                     ChunkPos lastChunk = new ChunkPos(BlockPos.of(active.getLong("Pos")));
                     if (!world.areEntitiesLoaded(lastChunk.toLong())) {
                         world.getChunkSource().addRegionTicket(TicketType.POST_TELEPORT, lastChunk, 2, owner.getId());
-                        return false;
+                        return ToggleResult.FAILED;
                     }
                     entity = world.getEntity(active.getUUID("Id"));
                 }
-                if (entity instanceof LivingFurnace furnace && furnace.isAlive()
+                if (entity instanceof LivingFurnace furnace && furnace.isAlive() && !furnace.isDeparting()
                         && owner.getUUID().equals(furnace.ownerId())) {
                     data.put(STORED, furnace.state());
                     data.remove(ACTIVE);
                     ItemStack remaining = furnace.input.removeItemNoUpdate(0);
                     if (!remaining.isEmpty()) ItemHandlerHelper.giveItemToPlayer(owner, remaining);
-                    furnace.discard();
-                    return true;
+                    furnace.entityData.set(DEPARTURE, world.getGameTime());
+                    furnace.getNavigation().stop();
+                    furnace.setInvulnerable(true);
+                    return ToggleResult.RECALLED;
                 }
-                if (entity != null && entity.isAlive()) return false;
+                if (entity != null && entity.isAlive()) return ToggleResult.FAILED;
                 break;
             }
             data.remove(ACTIVE);
         }
         LivingFurnace furnace = ModEntities.LIVING_FURNACE.get().create(owner.serverLevel());
-        if (furnace == null) return false;
+        if (furnace == null) return ToggleResult.FAILED;
         furnace.restore(data.getCompound(STORED));
         furnace.rank = Math.max(1, Math.min(5, level));
         furnace.getPersistentData().putUUID("Owner", owner.getUUID());
         Objects.requireNonNull(furnace.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(HEALTH[furnace.rank - 1]);
         furnace.setHealth(furnace.getMaxHealth());
         furnace.setPersistenceRequired();
-        if (!furnace.placeNear(owner) || !owner.serverLevel().addFreshEntity(furnace)) return false;
+        furnace.entityData.set(ARRIVAL, owner.serverLevel().getGameTime());
+        if (!furnace.placeNear(owner) || !owner.serverLevel().addFreshEntity(furnace)) return ToggleResult.FAILED;
         furnace.sync();
         furnace.remember(owner);
         data.remove(STORED);
-        return true;
+        return ToggleResult.SUMMONED;
+    }
+
+    public long arrival() { return entityData.get(ARRIVAL); }
+    public long departure() { return entityData.get(DEPARTURE); }
+    public long refusal() { return entityData.get(REFUSAL); }
+    public boolean isSitting() { return entityData.get(SITTING); }
+    public boolean isDeparting() { return departure() >= 0; }
+
+    void refusePour(ServerPlayer owner) {
+        long now = level().getGameTime();
+        if (refusal() >= 0 && now - refusal() < 60) return;
+        getNavigation().stop();
+        double dx = owner.getX() - getX();
+        double dz = owner.getZ() - getZ();
+        if (dx * dx + dz * dz > 1.0E-4) {
+            float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90F;
+            setYRot(yaw);
+            setYBodyRot(yaw);
+            setYHeadRot(yaw);
+        }
+        entityData.set(REFUSAL, now);
     }
 
     private java.util.UUID ownerId() {
@@ -228,11 +271,18 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     @Override public void aiStep() {
         super.aiStep();
         if (!(level() instanceof ServerLevel world) || !isAlive()) return;
+        long now = world.getGameTime();
+        if (isDeparting()) {
+            if (now - departure() >= TRANSITION_TICKS) discard();
+            return;
+        }
+        if (arrival() >= 0 && now - arrival() < TRANSITION_TICKS) return;
         ServerPlayer owner = ownerId() == null ? null : world.getServer().getPlayerList().getPlayer(ownerId());
         if (owner != null && owner.level() == world) {
             if (tickCount % 10 == 0) {
                 double distance = distanceToSqr(owner);
-                if (distance > 256 && placeNear(owner)) getNavigation().stop();
+                if (isSitting() || refusal() >= 0 && now - refusal() < 16) getNavigation().stop();
+                else if (distance > 256 && placeNear(owner)) getNavigation().stop();
                 else if (distance > 64) getNavigation().moveTo(owner, 1);
                 else getNavigation().stop();
                 remember(owner);
@@ -294,9 +344,18 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     }
 
     @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (isDeparting()) return InteractionResult.PASS;
         if (level().isClientSide) return InteractionResult.SUCCESS;
         if (!ownedBy(player)) return InteractionResult.PASS;
         if (player instanceof ServerPlayer owner) {
+            if (owner.isShiftKeyDown()) {
+                entityData.set(SITTING, !isSitting());
+                getNavigation().stop();
+                owner.displayClientMessage(Component.translatable(isSitting()
+                        ? "entity.tinkersnewlife.living_furnace.sitting"
+                        : "entity.tinkersnewlife.living_furnace.following"), true);
+                return InteractionResult.CONSUME;
+            }
             ItemStack held = player.getItemInHand(hand);
             if (!held.isEmpty() && !fluids.isEmpty()) {
                 IFluidHandlerItem tank = held.copyWithCount(1).getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).orElse(null);

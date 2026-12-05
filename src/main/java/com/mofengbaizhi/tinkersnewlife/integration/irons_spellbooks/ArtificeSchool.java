@@ -52,6 +52,7 @@ public final class ArtificeSchool {
         ATTRIBUTES.register(bus);
         SCHOOLS.register(bus);
         SPELLS.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LivingFurnaceSpell::suppressAutomaticCooldown);
         bus.addListener(ArtificeSchool::addAttributes);
     }
 

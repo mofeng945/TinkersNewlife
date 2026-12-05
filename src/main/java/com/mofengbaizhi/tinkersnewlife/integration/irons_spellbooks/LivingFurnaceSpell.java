@@ -3,6 +3,12 @@ package com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
+import io.redspace.ironsspellbooks.api.events.SpellCooldownAddedEvent;
+import io.redspace.ironsspellbooks.api.util.AnimationHolder;
+import io.redspace.ironsspellbooks.network.casting.SyncCooldownPacket;
+import io.redspace.ironsspellbooks.setup.PacketDistributor;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
 import net.minecraft.resources.ResourceLocation;
@@ -16,18 +22,29 @@ import java.util.Optional;
 
 public final class LivingFurnaceSpell extends AbstractSpell {
     public static final ResourceLocation ID = new ResourceLocation(TinkersNewlife.MOD_ID, "living_furnace");
+    private static final int RECALL_COOLDOWN = 30 * 20;
     private static final DefaultConfig CONFIG = new DefaultConfig()
             .setSchoolResource(ArtificeSchool.ID).setMinRarity(SpellRarity.UNCOMMON)
-            .setMaxLevel(5).setCooldownSeconds(2).setAllowCrafting(true).build();
+            .setMaxLevel(5).setCooldownSeconds(30).setAllowCrafting(true).build();
 
     public LivingFurnaceSpell() {
-        baseManaCost = 40;
-        castTime = 20;
+        baseManaCost = 100;
+        castTime = 40;
     }
 
     @Override public ResourceLocation getSpellResource() { return ID; }
     @Override public DefaultConfig getDefaultConfig() { return CONFIG; }
     @Override public CastType getCastType() { return CastType.LONG; }
+    @Override public AnimationHolder getCastStartAnimation() { return AnimationHolder.none(); }
+
+    @Override public void onClientPreCast(Level level, int rank, LivingEntity caster, InteractionHand hand, MagicData data) {
+        if (caster instanceof Player player) LivingFurnaceCastAnimation.play(player);
+    }
+
+    static void suppressAutomaticCooldown(SpellCooldownAddedEvent.Pre event) {
+        if (event.getSpell() instanceof LivingFurnaceSpell) event.setCanceled(true);
+    }
+
     @Override public Optional<SoundEvent> getCastFinishSound() { return Optional.of(SoundEvents.ANVIL_LAND); }
 
     @Override public SpellRarity getRarity(int rank) {
@@ -49,14 +66,21 @@ public final class LivingFurnaceSpell extends AbstractSpell {
     }
 
     @Override public boolean checkPreCastConditions(Level level, int rank, LivingEntity caster, MagicData data) {
-        return caster instanceof net.minecraft.world.entity.player.Player
+        return caster instanceof Player && !data.getPlayerCooldowns().isOnCooldown(this)
                 && super.checkPreCastConditions(level, rank, caster, data);
     }
 
     @Override public void onCast(Level level, int rank, LivingEntity caster, CastSource source, MagicData data) {
-        if (caster instanceof ServerPlayer player && !LivingFurnace.toggle(player, rank)) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                    "spell.tinkersnewlife.living_furnace.unavailable"), true);
+        if (caster instanceof ServerPlayer player) {
+            switch (LivingFurnace.toggle(player, rank)) {
+                case FAILED -> player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "spell.tinkersnewlife.living_furnace.unavailable"), true);
+                case RECALLED -> {
+                    data.getPlayerCooldowns().addCooldown(this, RECALL_COOLDOWN);
+                    PacketDistributor.sendToPlayer(player, new SyncCooldownPacket(getSpellId(), RECALL_COOLDOWN));
+                }
+                case SUMMONED -> { }
+            }
         }
         super.onCast(level, rank, caster, source, data);
     }

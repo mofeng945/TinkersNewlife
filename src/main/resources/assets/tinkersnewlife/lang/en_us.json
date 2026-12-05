@@ -1,4 +1,6 @@
 {
+  "entity.tinkersnewlife.living_furnace.sitting": "The furnace is sitting",
+  "entity.tinkersnewlife.living_furnace.following": "The furnace is following",
   "entity.tinkersnewlife.living_furnace": "Seared Alchemical Furnace",
   "spell.tinkersnewlife.living_furnace": "Alchemical Living Furnace",
   "spell.tinkersnewlife.living_furnace.unavailable": "The furnace cannot be summoned here or has not loaded yet.",

@@ -44,7 +44,7 @@ public final class LivingFurnaceMenu extends AbstractContainerMenu {
     }
 
     @Override public boolean stillValid(Player player) {
-        return player.level().isClientSide || furnace != null && furnace.isAlive() && furnace.ownedBy(player)
+        return player.level().isClientSide || furnace != null && furnace.isAlive() && !furnace.isDeparting() && furnace.ownedBy(player)
                 && player.distanceToSqr(furnace) <= 64;
     }
 

@@ -120,7 +120,11 @@ public final class GroundFurnaceCast {
             var recipe = world.getRecipeManager().getRecipeFor(recipeType, input, world).orElse(null);
             if (recipe == null) continue;
             int required = recipe.getFluidAmount(input);
-            if (required <= 0 || required > fluid.getAmount()) continue;
+            if (required <= 0) continue;
+            if (required > fluid.getAmount()) {
+                furnace.refusePour(owner);
+                return;
+            }
             var output = recipe.assemble(input, world.registryAccess());
             if (output.isEmpty()) continue;
             tag.put("Output", output.save(new CompoundTag()));

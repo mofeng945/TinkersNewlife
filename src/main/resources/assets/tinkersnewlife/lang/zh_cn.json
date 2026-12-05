@@ -1,4 +1,6 @@
 {
+  "entity.tinkersnewlife.living_furnace.sitting": "活炉已坐下",
+  "entity.tinkersnewlife.living_furnace.following": "活炉开始跟随",
   "entity.tinkersnewlife.living_furnace": "焦黑炼金活炉",
   "spell.tinkersnewlife.living_furnace": "炼金活炉",
   "spell.tinkersnewlife.living_furnace.unavailable": "活炉无法在此处召唤，或尚未载入。",
