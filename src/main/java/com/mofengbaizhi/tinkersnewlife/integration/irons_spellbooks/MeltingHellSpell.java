@@ -4,6 +4,8 @@ import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
 import io.redspace.ironsspellbooks.damage.SpellDamageSource;
+import io.redspace.ironsspellbooks.api.util.AnimationHolder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -35,6 +37,12 @@ public final class MeltingHellSpell extends AbstractSpell {
     @Override public ResourceLocation getSpellResource() { return ID; }
     @Override public DefaultConfig getDefaultConfig() { return CONFIG; }
     @Override public CastType getCastType() { return CastType.LONG; }
+    @Override public AnimationHolder getCastStartAnimation() {
+        return new AnimationHolder(new ResourceLocation("tinkersnewlife", "melting_hell_chant"), false);
+    }
+    @Override public AnimationHolder getCastFinishAnimation() {
+        return new AnimationHolder(new ResourceLocation("tinkersnewlife", "melting_hell_release"), false);
+    }
 
     @Override public SpellDamageSource getDamageSource(Entity direct, Entity caster) {
         return new SpellDamageSource(direct, caster, null, this) {
@@ -71,7 +79,14 @@ public final class MeltingHellSpell extends AbstractSpell {
     }
 
     @Override public void onServerPreCast(Level level, int rank, LivingEntity caster, MagicData data) {
-        if (caster instanceof ServerPlayer player) data.setAdditionalCastData(MeltingHellDomain.target(player, RANGE));
+        if (caster instanceof ServerPlayer player) {
+            var target = MeltingHellDomain.target(player, RANGE);
+            data.setAdditionalCastData(target);
+            if (target != null && target.entityId() != null
+                    && player.serverLevel().getEntity(target.entityId()) instanceof LivingEntity entity) {
+                player.displayClientMessage(Component.translatable("spell.tinkersnewlife.melting_hell.target", entity.getDisplayName()), true);
+            }
+        }
         super.onServerPreCast(level, rank, caster, data);
     }
 

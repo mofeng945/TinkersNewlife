@@ -5,6 +5,7 @@ import com.mofengbaizhi.tinkersnewlife.content.menu.PortableTankMenu;
 import com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +20,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.network.PacketDistributor;
@@ -30,6 +32,7 @@ import slimeknights.tconstruct.library.recipe.melting.IMeltingContainer;
 import java.util.*;
 
 final class MeltingHellDomain {
+    private static final ThreadLocal<LivingEntity> NO_KNOCKBACK = new ThreadLocal<>();
     private static final Map<ServerLevel, List<MeltingHellDomain>> ACTIVE = new WeakHashMap<>();
     private static final Map<ServerLevel, Set<LivingEntity>> SLOWED = new WeakHashMap<>();
     private static final AttributeModifier SLOW = new AttributeModifier(
@@ -97,6 +100,10 @@ final class MeltingHellDomain {
         @Override public void reset() {}
     }
 
+    static void suppressKnockback(LivingKnockBackEvent event) {
+        if (event.getEntity() == NO_KNOCKBACK.get()) event.setCanceled(true);
+    }
+
     static void start(MeltingHellSpell spell, ServerPlayer player, BlockPos center, int size,
                       int duration, float damage, int conversion) {
         var level = player.serverLevel();
@@ -154,6 +161,14 @@ final class MeltingHellDomain {
     }
 
     private void process(ServerLevel level, ServerPlayer player, Set<LivingEntity> slowed, boolean pulse) {
+        if ((level.getGameTime() - start) % 4 == 0) {
+            for (int i = 0; i < size * 2; i++) {
+                double x = bounds.minX + level.random.nextDouble() * size;
+                double y = bounds.minY + level.random.nextDouble() * size;
+                double z = bounds.minZ + level.random.nextDouble() * size;
+                level.sendParticles(ParticleTypes.FLAME, x, y, z, 2, 0.12, 0.28, 0.12, 0.015);
+            }
+        }
         for (var target : level.getEntitiesOfClass(LivingEntity.class, bounds, entity -> entity.isAlive() && !entity.isSpectator())) {
             slowed.add(target);
             if (!pulse || damage <= 0) continue;
@@ -162,7 +177,7 @@ final class MeltingHellDomain {
             FluidStack output = recipe != null ? recipe.getOutput(target)
                     : soul == null ? FluidStack.EMPTY : new FluidStack(soul, 1);
             float health = target.getHealth();
-            if (target.hurt(spell.getDamageSource(player, player), damage) && !output.isEmpty()) {
+            if (hurt(target, player) && !output.isEmpty()) {
                 collect(output, Math.round((double) output.getAmount() * conversion * Math.max(0, health - target.getHealth())));
             }
         }
@@ -176,6 +191,17 @@ final class MeltingHellDomain {
                 collect(output, (long) output.getAmount() * stack.getCount());
                 drop.discard();
             });
+        }
+    }
+
+    private boolean hurt(LivingEntity target, ServerPlayer player) {
+        LivingEntity previous = NO_KNOCKBACK.get();
+        NO_KNOCKBACK.set(target);
+        try {
+            return target.hurt(spell.getDamageSource(player, player), damage);
+        } finally {
+            if (previous == null) NO_KNOCKBACK.remove();
+            else NO_KNOCKBACK.set(previous);
         }
     }
 

@@ -1,4 +1,6 @@
 {
+  "gui.tinkersnewlife.portable_tank.waste": "废液",
+  "spell.tinkersnewlife.melting_hell.target": "已选定 %s 作为目标",
   "spell.tinkersnewlife.melting_hell": "熔炼地狱",
   "spell.tinkersnewlife.melting_hell.guide": "瞄准生物或方块展开熔炼领域。领域内的移动、飞行和游泳速度降至原来的 1%，生物每半秒受到一次无视护甲和受伤无敌帧的匠艺伤害。损失的生命值与可熔炼的掉落物会转化为流体，领域结束时自动存入随身储罐，超出容量的产物会丢弃。",
   "spell.tinkersnewlife.portable_tank": "随身储罐",

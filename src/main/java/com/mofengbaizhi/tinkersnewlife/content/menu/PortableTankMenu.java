@@ -8,10 +8,17 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.PacketDistributor;
 import slimeknights.tconstruct.smeltery.TinkerSmeltery;
@@ -22,6 +29,9 @@ import slimeknights.tconstruct.smeltery.menu.HeatingStructureContainerMenu;
 public final class PortableTankMenu extends HeatingStructureContainerMenu {
     private static final String KEY = "tnl_portable_tank";
     private final TankView view;
+    private final SimpleContainer waste = new SimpleContainer(1);
+    public static final int WASTE_X = 152;
+    public static final int WASTE_Y = 46;
 
     public static void deposit(ServerPlayer player, int capacity, Iterable<FluidStack> fluids) {
         TankView destination = player.containerMenu instanceof PortableTankMenu menu
@@ -54,6 +64,43 @@ public final class PortableTankMenu extends HeatingStructureContainerMenu {
     private PortableTankMenu(int id, Inventory inventory, TankView view) {
         super(id, inventory, view);
         this.view = view;
+        addSlot(new Slot(waste, 0, WASTE_X, WASTE_Y) {
+            @Override public int getMaxStackSize() { return 1; }
+            @Override public boolean mayPlace(ItemStack stack) { return !emptyContainer(stack).isEmpty(); }
+        });
+    }
+
+    private static ItemStack emptyContainer(ItemStack stack) {
+        if (stack.isEmpty()) return ItemStack.EMPTY;
+        return FluidUtil.getFluidHandler(stack.copyWithCount(1)).map(handler -> {
+            boolean drained = false;
+            for (int tank = 0; tank < handler.getTanks(); tank++) {
+                FluidStack fluid = handler.getFluidInTank(tank).copy();
+                if (fluid.isEmpty()) continue;
+                if (handler.drain(fluid, FluidAction.EXECUTE).getAmount() != fluid.getAmount()) return ItemStack.EMPTY;
+                drained = true;
+            }
+            for (int tank = 0; tank < handler.getTanks(); tank++) {
+                if (!handler.getFluidInTank(tank).isEmpty()) return ItemStack.EMPTY;
+            }
+            return drained ? handler.getContainer() : ItemStack.EMPTY;
+        }).orElse(ItemStack.EMPTY);
+    }
+
+    @Override public void broadcastChanges() {
+        if (waste != null && view != null && view.owner instanceof ServerPlayer player) {
+            ItemStack empty = emptyContainer(waste.getItem(0));
+            if (!empty.isEmpty()) {
+                waste.setItem(0, empty);
+                player.level().playSound(null, player.blockPosition(), SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 1, 1);
+            }
+        }
+        super.broadcastChanges();
+    }
+
+    @Override public void removed(Player player) {
+        super.removed(player);
+        if (!player.level().isClientSide) clearContainer(player, waste);
     }
 
     @Override

@@ -85,7 +85,7 @@ public final class LivingFurnaceSpell extends AbstractSpell {
     }
 
     @Override public boolean checkPreCastConditions(Level level, int rank, LivingEntity caster, MagicData data) {
-        return caster instanceof Player && !data.getPlayerCooldowns().isOnCooldown(this)
+        return caster instanceof Player player && (ignoresCooldown(player) || !data.getPlayerCooldowns().isOnCooldown(this))
                 && super.checkPreCastConditions(level, rank, caster, data);
     }
 
@@ -97,9 +97,14 @@ public final class LivingFurnaceSpell extends AbstractSpell {
     }
 
     public static void startCooldown(ServerPlayer player) {
+        if (ignoresCooldown(player)) return;
         var spell = io.redspace.ironsspellbooks.api.registry.SpellRegistry.getSpell(ID);
         MagicData.getPlayerMagicData(player).getPlayerCooldowns().addCooldown(spell, RECALL_COOLDOWN);
         PacketDistributor.sendToPlayer(player, new SyncCooldownPacket(spell.getSpellId(), RECALL_COOLDOWN));
+    }
+
+    private static boolean ignoresCooldown(Player player) {
+        return player.isCreative() && !io.redspace.ironsspellbooks.config.ServerConfigs.CREATIVE_COOLDOWN.get();
     }
 
     @Override public void onCast(Level level, int rank, LivingEntity caster, CastSource source, MagicData data) {

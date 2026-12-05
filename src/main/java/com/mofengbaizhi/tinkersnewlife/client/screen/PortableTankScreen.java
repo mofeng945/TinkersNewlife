@@ -35,6 +35,11 @@ public final class PortableTankScreen extends AbstractContainerScreen<PortableTa
         if (menu.getBucketContainer().getItem(0).isEmpty()) {
             gui.blit(HeatingStructureScreen.BACKGROUND, 125, 46, 224, 186, 16, 16);
         }
+        int wasteX = PortableTankMenu.WASTE_X;
+        int wasteY = PortableTankMenu.WASTE_Y;
+        gui.blit(HeatingStructureScreen.BACKGROUND, wasteX - 1, wasteY - 1, 124, 45, 18, 18);
+        gui.drawCenteredString(font, Component.translatable("gui.tinkersnewlife.portable_tank.waste"),
+                wasteX + 8, wasteY + 22, 0x404040);
         int modeU = switch (menu.getTransferDirection()) {
             case EMPTY_ITEM -> 192;
             case FILL_ITEM -> 208;

@@ -58,6 +58,7 @@ public final class ArtificeSchool {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LivingFurnaceSpell::suppressAutomaticCooldown);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::tick);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::logout);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::suppressKnockback);
         bus.addListener(ArtificeSchool::addAttributes);
     }
 
