@@ -19,14 +19,16 @@ final class ModularStaffCrystalEffects {
         for (int i = 0; i < 8; i++) {
             float life = (ticks / 14F + i / 8F) % 1F;
             double angle = ticks * .28 + i * 2.399963;
-            float radius = 2.7F - life * 1.55F;
+            float radius = 3.0F - life * 1.0F;
             float x = (float) Math.cos(angle) * radius;
             float y = CENTER_Y + (i % 3 - 1) * (1F - life) * 3.2F;
             float z = (float) Math.sin(angle) * radius;
             float alpha = (float) Math.sin(life * Math.PI);
-            float size = .18F + .14F * alpha;
-            stroke(glow, pose, x - size, y, x + size, y, z, .045F, alpha, overlay);
-            stroke(glow, pose, x, y - size, x, y + size, z, .045F, alpha, overlay);
+            float size = .24F + .22F * alpha;
+            stroke(glow, pose, x - size, y, x + size, y, z, .065F, alpha, overlay);
+            stroke(glow, pose, x, y - size, x, y + size, z, .065F, alpha, overlay);
+            // A perpendicular facet keeps the mote visible when the first facet is edge-on.
+            perpendicularMote(glow, pose, x, y, z, size, alpha * .6F, overlay);
         }
     }
 
@@ -77,6 +79,14 @@ final class ModularStaffCrystalEffects {
         vertex(out, pose, ax - dx, ay - dy, z, r, g, b, alpha, overlay);
         vertex(out, pose, bx - dx, by - dy, z, r, g, b, alpha, overlay);
         vertex(out, pose, bx + dx, by + dy, z, r, g, b, alpha, overlay);
+    }
+
+    private static void perpendicularMote(VertexConsumer out, PoseStack.Pose pose, float x, float y,
+                                          float z, float size, float alpha, int overlay) {
+        vertex(out, pose, x, y - size, z, .78F, .54F, 1F, alpha, overlay);
+        vertex(out, pose, x, y, z - size, .78F, .54F, 1F, alpha, overlay);
+        vertex(out, pose, x, y + size, z, .78F, .54F, 1F, alpha, overlay);
+        vertex(out, pose, x, y, z + size, .78F, .54F, 1F, alpha, overlay);
     }
 
     private static void vertex(VertexConsumer out, PoseStack.Pose pose, float x, float y, float z,

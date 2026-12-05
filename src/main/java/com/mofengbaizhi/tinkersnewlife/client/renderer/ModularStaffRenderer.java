@@ -186,9 +186,9 @@ public final class ModularStaffRenderer {
         if (casting != null && casting.weight() > 0F
                 && (view == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || view == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)) {
             float weight = casting.weight();
-            var rotation = new Vector3f(transform.rotation).lerp(new Vector3f(-90, 0, 0), weight);
-            var translation = new Vector3f(transform.translation).lerp(new Vector3f(-1F / 16, -.125F, .0625F), weight);
-            transform = new ItemTransform(rotation, translation, transform.scale);
+            // Account for the raised arm, then tip the staff another 14 degrees forward.
+            var rotation = new Vector3f(transform.rotation).add(-32F * weight, 0, 0);
+            transform = new ItemTransform(rotation, transform.translation, transform.scale);
         }
         transform.apply(left, pose);
         // The tuning copy is quarter-size and uses the standard 16-unit model grid.

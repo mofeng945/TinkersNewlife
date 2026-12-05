@@ -28,9 +28,7 @@ abstract class ModularStaffThirdPersonPoseMixin {
             boolean left = (hand == InteractionHand.MAIN_HAND ? entity.getMainArm()
                     : entity.getMainArm().getOpposite()) == HumanoidArm.LEFT;
             ModelPart arm = left ? model.leftArm : model.rightArm;
-            arm.xRot = Mth.lerp(frame.weight(), arm.xRot, -Mth.HALF_PI + pitch * Mth.DEG_TO_RAD * .65F);
-            arm.yRot = Mth.lerp(frame.weight(), arm.yRot, yaw * Mth.DEG_TO_RAD * .55F);
-            arm.zRot = Mth.lerp(frame.weight(), arm.zRot, left ? -.10F : .10F);
+            arm.xRot -= 18F * Mth.DEG_TO_RAD * frame.weight();
         }
     }
 }

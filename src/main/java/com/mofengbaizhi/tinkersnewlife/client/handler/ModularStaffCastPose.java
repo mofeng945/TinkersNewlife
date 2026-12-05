@@ -79,7 +79,7 @@ public final class ModularStaffCastPose {
         pose.pushPose();
         try {
             pose.translate(side * (.56F - .28F * extended), -.52F + .14F * extended, -.72F - .38F * extended);
-            pose.mulPose(Axis.XP.rotationDegrees(-42F * extended));
+            pose.mulPose(Axis.XP.rotationDegrees(-16F * extended));
             pose.mulPose(Axis.ZP.rotationDegrees(9F * side * extended));
             if (!player.isInvisible() && mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer) {
                 pose.pushPose();
@@ -94,8 +94,11 @@ public final class ModularStaffCastPose {
                     pose.popPose();
                 }
             }
-            mc.getItemRenderer().renderStatic(player, stack, context, left, pose, event.getMultiBufferSource(),
-                    player.level(), event.getPackedLight(), OverlayTexture.NO_OVERLAY, player.getId());
+            if (!ModularStaffRenderer.render(stack, context, left, pose, event.getMultiBufferSource(),
+                    event.getPackedLight(), OverlayTexture.NO_OVERLAY, ModularStaffCastVisual.sample(player, hand))) {
+                mc.getItemRenderer().renderStatic(player, stack, context, left, pose, event.getMultiBufferSource(),
+                        player.level(), event.getPackedLight(), OverlayTexture.NO_OVERLAY, player.getId());
+            }
         } finally {
             pose.popPose();
         }
