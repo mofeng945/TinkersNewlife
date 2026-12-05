@@ -21,13 +21,13 @@ import slimeknights.tconstruct.smeltery.block.entity.tank.SmelteryTank;
 import java.util.ArrayList;
 
 /** Supplies the native smeltery menu with entity data without placing a controller block. */
-final class LivingFurnaceControllerView extends SmelteryBlockEntity {
+public final class LivingFurnaceControllerView extends SmelteryBlockEntity {
     private final LivingFurnace furnace;
     private final LazyOptional<IItemHandler> input;
     private CompoundTag lastView;
     private boolean refreshing;
 
-    LivingFurnaceControllerView(Level level, LivingFurnace furnace, int slots) {
+    public LivingFurnaceControllerView(Level level, LivingFurnace furnace, int slots) {
         super(BlockPos.ZERO, TinkerSmeltery.smelteryController.get().defaultBlockState()
                 .setValue(ControllerBlock.IN_STRUCTURE, true));
         this.furnace = furnace;
@@ -84,6 +84,34 @@ final class LivingFurnaceControllerView extends SmelteryBlockEntity {
         if (!refreshing && furnace != null && getLevel() != null && !getLevel().isClientSide) {
             furnace.replaceFluids(tank.getFluids());
             lastView = furnace.view();
+        }
+    }
+
+    private final slimeknights.tconstruct.smeltery.block.entity.module.alloying.SmelteryAlloyTank alloyTank =
+            new slimeknights.tconstruct.smeltery.block.entity.module.alloying.SmelteryAlloyTank(tank);
+    private final slimeknights.tconstruct.smeltery.block.entity.module.alloying.MultiAlloyingModule alloyModule =
+            new slimeknights.tconstruct.smeltery.block.entity.module.alloying.MultiAlloyingModule(this, alloyTank);
+
+    public void alloy() {
+        refreshTank();
+        alloyTank.setTemperature(LivingFurnace.temperature(furnace.view()));
+        alloyModule.clearCachedRecipes();
+        boolean changed = false;
+        refreshing = true;
+        try {
+            // Use the real capacity when checking whether a recipe's net output fits.
+            tank.setCapacity(LivingFurnace.capacity(furnace.view()));
+            if (!alloyModule.canAlloy()) return;
+            changed = true;
+            alloyModule.doAlloy();
+        } finally {
+            tank.setCapacity(Math.max(LivingFurnace.capacity(furnace.view()),
+                    tank.getFluids().stream().mapToInt(FluidStack::getAmount).sum()));
+            refreshing = false;
+            if (changed) {
+                furnace.replaceFluids(tank.getFluids());
+                lastView = furnace.view();
+            }
         }
     }
 

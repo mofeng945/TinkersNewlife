@@ -91,7 +91,9 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.COMPOUND_TAG);
 
     private static final int[] BASE_INPUT_SLOTS = {8, 16, 32, 64, 81};
-    public static final int MAX_INPUT_SLOTS = 256;
+    public static final int MAX_INPUT_SLOTS = 81;
+    private static final int LEGACY_MAX_INPUT_SLOTS = 256;
+    private com.mofengbaizhi.tinkersnewlife.content.menu.LivingFurnaceControllerView alloyController;
     public SimpleContainer input = createInput(BASE_INPUT_SLOTS[0]);
     private final List<ItemStack> overflowInput = new ArrayList<>();
 
@@ -163,6 +165,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         storageCapacity = capacity(tag);
         meltingSpeed = tag.contains("MeltingSpeed", 99) ? positiveMeltingSpeed(tag.getDouble("MeltingSpeed")) : 1D;
         input = createInput(inputSlots(tag));
+        alloyController = null;
         fluids.clear();
         for (var item : tag.getList("Fluids", 10)) {
             FluidStack fluid = FluidStack.loadFluidStackFromNBT((CompoundTag) item);
@@ -203,7 +206,8 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         }
         if (tag.contains("Items")) {
             var slots = net.minecraft.core.NonNullList.withSize(tag.getCompound("Furnace").contains("InputSlots")
-                    ? input.getContainerSize() : 21, ItemStack.EMPTY);
+                    ? Math.max(1, Math.min(LEGACY_MAX_INPUT_SLOTS, tag.getCompound("Furnace").getInt("InputSlots")))
+                    : 21, ItemStack.EMPTY);
             net.minecraft.world.ContainerHelper.loadAllItems(tag, slots);
             int nextSlot = 0;
             for (ItemStack stack : slots) nextSlot = migrateInput(stack, nextSlot);
@@ -532,6 +536,13 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         if (tickCount % 4 == 0) {
             for (meltingSlot = 0; meltingSlot < input.getContainerSize(); meltingSlot++) melt(meltingSlot);
             meltingSlot = 0;
+            if (!fluids.isEmpty()) {
+                if (alloyController == null || alloyController.getLevel() != world) {
+                    alloyController = new com.mofengbaizhi.tinkersnewlife.content.menu.LivingFurnaceControllerView(
+                            world, this, input.getContainerSize());
+                }
+                alloyController.alloy();
+            }
         }
     }
 
