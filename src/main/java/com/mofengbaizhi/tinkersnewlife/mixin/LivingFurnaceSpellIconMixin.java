@@ -14,7 +14,7 @@ abstract class LivingFurnaceSpellIconMixin {
     @Inject(method = "getSpellIconResource", at = @At("HEAD"), cancellable = true)
     private void tnl$livingFurnaceIcon(CallbackInfoReturnable<ResourceLocation> result) {
         if ((Object) this instanceof LivingFurnaceSpell) {
-            result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/living_furnace_approved.png"));
+            result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/living_furnace_tinkering.png"));
         }
     }
 }

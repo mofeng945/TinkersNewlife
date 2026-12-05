@@ -3,6 +3,7 @@
   "entity.tinkersnewlife.living_furnace.following": "活炉开始跟随",
   "entity.tinkersnewlife.living_furnace": "焦黑炼金活炉",
   "spell.tinkersnewlife.living_furnace": "炼金活炉",
+  "spell.tinkersnewlife.living_furnace.guide": "召唤一只跟随你的焦黑活炉，无需燃料即可熔炼物品，并向你摆放的铸模浇筑。右键打开冶炼炉，潜行右键切换坐下与跟随。再次施法收回活炉并保存流体；活炉死亡时流体会丢失。",
   "spell.tinkersnewlife.living_furnace.unavailable": "活炉无法在此处召唤，或尚未载入。",
   "school.tinkersnewlife.artifice": "匠艺",
   "attribute.tinkersnewlife.artifice_spell_power": "匠艺法强",

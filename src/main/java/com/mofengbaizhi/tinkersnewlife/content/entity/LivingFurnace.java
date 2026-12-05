@@ -93,6 +93,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     public static final int INPUT_SLOTS = 21;
     public final SimpleContainer input = new SimpleContainer(INPUT_SLOTS);
     private int meltingSlot;
+    private boolean followingOwner;
     private final List<FluidStack> fluids = new ArrayList<>();
     private int rank = 1;
     private final int[] progress = new int[INPUT_SLOTS];
@@ -452,11 +453,16 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         }
         if (owner != null && owner.level() == world && tickCount % 10 == 0) {
             double distance = distanceToSqr(owner);
+            if (isSitting() || distance <= 1.75 * 1.75) followingOwner = false;
+            else if (distance > 64) followingOwner = true;
             boolean refusing = refusal() >= 0 && now - refusal() < 16;
             if (refusing) getNavigation().stop();
-            else if (!isSitting() && distance > 256 && placeNear(owner)) getNavigation().stop();
+            else if (!isSitting() && distance > 256 && placeNear(owner)) {
+                followingOwner = false;
+                getNavigation().stop();
+            }
             else if (!GroundFurnaceCast.seek(this, owner)) {
-                if (!isSitting() && distance > 64) getNavigation().moveTo(owner, 1);
+                if (followingOwner) getNavigation().moveTo(owner, 1);
                 else getNavigation().stop();
             }
             remember(owner);

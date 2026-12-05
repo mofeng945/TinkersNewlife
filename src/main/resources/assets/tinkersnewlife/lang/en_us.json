@@ -3,6 +3,7 @@
   "entity.tinkersnewlife.living_furnace.following": "The furnace is following",
   "entity.tinkersnewlife.living_furnace": "Seared Alchemical Furnace",
   "spell.tinkersnewlife.living_furnace": "Alchemical Living Furnace",
+  "spell.tinkersnewlife.living_furnace.guide": "Summon a seared furnace that follows you, melts items without fuel, and pours into casts you place. Interact to open the smeltery, or sneak-interact to toggle sitting. Cast again to recall it and save its fluids. Stored fluids are lost if it dies.",
   "spell.tinkersnewlife.living_furnace.unavailable": "The furnace cannot be summoned here or has not loaded yet.",
   "school.tinkersnewlife.artifice": "Tinkering",
   "attribute.tinkersnewlife.artifice_spell_power": "Tinkering Spell Power",
