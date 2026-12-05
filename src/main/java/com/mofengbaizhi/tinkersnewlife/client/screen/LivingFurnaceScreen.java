@@ -8,9 +8,9 @@ import slimeknights.tconstruct.smeltery.client.screen.HeatingStructureScreen;
 public final class LivingFurnaceScreen extends HeatingStructureScreen {
     private final LivingFurnaceMenu furnaceMenu;
 
-    public LivingFurnaceScreen(LivingFurnaceMenu menu, Inventory inventory, Component title) {
+    public LivingFurnaceScreen(slimeknights.tconstruct.smeltery.menu.HeatingStructureContainerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        furnaceMenu = menu;
+        furnaceMenu = (LivingFurnaceMenu) menu;
     }
 
     @Override protected void containerTick() {
