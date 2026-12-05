@@ -56,6 +56,19 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private static final int[] TEMPERATURE = {1000,1000,1500,1750,2100};
     public static final int TRANSITION_TICKS = 24;
     public static final int POUR_TICKS = 26;
+    public static final int BATCH_OPEN = 9;
+    public static final int BATCH_SPIN = 38;
+    private static final int BATCH_TICKS = 56;
+    private static final RawAnimation BREATHE = RawAnimation.begin().thenLoop("animation.living_furnace.breathe");
+    private static final RawAnimation DOZE = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.doze");
+    private static final RawAnimation CURIOUS = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.curious_spin");
+    private static final RawAnimation BATCH = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.batch_pour");
+    private static final EntityDataAccessor<Byte> IDLE_ACTION =
+            SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.BYTE);
+    private record BatchCast(java.util.UUID target, int release) {}
+    private java.util.List<BatchCast> batchTargets = java.util.List.of();
+    private long nextIdle;
+    private long idleEnd;
     private static final int POUR_RELEASE = 10;
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.living_furnace.walk");
     private static final RawAnimation SIT = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.sit");
@@ -93,6 +106,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         super.defineSynchedData();
         entityData.define(VIEW, new CompoundTag());
         entityData.define(POUR_VIEW, new CompoundTag());
+        entityData.define(IDLE_ACTION, (byte) 0);
         entityData.define(ARRIVAL, -1L);
         entityData.define(DEPARTURE, -1L);
         entityData.define(REFUSAL, -1L);
@@ -247,16 +261,21 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         controllers.add(new AnimationController<>(this, "furnace", 3, state -> {
             long now = level().getGameTime();
             if (refusal() >= 0 && now - refusal() < 16) return state.setAndContinue(REFUSE);
-            if (isPouring()) return state.setAndContinue(POUR);
+            if (isPouring()) return state.setAndContinue(pourView().getBoolean("Batch") ? BATCH : POUR);
             if (isSitting()) return state.setAndContinue(SIT);
             if (state.isMoving() && !isDeparting()) return state.setAndContinue(WALK);
-            state.getController().forceAnimationReset();
-            return PlayState.STOP;
+            if (isDeparting() || arrival() >= 0 && now - arrival() < TRANSITION_TICKS) return PlayState.STOP;
+            return state.setAndContinue(switch (entityData.get(IDLE_ACTION)) {
+                case 1 -> DOZE;
+                case 2 -> CURIOUS;
+                default -> BREATHE;
+            });
         }));
     }
 
     void beginPour(ArmorStand target, FluidStack fluid) {
         getNavigation().stop();
+        entityData.set(IDLE_ACTION, (byte) 0);
         face(target);
         pourTarget = target.getUUID();
         CompoundTag data = new CompoundTag();
@@ -264,6 +283,61 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         data.putLong("Target", target.blockPosition().asLong());
         data.put("Fluid", fluid.writeToNBT(new CompoundTag()));
         entityData.set(POUR_VIEW, data);
+    }
+
+    void beginBatch(java.util.List<ArmorStand> casts, FluidStack fluid) {
+        getNavigation().stop();
+        entityData.set(IDLE_ACTION, (byte) 0);
+        face(casts.get(0));
+        double startYaw = angleTo(casts.get(0));
+        batchTargets = casts.stream().map(cast -> {
+            double sweep = (angleTo(cast) - startYaw + 360) % 360;
+            return new BatchCast(cast.getUUID(), BATCH_OPEN + (int) Math.round(sweep * BATCH_SPIN / 360));
+        }).toList();
+        CompoundTag data = new CompoundTag();
+        data.putBoolean("Batch", true);
+        data.putFloat("Yaw", (float) startYaw);
+        data.putLong("Start", level().getGameTime());
+        data.put("Fluid", fluid.writeToNBT(new CompoundTag()));
+        entityData.set(POUR_VIEW, data);
+    }
+
+    private double angleTo(Entity target) {
+        return Math.toDegrees(Math.atan2(target.getZ() - getZ(), target.getX() - getX())) - 90;
+    }
+
+    private void tickBatch(ServerLevel world, ServerPlayer owner, long age) {
+        CompoundTag data = pourView().copy();
+        FluidStack expected = FluidStack.loadFluidStackFromNBT(data.getCompound("Fluid"));
+        ListTag streams = data.getList("Streams", 10);
+        boolean changed = streams.removeIf(tag -> age - ((CompoundTag) tag).getLong("Age") >= 5);
+        for (BatchCast task : batchTargets) {
+            if (task.release() != age || !(world.getEntity(task.target()) instanceof ArmorStand cast)) continue;
+            if (!GroundFurnaceCast.finishPour(this, owner, cast, expected, true)) continue;
+            CompoundTag stream = new CompoundTag();
+            stream.putLong("Target", cast.blockPosition().asLong());
+            stream.putLong("Age", age);
+            streams.add(stream);
+            changed = true;
+        }
+        if (changed) {
+            data.put("Streams", streams);
+            entityData.set(POUR_VIEW, data);
+        }
+    }
+
+    private void tickIdle(long now) {
+        boolean available = !isSitting() && !isPouring() && getNavigation().isDone()
+                && onGround() && getDeltaMovement().horizontalDistanceSqr() < .0025
+                && (refusal() < 0 || now - refusal() >= 16);
+        if (!available || now >= idleEnd) entityData.set(IDLE_ACTION, (byte) 0);
+        if (nextIdle == 0 || !available && now >= nextIdle) nextIdle = now + 160 + random.nextInt(140);
+        if (available && now >= nextIdle) {
+            byte action = (byte) (1 + random.nextInt(2));
+            entityData.set(IDLE_ACTION, action);
+            idleEnd = now + (action == 1 ? 68 : 34);
+            nextIdle = idleEnd + 160 + random.nextInt(140);
+        }
     }
 
     private void face(Entity target) {
@@ -332,17 +406,20 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         ServerPlayer owner = ownerId() == null ? null : world.getServer().getPlayerList().getPlayer(ownerId());
         if (isPouring()) {
             long age = now - pourStart();
-            if (age == POUR_RELEASE && owner != null && owner.level() == world) {
+            boolean batch = pourView().getBoolean("Batch");
+            if (batch && owner != null && owner.level() == world) tickBatch(world, owner, age);
+            if (!batch && age == POUR_RELEASE && owner != null && owner.level() == world) {
                 ArmorStand stand = pourTarget != null && world.getEntity(pourTarget) instanceof ArmorStand cast ? cast : null;
                 CompoundTag data = pourView().copy();
-                if (GroundFurnaceCast.finishPour(this, owner, stand, FluidStack.loadFluidStackFromNBT(data.getCompound("Fluid")))) {
+                if (GroundFurnaceCast.finishPour(this, owner, stand, FluidStack.loadFluidStackFromNBT(data.getCompound("Fluid")), false)) {
                     data.putBoolean("Released", true);
                     entityData.set(POUR_VIEW, data);
                 }
             }
-            if (age >= POUR_TICKS) {
+            if (age >= (batch ? BATCH_TICKS : POUR_TICKS)) {
                 entityData.set(POUR_VIEW, new CompoundTag());
                 pourTarget = null;
+                batchTargets = java.util.List.of();
             }
             return;
         }
@@ -357,6 +434,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             }
             remember(owner);
         }
+        tickIdle(now);
         if (tickCount % 16 == 0) melt();
     }
 

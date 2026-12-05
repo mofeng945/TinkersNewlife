@@ -23,6 +23,7 @@ import slimeknights.tconstruct.library.recipe.TinkerRecipeTypes;
 import slimeknights.tconstruct.library.recipe.casting.ICastingContainer;
 
 import java.util.Comparator;
+import java.util.ArrayList;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
 public final class GroundFurnaceCast {
@@ -109,6 +110,18 @@ public final class GroundFurnaceCast {
         var casts = world.getEntitiesOfClass(ArmorStand.class, furnace.getBoundingBox().inflate(8), stand ->
                 available(stand, owner) && stand.distanceToSqr(furnace) <= 64);
         casts.sort(Comparator.comparingDouble(furnace::distanceToSqr));
+        var batch = new ArrayList<ArmorStand>();
+        int availableFluid = fluid.getAmount();
+        for (ArmorStand stand : casts) {
+            Pour task = recipe(world, stand, fluid);
+            if (task == null || task.amount() > availableFluid || !visible(furnace, stand)) continue;
+            batch.add(stand);
+            availableFluid -= task.amount();
+        }
+        if (!furnace.isSitting() && batch.size() >= 4) {
+            furnace.beginBatch(batch, fluid);
+            return true;
+        }
         for (ArmorStand stand : casts) {
             Pour recipe = recipe(world, stand, fluid);
             if (recipe == null) continue;
@@ -124,14 +137,16 @@ public final class GroundFurnaceCast {
         return false;
     }
 
-    static boolean finishPour(LivingFurnace furnace, ServerPlayer owner, ArmorStand stand, FluidStack expected) {
-        if (stand == null || !available(stand, owner) || stand.distanceToSqr(furnace) > 6.25) return false;
+    static boolean finishPour(LivingFurnace furnace, ServerPlayer owner, ArmorStand stand, FluidStack expected, boolean batch) {
+        if (stand == null || !available(stand, owner)
+                || stand.distanceToSqr(furnace) > (batch ? 64 : 6.25)
+                || batch && !visible(furnace, stand)) return false;
         FluidStack fluid = furnace.bottom();
         if (!fluid.isFluidEqual(expected)) return false;
         Pour recipe = recipe(furnace.level(), stand, fluid);
         if (recipe == null) return false;
         if (recipe.amount() > fluid.getAmount()) {
-            furnace.refusePour(owner);
+            if (!batch) furnace.refusePour(owner);
             return false;
         }
         CompoundTag tag = stand.getPersistentData().getCompound(CAST);
@@ -141,6 +156,14 @@ public final class GroundFurnaceCast {
         if (recipe.consumed()) stand.setItemSlot(EquipmentSlot.MAINHAND, recipe.output().copy());
         furnace.drainBottom(recipe.amount());
         return true;
+    }
+
+    private static boolean visible(LivingFurnace furnace, ArmorStand stand) {
+        return furnace.level().clip(new net.minecraft.world.level.ClipContext(
+                furnace.position().add(0, furnace.isSitting() ? .28 : .47, 0),
+                stand.position().add(0, .24, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, furnace)).getType()
+                == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
     private static boolean available(ArmorStand stand, Player owner) {

@@ -3,6 +3,7 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 import com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -39,27 +40,44 @@ public final class LivingFurnaceRenderer extends GeoEntityRenderer<LivingFurnace
 
         float emerge = transition * transition * (3F - 2F * transition);
         float visible = furnace.isDeparting() ? 1F - emerge : emerge;
+        var pour = furnace.pourView();
+        double pourAge = now - furnace.pourStart();
+        boolean batch = pour.getBoolean("Batch");
         pose.pushPose();
         try {
+            if (batch) {
+                double arc = Mth.clamp((pourAge - LivingFurnace.BATCH_OPEN) / LivingFurnace.BATCH_SPIN, 0, 1);
+                pose.mulPose(Axis.YP.rotationDegrees(yaw - pour.getFloat("Yaw") - (float) (arc * 360)));
+            }
             pose.translate(0, (visible - 1F) * 2.2F, 0);
             super.render(furnace, yaw, partial, pose, buffers, light);
         } finally {
             pose.popPose();
         }
 
-        var pour = furnace.pourView();
-        double pourAge = now - furnace.pourStart();
-        if (pour.getBoolean("Released") && pourAge < 22) {
-            var origin = furnace.getPosition(partial);
-            var target = Vec3.atBottomCenterOf(BlockPos.of(pour.getLong("Target"))).add(0, .24, 0);
-            Vec3 planar = new Vec3(target.x - origin.x, 0, target.z - origin.z);
-            Vec3 heading = planar.normalize();
-            Vec3 startPoint = heading.scale(.49).add(0, furnace.isSitting() ? .28 : .47, 0);
-            FluidStack fluid = FluidStack.loadFluidStackFromNBT(pour.getCompound("Fluid"));
-            if (!fluid.isEmpty()) {
-                int color = IClientFluidTypeExtensions.of(fluid.getFluid()).getTintColor(fluid);
-                drawPourStream(pose, buffers, startPoint, target.subtract(origin), heading, color, pourAge);
+        if (batch) {
+            for (var tag : pour.getList("Streams", 10)) {
+                var stream = (net.minecraft.nbt.CompoundTag) tag;
+                double streamAge = pourAge - stream.getLong("Age");
+                if (streamAge >= 0 && streamAge < 5) {
+                    drawFluid(furnace, partial, pose, buffers, pour, stream.getLong("Target"), 10 + streamAge * 2.4);
+                }
             }
+        } else if (pour.getBoolean("Released") && pourAge < 22) {
+            drawFluid(furnace, partial, pose, buffers, pour, pour.getLong("Target"), pourAge);
+        }
+    }
+
+    private static void drawFluid(LivingFurnace furnace, float partial, PoseStack pose, MultiBufferSource buffers,
+                                  net.minecraft.nbt.CompoundTag pour, long targetPos, double age) {
+        Vec3 origin = furnace.getPosition(partial);
+        Vec3 target = Vec3.atBottomCenterOf(BlockPos.of(targetPos)).add(0, .24, 0);
+        Vec3 heading = new Vec3(target.x - origin.x, 0, target.z - origin.z).normalize();
+        Vec3 mouth = heading.scale(.49).add(0, furnace.isSitting() ? .28 : .47, 0);
+        FluidStack fluid = FluidStack.loadFluidStackFromNBT(pour.getCompound("Fluid"));
+        if (!fluid.isEmpty()) {
+            int color = IClientFluidTypeExtensions.of(fluid.getFluid()).getTintColor(fluid);
+            drawPourStream(pose, buffers, mouth, target.subtract(origin), heading, color, age);
         }
     }
 
