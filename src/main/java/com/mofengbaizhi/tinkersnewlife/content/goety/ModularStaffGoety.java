@@ -7,6 +7,8 @@ import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -15,6 +17,8 @@ import net.minecraftforge.fml.common.Mod;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import javax.annotation.Nullable;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * 模块化魔杖 · 模式（铁魔法 ⇄ 巫法）。
@@ -33,6 +37,8 @@ public final class ModularStaffGoety {
     public static final int MODE_GOETY = 1;
 
     private static final ResourceLocation KEY_MODE = key("staff_mode");
+    private static final int SWITCH_COOLDOWN_TICKS = 16;
+    private static final Map<ServerPlayer, Integer> NEXT_SWITCH_TICK = new WeakHashMap<>();
 
     private ModularStaffGoety() {}
 
@@ -56,12 +62,6 @@ public final class ModularStaffGoety {
                 && stack.getUseAnimation() == net.minecraft.world.item.UseAnim.CUSTOM;
     }
 
-    private static void setMode(ItemStack stack, int mode) {
-        ToolStack t = tool(stack);
-        if (t == null) return;
-        t.getPersistentData().putInt(KEY_MODE, mode);
-        t.updateStack(stack);
-    }
 
     @Nullable
     private static ItemStack heldStaff(Player player) {
@@ -82,12 +82,19 @@ public final class ModularStaffGoety {
     public static void toggleMode(ServerPlayer player) {
         ItemStack staff = heldStaff(player);
         if (staff == null) return;
-        int next = getMode(staff) == MODE_IRON ? MODE_GOETY : MODE_IRON;
+        int tick = player.serverLevel().getServer().getTickCount();
+        if (tick < NEXT_SWITCH_TICK.getOrDefault(player, tick)) return;
+        ToolStack tool = tool(staff);
+        if (tool == null) return;
+        int next = tool.getPersistentData().getInt(KEY_MODE) == MODE_IRON ? MODE_GOETY : MODE_IRON;
         if (next == MODE_GOETY && !isGoetyLoaded()) {
             player.displayClientMessage(Component.translatable("message.tinkersnewlife.staff.goety_missing"), true);
             return;
         }
-        setMode(staff, next);
+        tool.getPersistentData().putInt(KEY_MODE, next);
+        tool.updateStack(staff);
+        NEXT_SWITCH_TICK.put(player, tick + SWITCH_COOLDOWN_TICKS);
+        player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, .65F, 1F);
         player.displayClientMessage(Component.translatable(next == MODE_GOETY
                 ? "message.tinkersnewlife.staff.mode_goety"
                 : "message.tinkersnewlife.staff.mode_iron"), true);
