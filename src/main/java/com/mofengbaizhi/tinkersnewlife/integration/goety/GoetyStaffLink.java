@@ -1,7 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.integration.goety;
 
 import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,13 +29,5 @@ final class GoetyStaffLink {
 
     static boolean isStaff(ItemStack stack) {
         return stack != null && !stack.isEmpty() && stack.getItem() instanceof GoetyStaffItem;
-    }
-
-    static void refreshSpellAttrs(ServerPlayer player, ItemStack staff) {
-        GoetyStaffItem.refreshSpellAttrs(player, staff);
-    }
-
-    static void clearSpellAttrs(ServerPlayer player) {
-        GoetyStaffItem.clearSpellAttrs(player);
     }
 }

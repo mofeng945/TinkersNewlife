@@ -7,7 +7,7 @@
                   {
                       "type":  "patchouli:spotlight",
                       "item":  "tinkersnewlife:modular_staff",
-                      "text":  "$(bold)Modular Staff$()$(br2)Obtaining: craft it at the $(bold)Tinker Station$() — a Spell Core + Handle + Tough Ring combination.$(br2)Features: a staff rebuilt with modular upgrades that gains a considerable power boost:$(li)melee damage defaults to 1. Physical Magic costs one upgrade slot and an iron, gold, and diamond sword. It restores material-based melee damage$(li)spells and cursed techniques ($(l:yuchuzi)Yu Chu Zi$() / $(l:blood_manipulation)Blood Manipulation$(), etc.) deal bonus damage and gain increased power"
+                      "text":  "$(bold)Modular Staff$()$(br2)Obtaining: craft it at the $(bold)Tinker Station$() — a Spell Core + Handle + Tough Ring combination.$(br2)Features: a staff rebuilt with modular upgrades that gains a considerable power boost:$(li)melee damage defaults to 1. Physical Magic costs one upgrade slot and an iron, gold, and diamond sword. It restores material-based melee damage$(li)Iron's Spells mode grants 0.5% spell damage per point of tool attack damage, up to 15%. Goety mode reduces soul energy cost by 1% per point, up to 30%."
                   }
               ]
 }

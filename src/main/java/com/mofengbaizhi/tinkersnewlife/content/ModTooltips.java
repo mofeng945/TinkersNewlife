@@ -41,14 +41,13 @@ public class ModTooltips {
     public static void onItemTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
         if (stack.getItem() instanceof ModularStaffItem
-                && net.minecraft.client.gui.screens.Screen.hasShiftDown()
-                && event.getEntity() != null) {
-            var bonus = ModularStaffModifier.getSpellBonus(event.getEntity(), stack);
-            var format = ItemStack.ATTRIBUTE_MODIFIER_FORMAT;
-            event.getToolTip().add(Component.translatable("tooltip.tinkersnewlife.staff_spell_damage",
-                    format.format(bonus.flatDamage())).withStyle(ChatFormatting.AQUA));
-            event.getToolTip().add(Component.translatable("tooltip.tinkersnewlife.staff_spell_power",
-                    format.format(bonus.powerMultiplier() * 100F)).withStyle(ChatFormatting.AQUA));
+                && net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+            var mode = com.mofengbaizhi.tinkersnewlife.content.goety.ModularStaffGoety.getMode(stack);
+            boolean goety = mode == com.mofengbaizhi.tinkersnewlife.content.goety.ModularStaffGoety.MODE_GOETY;
+            float bonus = goety ? ModularStaffModifier.goetySoulDiscount(stack) : ModularStaffModifier.ironDamageBonus(stack);
+            event.getToolTip().add(Component.translatable(goety ? "tooltip.tinkersnewlife.staff_soul_discount"
+                            : "tooltip.tinkersnewlife.staff_spell_damage", ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(bonus * 100F))
+                    .withStyle(ChatFormatting.AQUA));
         }
 
         // ⭐ §813：先把提示里的"通用词"（术式键 / 反转键 / 形态选择键）替换成**当前实际按键** ✓

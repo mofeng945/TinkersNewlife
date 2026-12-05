@@ -2,7 +2,6 @@ package com.mofengbaizhi.tinkersnewlife.integration.goety;
 
 import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
 import com.mofengbaizhi.tinkersnewlife.integration.Integration;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -65,12 +64,5 @@ public final class GoetyIntegration implements Integration {
     }
 
     /** 按真法杖强度刷新持有者诡厄 Spell 属性 */
-    public static void refreshSpellAttrs(ServerPlayer player, ItemStack staff) {
-        GoetyStaffLink.refreshSpellAttrs(player, staff);
-    }
-
     /** 清空真法杖给持有者上的 Spell 属性 */
-    public static void clearSpellAttrs(ServerPlayer player) {
-        GoetyStaffLink.clearSpellAttrs(player);
-    }
 }

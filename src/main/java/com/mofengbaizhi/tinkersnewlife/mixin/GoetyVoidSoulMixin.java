@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.mixin;
 
 import com.Polarice3.Goety.api.magic.ISpell;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.ModularStaffModifier;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.events.VoidGraceHandler;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -66,23 +67,24 @@ public class GoetyVoidSoulMixin {
      * <p>⚠ 里面调 {@code spell.soulCost(caster, stack)} 走的是<b>原始接口方法</b> ✓ 不会递归 ✓。
      */
     @Redirect(
-            method = {"setSpellConditions", "m_7203_", "m_5929_"},
+            method = {"setSpellConditions", "use", "onUseTick", "m_7203_", "m_5929_"},
             at = @At(
                     value = "INVOKE",
                     target = "Lcom/Polarice3/Goety/api/magic/ISpell;soulCost(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)I"),
             remap = false)
     private int tinkersnewlife$halveVoidSoulCost(ISpell spell, LivingEntity caster, ItemStack stack) {
         int base = spell.soulCost(caster, stack);
+        if (base <= 1) return base;
+        double factor = 1.0D - ModularStaffModifier.goetySoulDiscount(stack);
         try {
             if (base > 1 && caster != null
                     && VoidGraceHandler.wears(caster)
                     && VoidGraceHandler.isVoidSpell(spell)) {
-                int halved = Math.max(1, (int) Math.round(base * VoidGraceHandler.VOID_SOUL_COST_FACTOR));
-                return halved;
+                factor *= VoidGraceHandler.VOID_SOUL_COST_FACTOR;
             }
         } catch (Throwable ignored) {
             // 折扣算不出来就按原价 ✓ 绝不许因为这条把施法搞崩 ✗
         }
-        return base;
+        return Math.max(1, (int) Math.round(base * factor));
     }
 }

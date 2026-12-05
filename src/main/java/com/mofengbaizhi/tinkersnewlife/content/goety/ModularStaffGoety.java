@@ -109,36 +109,6 @@ public final class ModularStaffGoety {
     // ================= 事件 =================
 
     @SubscribeEvent
-    public static void onPlayerTick(net.minecraftforge.event.TickEvent.PlayerTickEvent event) {
-        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
-        if (!(event.player instanceof ServerPlayer sp)) return;
-        if (sp.level().isClientSide) return;
-        // Spell 属性增益：手持真法杖(巫法模式) → 按法杖强度刷新；否则清残留（值未变时内部跳过）
-        refreshSpellAttrsTick(sp);
-    }
-
-    /** 手持真法杖（巫法模式）→ 按法杖强度给持有者上诡厄 Spell 属性；否则清空残留 */
-    private static void refreshSpellAttrsTick(ServerPlayer sp) {
-        if (!isGoetyLoaded()) return;
-        ItemStack staff = heldStaff(sp);
-        if (staff != null && !staff.isEmpty() && IntegrationLoader.isGoetyStaffItem(staff)) {
-            IntegrationLoader.refreshSpellAttrs(sp, staff);
-        } else {
-            IntegrationLoader.clearSpellAttrs(sp);
-        }
-    }
-
-    /** 死亡重生：瞬态 Spell 属性随旧实体销毁，清缓存让新实体按需重挂 */
-    @SubscribeEvent
-    public static void onPlayerClone(net.minecraftforge.event.entity.player.PlayerEvent.Clone event) {
-        if (event.getEntity() instanceof ServerPlayer sp) {
-            if (isGoetyLoaded()) {
-                IntegrationLoader.clearSpellAttrs(sp);
-            }
-        }
-    }
-
-    @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         if (event.getLevel().isClientSide) return;
         if (!(event.getEntity() instanceof ServerPlayer player)) return;

@@ -321,26 +321,6 @@ public final class IntegrationLoader {
         }
     }
 
-    /** 按真法杖强度刷新持有者诡厄 Spell 属性 */
-    public static void refreshSpellAttrs(ServerPlayer player, ItemStack staff) {
-        if (!isGoety()) return;
-        try {
-            com.mofengbaizhi.tinkersnewlife.integration.goety.GoetyIntegration.refreshSpellAttrs(player, staff);
-        } catch (Throwable t) {
-            LOGGER.warn("[联动] Spell 属性刷新失败", t);
-        }
-    }
-
-    /** 清空真法杖给持有者上的 Spell 属性 */
-    public static void clearSpellAttrs(ServerPlayer player) {
-        if (!isGoety()) return;
-        try {
-            com.mofengbaizhi.tinkersnewlife.integration.goety.GoetyIntegration.clearSpellAttrs(player);
-        } catch (Throwable t) {
-            LOGGER.warn("[联动] Spell 属性清理失败", t);
-        }
-    }
-
     // ============================================================
     //  公共代码按注册名取用（联动类静态字段一律不引用）
     //  ⚠ 一律经 SafeRegistry：Forge 的 getValue 对不存在的 id 返回"默认值"

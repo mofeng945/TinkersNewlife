@@ -2,17 +2,14 @@ package com.mofengbaizhi.tinkersnewlife.content.modifier;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
+import com.mofengbaizhi.tinkersnewlife.content.goety.ModularStaffGoety;
 import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
-import com.mofengbaizhi.tinkersnewlife.util.ProjectileWeaponHelper;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -90,12 +87,6 @@ public class ModularStaffModifier extends Modifier implements ToolStatsModifierH
         }
     }
 
-    /**
-     * 模块化魔杖增幅（法术/咒术共用）：
-     * 玩家主手或副手持有有效模块化魔杖（带「模块化魔杖」特性）时，
-     * 伤害 = 原伤害 × (1 + (魔杖攻击力+玩家基础伤害)/10×0.01) + (魔杖攻击力×0.5 + 玩家基础伤害×0.2)。
-     * 未持有有效魔杖时返回原伤害。
-     */
     public static float getSpellAmplification(Player player, float originalDamage) {
         ItemStack mainHand = player.getMainHandItem();
         ItemStack offHand = player.getOffhandItem();
@@ -109,64 +100,30 @@ public class ModularStaffModifier extends Modifier implements ToolStatsModifierH
             return originalDamage;
         }
 
-        SpellBonus bonus = getSpellBonus(player, staffStack);
-        return originalDamage * (1.0f + bonus.powerMultiplier()) + bonus.flatDamage();
+        return originalDamage * (1F + ironDamageBonus(staffStack));
     }
 
-    public static SpellBonus getSpellBonus(Player player, ItemStack staffStack) {
-        ToolStack tool = ToolHelper.getToolStack(staffStack);
-        int level = ToolHelper.getActiveModifierLevel(tool, Modifiers.MODULAR_STAFF_MODIFIER.getId());
-        if (tool == null || level <= 0) return SpellBonus.NONE;
-
-        // 法杖近战伤害
-        float meleeDamage = tool.getStats().get(ToolStats.ATTACK_DAMAGE);
-        float spellDamageStat = tool.getStats().get(SPELL_ATTACK_DAMAGE);
-        float staffDamage = spellDamageStat < 0F ? meleeDamage : spellDamageStat;
-
-        // 玩家基础近战伤害
-        AttributeInstance attackAttr = player.getAttribute(Attributes.ATTACK_DAMAGE);
-        float basePlayerDamage = attackAttr != null ? (float) attackAttr.getValue() : 1.0f;
-        if (staffStack == player.getMainHandItem() && staffDamage != meleeDamage) {
-            basePlayerDamage += staffDamage - meleeDamage;
-        }
-
-        // 计算加成
-        float bonusDamage = staffDamage * 0.5f + basePlayerDamage * 0.2f;
-        float powerMultiplier = (staffDamage + basePlayerDamage) / 10.0f * 0.01f;
-
-        return new SpellBonus(bonusDamage, powerMultiplier);
+    public static float ironDamageBonus(ItemStack staff) {
+        return ModularStaffGoety.getMode(staff) == ModularStaffGoety.MODE_IRON
+                ? Math.min(.15F, staffAttack(staff) * .005F) : 0F;
     }
 
-    public record SpellBonus(float flatDamage, float powerMultiplier) {
-        public static final SpellBonus NONE = new SpellBonus(0F, 0F);
+    public static float goetySoulDiscount(ItemStack staff) {
+        return ModularStaffGoety.getMode(staff) == ModularStaffGoety.MODE_GOETY
+                ? Math.min(.30F, staffAttack(staff) * .01F) : 0F;
     }
 
-    // ============================================================
-    //  法术伤害判断
-    // ============================================================
+    private static float staffAttack(ItemStack staff) {
+        if (!(staff.getItem() instanceof ModularStaffItem)) return 0F;
+        ToolStack tool = ToolHelper.getToolStack(staff);
+        if (tool == null || ToolHelper.getActiveModifierLevel(tool, Modifiers.MODULAR_STAFF_MODIFIER.getId()) <= 0) return 0F;
+        float stored = tool.getStats().get(SPELL_ATTACK_DAMAGE);
+        return Math.max(0F, stored < 0F ? tool.getStats().get(ToolStats.ATTACK_DAMAGE) : stored);
+    }
+
     private static boolean isSpellDamage(DamageSource source) {
-        String msgId = source.getMsgId();
-        if (msgId == null) return false;
-
-        // 铁魔法学派
-        if ("blood_magic".equals(msgId)) return true;
-        if ("fire_magic".equals(msgId)) return true;
-        if ("ice_magic".equals(msgId)) return true;
-        if ("lightning_magic".equals(msgId)) return true;
-        if ("holy_magic".equals(msgId)) return true;
-        if ("ender_magic".equals(msgId)) return true;
-        if ("evocation_magic".equals(msgId)) return true;
-        if ("nature_magic".equals(msgId)) return true;
-        if ("eldritch_magic".equals(msgId)) return true;
-
-        // 其他模组
-        if ("geo_magic".equals(msgId)) return true;
-        if ("magic".equals(msgId)) return true;
-        if ("indirectMagic".equals(msgId)) return true;
-        if ("goety_magic".equals(msgId)) return true;
-        if ("ars_nouveau".equals(msgId)) return true;
-        if ("ars_magic".equals(msgId)) return true;
-
-        return false;
+        return source.typeHolder().unwrapKey()
+                .map(key -> key.location().getNamespace().equals("irons_spellbooks"))
+                .orElse(false);
     }
 }
