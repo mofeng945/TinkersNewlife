@@ -1,5 +1,7 @@
 {
-  "school.tinkersnewlife.artifice": "Artifice",
+  "school.tinkersnewlife.artifice": "Tinkering",
+  "attribute.tinkersnewlife.artifice_spell_power": "Tinkering Spell Power",
+  "attribute.tinkersnewlife.artifice_magic_resist": "Tinkering Magic Resistance",
   "material.tinkersnewlife.etherium": "Etherium",
   "material.tinkersnewlife.stellar_steel": "Stellar Steel",
   "item.tinkersnewlife.stellar_steel": "Stellar Steel Ingot",

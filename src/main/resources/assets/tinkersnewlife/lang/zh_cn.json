@@ -1,5 +1,7 @@
 {
   "school.tinkersnewlife.artifice": "匠艺",
+  "attribute.tinkersnewlife.artifice_spell_power": "匠艺法强",
+  "attribute.tinkersnewlife.artifice_magic_resist": "匠艺抗性",
   "material.tinkersnewlife.etherium": "以太",
   "material.tinkersnewlife.stellar_steel": "星辰钢",
   "item.tinkersnewlife.stellar_steel": "星辰钢锭",

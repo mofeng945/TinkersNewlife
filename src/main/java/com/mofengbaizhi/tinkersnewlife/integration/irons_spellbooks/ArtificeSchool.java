@@ -1,7 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
+import io.redspace.ironsspellbooks.api.attribute.MagicPercentAttribute;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import net.minecraft.core.registries.Registries;
@@ -10,30 +10,55 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraftforge.event.entity.EntityAttributeModificationEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
 public final class ArtificeSchool {
     public static final ResourceLocation ID = new ResourceLocation(TinkersNewlife.MOD_ID, "artifice");
     private static final DeferredRegister<SchoolType> SCHOOLS =
             DeferredRegister.create(SchoolRegistry.SCHOOL_REGISTRY_KEY, TinkersNewlife.MOD_ID);
 
+    private static final DeferredRegister<Attribute> ATTRIBUTES =
+            DeferredRegister.create(ForgeRegistries.ATTRIBUTES, TinkersNewlife.MOD_ID);
+    public static final RegistryObject<Attribute> SPELL_POWER = registerAttribute("artifice_spell_power");
+    public static final RegistryObject<Attribute> MAGIC_RESIST = registerAttribute("artifice_magic_resist");
+
     static {
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 TagKey.create(Registries.ITEM, new ResourceLocation(TinkersNewlife.MOD_ID, "artifice_focus")),
-                Component.translatable("school.tinkersnewlife.artifice"),
-                AttributeRegistry.EVOCATION_SPELL_POWER,
-                AttributeRegistry.EVOCATION_MAGIC_RESIST,
-                () -> SoundEvents.ENCHANTMENT_TABLE_USE,
+                Component.translatable("school.tinkersnewlife.artifice")
+                        .withStyle(style -> style.withColor(0x96634B)),
+                SPELL_POWER,
+                MAGIC_RESIST,
+                () -> SoundEvents.ANVIL_LAND,
                 ResourceKey.create(Registries.DAMAGE_TYPE,
                         new ResourceLocation(TinkersNewlife.MOD_ID, "artifice_magic")),
-                false, false));
+                false, true));
     }
 
     private ArtificeSchool() {}
 
     public static void register(IEventBus bus) {
+        ATTRIBUTES.register(bus);
         SCHOOLS.register(bus);
+        bus.addListener(ArtificeSchool::addAttributes);
+    }
+
+    private static RegistryObject<Attribute> registerAttribute(String name) {
+        return ATTRIBUTES.register(name, () ->
+                new MagicPercentAttribute("attribute.tinkersnewlife." + name, 1D, -100D, 100D)
+                        .setSyncable(true));
+    }
+
+    private static void addAttributes(EntityAttributeModificationEvent event) {
+        for (var type : event.getTypes()) {
+            event.add(type, SPELL_POWER.get());
+            event.add(type, MAGIC_RESIST.get());
+        }
     }
 }
