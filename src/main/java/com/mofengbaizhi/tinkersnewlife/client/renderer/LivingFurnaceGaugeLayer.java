@@ -1,0 +1,45 @@
+package com.mofengbaizhi.tinkersnewlife.client.renderer;
+
+import com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.Direction;
+import net.minecraftforge.fluids.FluidStack;
+import slimeknights.mantle.client.render.FluidCuboid;
+import slimeknights.mantle.client.render.FluidRenderer;
+import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
+
+final class LivingFurnaceGaugeLayer extends GeoRenderLayer<LivingFurnace> {
+    // Interior of the material_gauge cube, in the model's 16-units-per-block coordinates.
+    private static final float BASE = 12.88F;
+    private static final float HEIGHT = 7.85F;
+    private static final float WALL = 7.82F;
+
+    LivingFurnaceGaugeLayer(LivingFurnaceRenderer renderer) {
+        super(renderer);
+    }
+
+    @Override
+    public void renderForBone(PoseStack pose, LivingFurnace furnace, GeoBone bone, RenderType type,
+                              MultiBufferSource buffers, VertexConsumer vertices, float partial,
+                              int light, int overlay) {
+        if (!"material_gauge".equals(bone.getName())) return;
+        var view = furnace.view();
+        var fluids = view.getList("Fluids", 10);
+        int capacity = LivingFurnace.capacity(view);
+        int total = 0;
+        for (int i = 0; i < fluids.size() && total < capacity; i++) {
+            FluidStack fluid = FluidStack.loadFluidStackFromNBT(fluids.getCompound(i));
+            if (fluid.isEmpty()) continue;
+            float bottom = BASE + HEIGHT * total / capacity;
+            total += Math.min(fluid.getAmount(), capacity - total);
+            float top = Math.max(bottom + .015F, BASE + HEIGHT * total / capacity);
+            var layer = FluidCuboid.builder().from(-WALL, bottom, -WALL).to(WALL, top, WALL)
+                    .face(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP).build();
+            FluidRenderer.renderScaledCuboid(pose, buffers, layer, fluid, 0F, fluid.getAmount(), light, false);
+        }
+    }
+}

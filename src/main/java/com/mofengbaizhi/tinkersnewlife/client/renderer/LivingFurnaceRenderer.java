@@ -27,6 +27,7 @@ public final class LivingFurnaceRenderer extends GeoEntityRenderer<LivingFurnace
             @Override public ResourceLocation getTextureResource(LivingFurnace entity) { return TEXTURE; }
             @Override public ResourceLocation getAnimationResource(LivingFurnace entity) { return ANIMATION; }
         });
+        addRenderLayer(new LivingFurnaceGaugeLayer(this));
         shadowRadius = .42F;
     }
 

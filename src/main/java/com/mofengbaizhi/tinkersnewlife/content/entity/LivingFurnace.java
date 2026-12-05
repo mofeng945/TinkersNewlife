@@ -59,6 +59,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     public static final int BATCH_OPEN = 9;
     public static final int BATCH_SPIN = 38;
     private static final int BATCH_TICKS = 56;
+    private static final RawAnimation BLINK = RawAnimation.begin().thenPlay("animation.living_furnace.blink");
     private static final RawAnimation BREATHE = RawAnimation.begin().thenLoop("animation.living_furnace.breathe");
     private static final RawAnimation DOZE = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.doze");
     private static final RawAnimation CURIOUS = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.curious_spin");
@@ -270,6 +271,16 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
                 case 2 -> CURIOUS;
                 default -> BREATHE;
             });
+        }));
+        controllers.add(new AnimationController<>(this, "blink", 0, state -> {
+            long now = level().getGameTime();
+            long phase = Math.floorMod(now + getId() * 19L, 97L);
+            if (phase < 4 && entityData.get(IDLE_ACTION) != 1 && !isDeparting()
+                    && (arrival() < 0 || now - arrival() >= TRANSITION_TICKS)) {
+                return state.setAndContinue(BLINK);
+            }
+            state.getController().forceAnimationReset();
+            return PlayState.STOP;
         }));
     }
 
