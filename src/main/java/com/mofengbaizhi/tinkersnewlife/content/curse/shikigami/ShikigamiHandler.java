@@ -187,8 +187,7 @@ public final class ShikigamiHandler {
                         owner.getYRot() + 180.0F, 0.0F);
                 var mob = (com.mofengbaizhi.tinkersnewlife.content.entity.ShikigamiMob) e;
                 mob.initStats(owner, type, true, null, i % 2); // 已调伏，跟随/索敌由行为驱动
-                level.addFreshEntity(e);
-                out.add(e.getId());
+                if (level.addFreshEntity(e)) out.add(e.getId());
             }
         }
         return out;
