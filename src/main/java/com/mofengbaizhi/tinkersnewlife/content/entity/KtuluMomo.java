@@ -540,8 +540,32 @@ public class KtuluMomo extends Monster implements com.mofengbaizhi.tinkersnewlif
         a.q4(this);
     }
 
+    private static final String STARWELL_INTRO_END = "TNLStarwellIntroEnd";
+    private static final String STARWELL_INTRO_CALLER = "TNLStarwellIntroCaller";
+
+    public void beginStarwellIntro(long end, java.util.UUID caller) {
+        getPersistentData().putLong(STARWELL_INTRO_END, end);
+        getPersistentData().putUUID(STARWELL_INTRO_CALLER, caller);
+        setNoAi(true);
+        setInvulnerable(true);
+    }
+
     @Override
     public void tick() {
+        if (!level().isClientSide && getPersistentData().contains(STARWELL_INTRO_END)) {
+            if (level().getGameTime() < getPersistentData().getLong(STARWELL_INTRO_END)) {
+                super.tick();
+                return;
+            }
+            getPersistentData().remove(STARWELL_INTRO_END);
+            setNoAi(false);
+            setInvulnerable(false);
+            if (getPersistentData().hasUUID(STARWELL_INTRO_CALLER)) {
+                var player = level().getPlayerByUUID(getPersistentData().getUUID(STARWELL_INTRO_CALLER));
+                if (player != null && player.isAlive() && !player.isCreative() && !player.isSpectator()) setTarget(player);
+                getPersistentData().remove(STARWELL_INTRO_CALLER);
+            }
+        }
         requestedFacing = -1;
         super.tick();
         if (!level().isClientSide) entityData.set(COMBAT_FACING, requestedFacing);

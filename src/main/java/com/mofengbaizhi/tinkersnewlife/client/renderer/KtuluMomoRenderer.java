@@ -88,6 +88,7 @@ public class KtuluMomoRenderer extends GeoEntityRenderer<KtuluMomo> {
     @Override
     public void render(KtuluMomo entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
+        packedLight = com.mofengbaizhi.tinkersnewlife.client.handler.StarwellIntro.bossLight(entity, packedLight);
         if (entity.visualPhase() >= 2 && entity.isAlive()) MomoPhaseGlow.drawSigil(entity, partialTick, poseStack, buffer);
         // ① 本体
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);

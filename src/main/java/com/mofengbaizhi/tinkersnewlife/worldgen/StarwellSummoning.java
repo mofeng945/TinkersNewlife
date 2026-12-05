@@ -1,6 +1,9 @@
 package com.mofengbaizhi.tinkersnewlife.worldgen;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
+import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.network.PacketStarwellIntro;
+import net.minecraftforge.network.PacketDistributor;
 import com.mofengbaizhi.tinkersnewlife.content.entity.MomoBossPresence;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -27,6 +30,12 @@ import java.util.*;
 public final class StarwellSummoning {
     static final ResourceKey<Structure> ARENA = ResourceKey.create(Registries.STRUCTURE,new ResourceLocation("tinkersnewlife","starwell_arena"));
     private record Entry(UUID caller,long start) {}
+    private static void notifyCaller(ServerLevel level, Entry entry, BlockPos floor, int bossId) {
+        if (level.getPlayerByUUID(entry.caller()) instanceof ServerPlayer player) {
+            TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                    new PacketStarwellIntro(floor, entry.start(), bossId));
+        }
+    }
     private static final Map<ServerLevel,Map<BlockPos,Entry>> pending=new HashMap<>();
     private StarwellSummoning() {}
     static BlockPos floorAt(ServerLevel level,BlockPos pos){
@@ -49,7 +58,9 @@ public final class StarwellSummoning {
             if(state.isAir())missing.add(pos);else if(!state.is(BlockTags.BEACON_BASE_BLOCKS))return;
         }
         for(var pos:missing)level.setBlockAndUpdate(pos,Blocks.IRON_BLOCK.defaultBlockState());
-        entries.put(floor,new Entry(player.getUUID(),level.getGameTime()));
+        var entry = new Entry(player.getUUID(),level.getGameTime());
+        entries.put(floor,entry);
+        notifyCaller(level, entry, floor, 0);
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel level)pending.remove(level);}
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
@@ -57,22 +68,39 @@ public final class StarwellSummoning {
         var entries=pending.get(level);if(entries==null)return;
         entries.entrySet().removeIf(row->{
             var floor=row.getKey();var c=Vec3.atBottomCenterOf(floor);long age=level.getGameTime()-row.getValue().start();
-            if(!level.hasChunkAt(floor)||MomoBossPresence.blocked(level,c,null))return true;
+            var entry = row.getValue();
+            if(!level.hasChunkAt(floor)||MomoBossPresence.blocked(level,c,null)){
+                notifyCaller(level, entry, floor, -1);
+                return true;
+            }
             // Vanilla beacon updates its base every 80 ticks. Leave time for the beam before the blast.
-            if(age==90){
+            if(age==PacketStarwellIntro.IMPACT){
                 level.sendParticles(ParticleTypes.EXPLOSION_EMITTER,c.x,c.y+1,c.z,1,0,0,0,0);
                 level.playSound(null,floor,SoundEvents.GENERIC_EXPLODE,SoundSource.HOSTILE,2,0.8f);
                 for(var p:level.getEntitiesOfClass(ServerPlayer.class,new AABB(floor).inflate(12),p->!p.isSpectator()&&p.position().distanceToSqr(c)<=144)){
+                    if (p.getUUID().equals(entry.caller())) continue;
                     var out=new Vec3(p.getX()-c.x,0,p.getZ()-c.z);if(out.lengthSqr()<0.001)out=new Vec3(1,0,0);
                     out=out.normalize().scale(1.3);p.push(out.x,.65,out.z);p.hurtMarked=true;
                 }
             }
-            if(age>=90&&age<110&&age%2==0){double r=1+(age-90)*.6;
-                for(int i=0;i<24;i++){double a=2*Math.PI*i/24;level.sendParticles(ParticleTypes.SONIC_BOOM,c.x+r*Math.cos(a),c.y+.6,c.z+r*Math.sin(a),1,0,0,0,0);}}
-            if(age<110)return false;
-            var boss=ModEntities.KTULU_MOMO.get().create(level);if(boss==null)return true;
-            boss.moveTo(c.x,c.y,c.z,0,0);if(!level.noCollision(boss,boss.getBoundingBox()))return true;
-            if(level.addFreshEntity(boss)){var p=level.getPlayerByUUID(row.getValue().caller());if(p!=null&&!p.isCreative()&&!p.isSpectator())boss.setTarget(p);}
+            if(age>=PacketStarwellIntro.IMPACT&&age<PacketStarwellIntro.REVEAL&&age%2==0){
+                double r=1+(age-PacketStarwellIntro.IMPACT)*.6;
+                for(int i=0;i<24;i++){double a=2*Math.PI*i/24;
+                    double x=Math.cos(a),z=Math.sin(a);
+                    level.sendParticles(ParticleTypes.SONIC_BOOM,c.x+r*x,c.y+.6,c.z+r*z,1,0,0,0,0);
+                    level.sendParticles(ParticleTypes.CLOUD,c.x+r*x,c.y+.15,c.z+r*z,0,x*.16,.03,z*.16,1);
+                }}
+            if(age<PacketStarwellIntro.REVEAL)return false;
+            var boss=ModEntities.KTULU_MOMO.get().create(level);
+            if(boss!=null){
+                boss.moveTo(c.x,c.y,c.z,0,0);
+                boss.beginStarwellIntro(entry.start()+PacketStarwellIntro.END, entry.caller());
+                if(level.noCollision(boss,boss.getBoundingBox())&&level.addFreshEntity(boss)){
+                    notifyCaller(level, entry, floor, boss.getId());
+                    return true;
+                }
+            }
+            notifyCaller(level, entry, floor, -1);
             return true;
         });if(entries.isEmpty())pending.remove(level);
     }
