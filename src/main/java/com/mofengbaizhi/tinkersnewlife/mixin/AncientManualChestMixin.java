@@ -1,27 +1,36 @@
 package com.mofengbaizhi.tinkersnewlife.mixin;
 
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.mofengbaizhi.tinkersnewlife.content.unlock.ChestManualRewards;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-
-/** Award the manual only during unpacking a real structure chest, never from arbitrary loot-table rolls. */
+/** Award the manual after a real structure chest unpacks its loot. */
 @Mixin(RandomizableContainerBlockEntity.class)
 public abstract class AncientManualChestMixin {
-    @Redirect(method = "unpackLootTable", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/storage/loot/LootTable;fill(Lnet/minecraft/world/Container;Lnet/minecraft/world/level/storage/loot/LootParams;J)V"), require = 1)
-    private void tnl$fillAndGrantPage(LootTable table, Container container, LootParams params, long seed) {
-        table.fill(container, params, seed);
-        if (!(container instanceof ChestBlockEntity chest) || params.getLevel().getBlockEntity(chest.getBlockPos()) != chest
-                || !(params.getOptionalParameter(LootContextParams.THIS_ENTITY) instanceof ServerPlayer player)) return;
-        ChestManualRewards.grant(params.getLevel(), chest.getBlockPos(), player, table.getLootTableId(), container);
+    @Shadow protected ResourceLocation lootTable;
+
+    @Inject(method = "unpackLootTable", at = @At("HEAD"))
+    private void tnl$rememberLootTable(Player player, CallbackInfo ci, @Share("manualLoot") LocalRef<ResourceLocation> loot) {
+        if (player instanceof ServerPlayer) loot.set(lootTable);
+    }
+
+    @Inject(method = "unpackLootTable", at = @At("RETURN"))
+    private void tnl$grantPage(Player player, CallbackInfo ci, @Share("manualLoot") LocalRef<ResourceLocation> loot) {
+        ResourceLocation unpacked = loot.get();
+        if (unpacked == null || lootTable != null || !(player instanceof ServerPlayer serverPlayer)
+                || !((Object) this instanceof ChestBlockEntity chest) || !(chest.getLevel() instanceof ServerLevel level)
+                || level.getBlockEntity(chest.getBlockPos()) != chest) return;
+        ChestManualRewards.grant(level, chest.getBlockPos(), serverPlayer, unpacked, chest);
     }
 }
