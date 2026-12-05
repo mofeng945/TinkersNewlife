@@ -162,6 +162,22 @@ public final class ModularStaffRenderer {
         }
     }
 
+    public static Vector3f firstPersonGrip(boolean left) {
+        Vector3f offset = (left ? FIRSTPERSON_LEFTHAND : FIRSTPERSON_RIGHTHAND).translation;
+        return new Vector3f(left ? -offset.x : offset.x, offset.y, offset.z);
+    }
+
+    public static void renderCastParticles(PoseStack pose, boolean left, MultiBufferSource buffers, float ticks) {
+        if (batches.isEmpty()) return;
+        pose.pushPose();
+        try {
+            applyDisplay(pose, left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, left);
+            ModularStaffCrystalEffects.renderCharging(pose.last(), buffers, DEFAULT_PAINT[0].texture, ticks);
+        } finally {
+            pose.popPose();
+        }
+    }
+
     private static void applyDisplay(PoseStack pose, ItemDisplayContext view, boolean left) {
         ItemTransform transform = switch (view) {
             case FIRST_PERSON_LEFT_HAND -> FIRSTPERSON_LEFTHAND;

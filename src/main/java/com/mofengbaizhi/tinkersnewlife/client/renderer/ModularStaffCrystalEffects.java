@@ -13,6 +13,23 @@ final class ModularStaffCrystalEffects {
 
     private ModularStaffCrystalEffects() {}
 
+    static void renderCharging(PoseStack.Pose pose, MultiBufferSource buffers, ResourceLocation atlas, float ticks) {
+        VertexConsumer glow = buffers.getBuffer(RenderType.entityTranslucentEmissive(atlas));
+        int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        for (int i = 0; i < 8; i++) {
+            float life = (ticks / 14F + i / 8F) % 1F;
+            double angle = ticks * .28 + i * 2.399963;
+            float radius = 2.7F - life * 1.55F;
+            float x = (float) Math.cos(angle) * radius;
+            float y = CENTER_Y + (i % 3 - 1) * (1F - life) * 3.2F;
+            float z = (float) Math.sin(angle) * radius;
+            float alpha = (float) Math.sin(life * Math.PI);
+            float size = .18F + .14F * alpha;
+            stroke(glow, pose, x - size, y, x + size, y, z, .045F, alpha, overlay);
+            stroke(glow, pose, x, y - size, x, y + size, z, .045F, alpha, overlay);
+        }
+    }
+
     static void render(PoseStack.Pose pose, MultiBufferSource buffers, ResourceLocation atlas, float phase, int overlay) {
         float clock = phase * BURSTS_PER_LOOP;
         int burst = (int) clock;
