@@ -1,4 +1,7 @@
 {
+  "entity.tinkersnewlife.living_furnace": "Seared Alchemical Furnace",
+  "spell.tinkersnewlife.living_furnace": "Alchemical Living Furnace",
+  "spell.tinkersnewlife.living_furnace.unavailable": "The furnace cannot be summoned here or has not loaded yet.",
   "school.tinkersnewlife.artifice": "Tinkering",
   "attribute.tinkersnewlife.artifice_spell_power": "Tinkering Spell Power",
   "attribute.tinkersnewlife.artifice_magic_resist": "Tinkering Magic Resistance",

@@ -80,6 +80,8 @@ public class ClientEventHandler {
                         return Math.floorMod(phase, 8) / 10.0F;
                     });
             MenuScreens.register(ModMenus.BAG_CONTAINER.get(), BagScreen::new);
+        MenuScreens.register(ModMenus.LIVING_FURNACE.get(),
+                com.mofengbaizhi.tinkersnewlife.client.screen.LivingFurnaceScreen::new);
         MenuScreens.register(ModMenus.QUANTUM_VAULT.get(), com.mofengbaizhi.tinkersnewlife.client.screen.QuantumVaultScreen::new);
             // ✅ 注册噤默手套 GUI
             MenuScreens.register(ModMenus.SILENT_GLOVE_CONTAINER.get(), SilentGloveScreen::new);
@@ -145,6 +147,8 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(com.mofengbaizhi.tinkersnewlife.content.ModEntities.LIVING_FURNACE.get(),
+                com.mofengbaizhi.tinkersnewlife.client.renderer.LivingFurnaceRenderer::new);
         // 呪蔵：笼子里那团会转的能量（方块模型只画笼子，能量走 BER）
         event.registerBlockEntityRenderer(
                 com.mofengbaizhi.tinkersnewlife.content.ModBlockEntities.CURSE_VAULT.get(),

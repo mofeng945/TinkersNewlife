@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "tinkersnewlife.refmap.json",
   "mixins": [
+    "LivingFurnaceScrollForgeMixin",
+    "LivingFurnaceScrollMaterialMixin",
     "DimensionalHuntDamageSourceMixin",
     "DimensionalHuntArrowMixin",
     "DimensionalHuntWitherMixin",

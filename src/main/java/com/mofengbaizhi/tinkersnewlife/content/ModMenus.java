@@ -33,6 +33,10 @@ public class ModMenus {
             MENUS.register("momo_menu",
                     () -> IForgeMenuType.create(com.mofengbaizhi.tinkersnewlife.content.menu.MomoMenu::new));
 
+    public static final RegistryObject<MenuType<com.mofengbaizhi.tinkersnewlife.content.menu.LivingFurnaceMenu>> LIVING_FURNACE =
+            MENUS.register("living_furnace", () -> IForgeMenuType.create(
+                    com.mofengbaizhi.tinkersnewlife.content.menu.LivingFurnaceMenu::new));
+
     public static final RegistryObject<MenuType<BagContainer>> BAG_CONTAINER =
             MENUS.register("bag_container",
                     () -> IForgeMenuType.create((windowId, inv, data) -> {

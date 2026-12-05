@@ -27,7 +27,12 @@ public final class ArtificeSchool {
     public static final RegistryObject<Attribute> SPELL_POWER = registerAttribute("artifice_spell_power");
     public static final RegistryObject<Attribute> MAGIC_RESIST = registerAttribute("artifice_magic_resist");
 
+    private static final DeferredRegister<io.redspace.ironsspellbooks.api.spells.AbstractSpell> SPELLS =
+            DeferredRegister.create(io.redspace.ironsspellbooks.api.registry.SpellRegistry.SPELL_REGISTRY_KEY,
+                    TinkersNewlife.MOD_ID);
+
     static {
+        SPELLS.register("living_furnace", LivingFurnaceSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 TagKey.create(Registries.ITEM, new ResourceLocation(TinkersNewlife.MOD_ID, "artifice_focus")),
@@ -46,6 +51,7 @@ public final class ArtificeSchool {
     public static void register(IEventBus bus) {
         ATTRIBUTES.register(bus);
         SCHOOLS.register(bus);
+        SPELLS.register(bus);
         bus.addListener(ArtificeSchool::addAttributes);
     }
 

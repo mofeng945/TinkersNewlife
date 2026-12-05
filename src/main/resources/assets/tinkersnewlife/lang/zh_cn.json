@@ -1,4 +1,7 @@
 {
+  "entity.tinkersnewlife.living_furnace": "焦黑炼金活炉",
+  "spell.tinkersnewlife.living_furnace": "炼金活炉",
+  "spell.tinkersnewlife.living_furnace.unavailable": "活炉无法在此处召唤，或尚未载入。",
   "school.tinkersnewlife.artifice": "匠艺",
   "attribute.tinkersnewlife.artifice_spell_power": "匠艺法强",
   "attribute.tinkersnewlife.artifice_magic_resist": "匠艺抗性",
