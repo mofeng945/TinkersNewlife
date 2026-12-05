@@ -25,15 +25,16 @@ public final class MomoHeldItemLayer extends BlockAndItemGeoLayer<KtuluMomo> {
     protected ItemStack getStackForBone(GeoBone bone, KtuluMomo momo) {
         if (MomoGeoModel.GHOST_PASS) return null;
         double age = StarwellIntro.bossAge(momo, 0);
-        if (age >= StarwellIntro.WEAPON_DRAW) {
-            if ("rightArm".equals(bone.getName())) {
+        if (age >= 0) {
+            if ("rightArm".equals(bone.getName()) && age >= StarwellIntro.RIGHT_DRAW) {
                 if (introStarfall == null) introStarfall = new ItemStack(ModItems.STARFALL_LAMENT.get());
                 return introStarfall;
             }
-            if ("leftArm".equals(bone.getName())) {
+            if ("leftArm".equals(bone.getName()) && age >= StarwellIntro.LEFT_DRAW) {
                 if (introOrder == null) introOrder = new ItemStack(ModItems.AEONIAN_ORDER.get());
                 return introOrder;
             }
+            return null;
         }
         if (!"rightArm".equals(bone.getName())) return null;
         ItemStack stack = momo.getMainHandItem();
@@ -55,8 +56,9 @@ public final class MomoHeldItemLayer extends BlockAndItemGeoLayer<KtuluMomo> {
             pose.translate(0, -0.625, 0);
             pose.mulPose(Axis.XP.rotationDegrees(-90));
             double age = StarwellIntro.bossAge(momo, partialTick);
-            if (age >= StarwellIntro.WEAPON_DRAW && age < StarwellIntro.WEAPON_DRAW + 5) {
-                float scale = (float) Mth.clamp((age - StarwellIntro.WEAPON_DRAW) / 5, .08, 1);
+            int draw = "leftArm".equals(bone.getName()) ? StarwellIntro.LEFT_DRAW : StarwellIntro.RIGHT_DRAW;
+            if (age >= draw && age < draw + 5) {
+                float scale = (float) Mth.clamp((age - draw) / 5, .08, 1);
                 pose.scale(scale, scale, scale);
             }
             super.renderStackForBone(pose, bone, stack, momo, buffers, partialTick, light, overlay);

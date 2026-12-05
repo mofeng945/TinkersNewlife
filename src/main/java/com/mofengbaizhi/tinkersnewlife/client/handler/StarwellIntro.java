@@ -34,12 +34,15 @@ public final class StarwellIntro {
     private static final int BARS_IN = 14;
     static final int GATE_OPEN = 98;
     public static final int STEP_END = 130;
-    public static final int WEAPON_DRAW = 163;
-    public static final int POSE_END = 194;
+    public static final int RIGHT_DRAW = 160;
+    public static final int LEFT_DRAW = 189;
+    public static final int POSE_END = 210;
+    static final double ENTRY_DISTANCE = 2.3;
     private static final int SIDE = 145;
-    private static final int FACE = 176;
-    private static final int WIDE = 198;
-    private static final int BARS_OUT = 242;
+    private static final int LEFT_SIDE = 174;
+    private static final int FACE = 204;
+    private static final int WIDE = 226;
+    private static final int BARS_OUT = 270;
     private static final float[] BEAM_COLOR = {.42F, .67F, 1F};
     private static Scene scene;
 
@@ -135,8 +138,11 @@ public final class StarwellIntro {
             target = center.add(0, height * .69, 0);
             eye = orbit(target, facing + Math.toRadians(174 - 30 * ease((age - PacketStarwellIntro.REVEAL) / (SIDE - PacketStarwellIntro.REVEAL))), 3.7, .42);
         } else if (age < FACE) {
-            target = center.add(0, height * .66, 0);
-            eye = orbit(target, facing + Math.toRadians(105 - 30 * ease((age - SIDE) / (FACE - SIDE))), 3.2, .18);
+            boolean right = age < LEFT_SIDE;
+            double progress = right ? (age - SIDE) / (LEFT_SIDE - SIDE) : (age - LEFT_SIDE) / (FACE - LEFT_SIDE);
+            target = center.add(-Math.cos(facing) * (right ? .26 : -.26), height * .66,
+                    -Math.sin(facing) * (right ? .26 : -.26));
+            eye = orbit(target, facing + Math.toRadians((right ? 1 : -1) * (105 - 30 * ease(progress))), 3.45, .18);
         } else if (age < WIDE) {
             target = center.add(0, height * .84, 0);
             eye = orbit(target, facing, 2.35 - .28 * ease((age - FACE) / (WIDE - FACE)), .15);
@@ -244,9 +250,13 @@ public final class StarwellIntro {
     }
 
     public static Vec3 entryOffset(KtuluMomo boss, double age) {
-        double distance = -1.75 * (1 - ease((age - PacketStarwellIntro.REVEAL) / (STEP_END - PacketStarwellIntro.REVEAL)));
+        double distance = entryDistance(age);
         double yaw = Math.toRadians(boss.getYRot());
         return new Vec3(-Math.sin(yaw) * distance, 0, Math.cos(yaw) * distance);
+    }
+
+    static double entryDistance(double age) {
+        return -ENTRY_DISTANCE * (1 - ease((age - PacketStarwellIntro.REVEAL) / (STEP_END - PacketStarwellIntro.REVEAL)));
     }
 
     public static int bossLight(KtuluMomo boss, int packedLight) {

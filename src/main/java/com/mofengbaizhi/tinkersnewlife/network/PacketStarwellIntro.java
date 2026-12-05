@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 public record PacketStarwellIntro(BlockPos altar, long start, int bossId) {
     public static final int IMPACT = 90;
     public static final int REVEAL = 110;
-    public static final int END = 256;
+    public static final int END = 284;
 
     public PacketStarwellIntro(FriendlyByteBuf buf) {
         this(buf.readBlockPos(), buf.readLong(), buf.readVarInt());

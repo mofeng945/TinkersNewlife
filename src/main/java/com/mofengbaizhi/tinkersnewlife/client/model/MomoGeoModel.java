@@ -101,12 +101,17 @@ public class MomoGeoModel extends GeoModel<KtuluMomo> {
         if (age < PacketStarwellIntro.REVEAL || age >= StarwellIntro.POSE_END) return;
         double step = Mth.clamp((age - PacketStarwellIntro.REVEAL) / (StarwellIntro.STEP_END - PacketStarwellIntro.REVEAL), 0, 1);
         float stride = (float) (Math.sin(step * Math.PI * 4) * Math.sin(step * Math.PI));
-        float reach = (float) (smoothstep(Mth.clamp((age - 143) / 18, 0, 1))
-                * smoothstep(Mth.clamp((StarwellIntro.POSE_END - age) / 22, 0, 1)));
-        poseBone("rightLeg2", 0.6F * stride, 0);
-        poseBone("leftLeg2", -0.6F * stride, 0);
-        poseBone("rightArm2", -0.36F * stride - .18F * reach, 1.16F * reach);
-        poseBone("leftArm2", 0.36F * stride - .18F * reach, -1.16F * reach);
+        float right = reach(age, StarwellIntro.RIGHT_DRAW);
+        float left = reach(age, StarwellIntro.LEFT_DRAW);
+        poseBone("rightLeg2", .90F * stride, 0);
+        poseBone("leftLeg2", -.90F * stride, 0);
+        poseBone("rightArm2", -.46F * stride - .18F * right, 1.16F * right);
+        poseBone("leftArm2", .46F * stride - .18F * left, -1.16F * left);
+    }
+
+    private static float reach(double age, int draw) {
+        return (float) (smoothstep(Mth.clamp((age - draw + 13) / 13, 0, 1))
+                * smoothstep(Mth.clamp((draw + 17 - age) / 14, 0, 1)));
     }
 
     private static double smoothstep(double t) {
