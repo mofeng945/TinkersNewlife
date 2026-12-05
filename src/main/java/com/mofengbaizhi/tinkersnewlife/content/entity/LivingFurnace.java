@@ -90,17 +90,19 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private static final EntityDataAccessor<CompoundTag> VIEW =
             SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.COMPOUND_TAG);
 
-    public final SimpleContainer input = new SimpleContainer(1);
+    public static final int INPUT_SLOTS = 21;
+    public final SimpleContainer input = new SimpleContainer(INPUT_SLOTS);
+    private int meltingSlot;
     private final List<FluidStack> fluids = new ArrayList<>();
     private int rank = 1;
-    private int progress;
-    private int required;
-    private int requiredTemperature;
-    private IMeltingRecipe heatingRecipe;
+    private final int[] progress = new int[INPUT_SLOTS];
+    private final int[] required = new int[INPUT_SLOTS];
+    private final int[] requiredTemperature = new int[INPUT_SLOTS];
+    private final IMeltingRecipe[] heatingRecipe = new IMeltingRecipe[INPUT_SLOTS];
+    private final ItemStack[] heatingInput = new ItemStack[INPUT_SLOTS];
 
     public LivingFurnace(EntityType<? extends LivingFurnace> type, Level level) {
         super(type, level);
-        input.addListener(container -> resetHeating());
     }
 
     public static AttributeSupplier.Builder attributes() {
@@ -123,7 +125,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     }
 
     @Override public boolean removeWhenFarAway(double distance) { return false; }
-    @Override public ItemStack getStack() { return input.getItem(0); }
+    @Override public ItemStack getStack() { return input.getItem(meltingSlot); }
     @Override public IOreRate getOreRate() { return (type, amount) -> amount; }
 
     private CompoundTag state() {
@@ -154,7 +156,9 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.put("Furnace", state());
-        tag.put("Input", getStack().save(new CompoundTag()));
+        var slots = net.minecraft.core.NonNullList.withSize(INPUT_SLOTS, ItemStack.EMPTY);
+        for (int slot = 0; slot < INPUT_SLOTS; slot++) slots.set(slot, input.getItem(slot));
+        net.minecraft.world.ContainerHelper.saveAllItems(tag, slots);
         tag.putBoolean("Sitting", isSitting());
         if (isDeparting()) tag.putLong("Departure", departure());
     }
@@ -162,7 +166,12 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         restore(tag.getCompound("Furnace"));
-        input.setItem(0, ItemStack.of(tag.getCompound("Input")));
+        if (tag.contains("Items")) {
+            var slots = net.minecraft.core.NonNullList.withSize(INPUT_SLOTS, ItemStack.EMPTY);
+            net.minecraft.world.ContainerHelper.loadAllItems(tag, slots);
+            for (int slot = 0; slot < INPUT_SLOTS; slot++) input.setItem(slot, slots.get(slot));
+        }
+        else input.setItem(0, ItemStack.of(tag.getCompound("Input")));
         entityData.set(SITTING, tag.getBoolean("Sitting"));
         if (tag.contains("Departure")) entityData.set(DEPARTURE, tag.getLong("Departure"));
     }
@@ -221,8 +230,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
                         && owner.getUUID().equals(furnace.ownerId())) {
                     data.put(STORED, furnace.state());
                     data.remove(ACTIVE);
-                    ItemStack remaining = furnace.input.removeItemNoUpdate(0);
-                    if (!remaining.isEmpty()) ItemHandlerHelper.giveItemToPlayer(owner, remaining);
+                    for (ItemStack remaining : furnace.input.removeAllItems()) ItemHandlerHelper.giveItemToPlayer(owner, remaining);
                     furnace.entityData.set(DEPARTURE, world.getGameTime());
                     furnace.getNavigation().stop();
                     furnace.entityData.set(POUR_VIEW, new CompoundTag());
@@ -401,10 +409,14 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             if (owner != null) {
                 CompoundTag data = ownerData(owner);
                 CompoundTag active = data.getCompound(ACTIVE);
-                if (active.hasUUID("Id") && getUUID().equals(active.getUUID("Id"))) data.remove(ACTIVE);
+                if (active.hasUUID("Id") && getUUID().equals(active.getUUID("Id"))) {
+                    data.remove(ACTIVE);
+                    if (com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader.isIronSpells()) {
+                        com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LivingFurnaceSpell.startCooldown(owner);
+                    }
+                }
             }
-            ItemStack remaining = input.removeItemNoUpdate(0);
-            if (!remaining.isEmpty()) spawnAtLocation(remaining);
+            for (ItemStack remaining : input.removeAllItems()) spawnAtLocation(remaining);
         }
         super.die(source);
     }
@@ -450,50 +462,58 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             remember(owner);
         }
         tickIdle(now);
-        if (tickCount % 16 == 0) melt();
+        if (tickCount % 16 == 0) {
+            for (meltingSlot = 0; meltingSlot < INPUT_SLOTS; meltingSlot++) melt(meltingSlot);
+            meltingSlot = 0;
+        }
     }
 
-    private void melt() {
-        if (getStack().isEmpty()) { resetHeating(); heatingRecipe = null; return; }
+    private void melt(int slot) {
+        ItemStack current = getStack();
+        if (heatingInput[slot] == null || !ItemStack.isSameItemSameTags(current, heatingInput[slot])) {
+            resetHeating(slot);
+            heatingInput[slot] = current.copyWithCount(1);
+        }
+        if (getStack().isEmpty()) { resetHeating(slot); heatingRecipe[slot] = null; return; }
         IMeltingRecipe recipe = level().getRecipeManager()
                 .getRecipeFor(TinkerRecipeTypes.MELTING.get(), this, level()).orElse(null);
-        if (recipe != heatingRecipe) { progress = 0; heatingRecipe = recipe; }
+        if (recipe != heatingRecipe[slot]) { progress[slot] = 0; heatingRecipe[slot] = recipe; }
         if (recipe == null) {
-            resetHeating();
+            resetHeating(slot);
             return;
         }
-        required = Math.max(1, recipe.getTime(this));
-        requiredTemperature = recipe.getTemperature(this);
-        if (requiredTemperature > TEMPERATURE[rank - 1]) {
-            progress = 0;
+        required[slot] = Math.max(1, recipe.getTime(this));
+        requiredTemperature[slot] = recipe.getTemperature(this);
+        if (requiredTemperature[slot] > TEMPERATURE[rank - 1]) {
+            progress[slot] = 0;
             return;
         }
-        if (progress < required && ++progress < required) return;
+        if (progress[slot] < required[slot] && ++progress[slot] < required[slot]) return;
         FluidStack output = recipe.getOutput(this);
         int occupied = fluids.stream().mapToInt(FluidStack::getAmount).sum();
         if (output.isEmpty() || output.getAmount() > CAPACITY[rank - 1] - occupied) return;
         for (FluidStack fluid : fluids) {
             if (fluid.isFluidEqual(output)) {
                 fluid.grow(output.getAmount());
-                finishMelting();
+                finishMelting(slot);
                 return;
             }
         }
         fluids.add(output.copy());
-        finishMelting();
+        finishMelting(slot);
     }
 
-    private void finishMelting() {
-        input.removeItem(0, 1);
-        progress = 0;
+    private void finishMelting(int slot) {
+        input.removeItem(slot, 1);
+        progress[slot] = 0;
         sync();
     }
 
-    private void resetHeating() { progress = required = requiredTemperature = 0; }
+    private void resetHeating(int slot) { progress[slot] = required[slot] = requiredTemperature[slot] = 0; }
 
-    public int meltingProgress() { return progress; }
-    public int meltingRequired() { return required; }
-    public int meltingTemperature() { return requiredTemperature; }
+    public int meltingProgress(int slot) { return progress[slot]; }
+    public int meltingRequired(int slot) { return required[slot]; }
+    public int meltingTemperature(int slot) { return requiredTemperature[slot]; }
 
     public FluidStack bottom() { return fluids.isEmpty() ? FluidStack.EMPTY : fluids.get(0).copy(); }
 

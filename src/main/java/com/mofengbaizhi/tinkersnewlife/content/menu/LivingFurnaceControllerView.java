@@ -32,10 +32,13 @@ final class LivingFurnaceControllerView extends SmelteryBlockEntity {
                 .setValue(ControllerBlock.IN_STRUCTURE, true));
         this.furnace = furnace;
         setLevel(level);
-        var inventory = level.isClientSide || furnace == null ? new SimpleContainer(1) : furnace.input;
+        var inventory = level.isClientSide || furnace == null ? new SimpleContainer(LivingFurnace.INPUT_SLOTS) : furnace.input;
         input = LazyOptional.of(() -> new InvWrapper(inventory));
-        getMeltingInventory().resize(1, stack -> {});
+        getMeltingInventory().resize(LivingFurnace.INPUT_SLOTS, stack -> {});
         refreshTank();
+        displayFuel.set(0, 1000);
+        displayFuel.set(1, 1000);
+        displayFuel.set(2, furnace == null ? 1000 : LivingFurnace.temperature(furnace.view()));
     }
 
     @Override
@@ -78,13 +81,24 @@ final class LivingFurnaceControllerView extends SmelteryBlockEntity {
 
     void refreshHeat() {
         if (furnace == null) return;
-        var module = getMeltingInventory().getModule(0);
-        module.set(0, furnace.meltingProgress());
-        module.set(1, furnace.meltingRequired());
-        module.set(2, furnace.meltingTemperature());
-        CompoundTag fuel = new CompoundTag();
-        fuel.putInt("temperature", LivingFurnace.temperature(furnace.view()));
-        getFuelModule().readFromTag(fuel);
+        for (int slot = 0; slot < LivingFurnace.INPUT_SLOTS; slot++) {
+            var module = getMeltingInventory().getModule(slot);
+            module.set(0, furnace.meltingProgress(slot));
+            module.set(1, furnace.meltingRequired(slot));
+            module.set(2, furnace.meltingTemperature(slot));
+        }
+    }
+
+    private final slimeknights.tconstruct.smeltery.block.entity.module.MultitankFuelModule displayFuel =
+            new slimeknights.tconstruct.smeltery.block.entity.module.MultitankFuelModule(this, java.util.List::of) {
+        @Override public FuelInfo getFuelInfo() {
+            return FuelInfo.of(new FluidStack(net.minecraft.world.level.material.Fluids.LAVA, 1000),
+                    1000, getTemperature());
+        }
+    };
+
+    @Override public slimeknights.tconstruct.smeltery.block.entity.module.MultitankFuelModule getFuelModule() {
+        return displayFuel;
     }
 
     void closeView() {

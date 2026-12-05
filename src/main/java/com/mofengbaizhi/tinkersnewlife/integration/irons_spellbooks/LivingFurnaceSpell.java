@@ -70,15 +70,25 @@ public final class LivingFurnaceSpell extends AbstractSpell {
                 && super.checkPreCastConditions(level, rank, caster, data);
     }
 
+    @Override public boolean attemptInitiateCast(net.minecraft.world.item.ItemStack stack, int rank, Level level,
+                                                 Player player, CastSource source, boolean triggerCooldown, String slot) {
+        MagicData data = MagicData.getPlayerMagicData(player);
+        if (data.isCasting() && getSpellId().equals(data.getCastingSpellId())) return false;
+        return super.attemptInitiateCast(stack, rank, level, player, source, triggerCooldown, slot);
+    }
+
+    public static void startCooldown(ServerPlayer player) {
+        var spell = io.redspace.ironsspellbooks.api.registry.SpellRegistry.getSpell(ID);
+        MagicData.getPlayerMagicData(player).getPlayerCooldowns().addCooldown(spell, RECALL_COOLDOWN);
+        PacketDistributor.sendToPlayer(player, new SyncCooldownPacket(spell.getSpellId(), RECALL_COOLDOWN));
+    }
+
     @Override public void onCast(Level level, int rank, LivingEntity caster, CastSource source, MagicData data) {
         if (caster instanceof ServerPlayer player) {
             switch (LivingFurnace.toggle(player, rank)) {
                 case FAILED -> player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                         "spell.tinkersnewlife.living_furnace.unavailable"), true);
-                case RECALLED -> {
-                    data.getPlayerCooldowns().addCooldown(this, RECALL_COOLDOWN);
-                    PacketDistributor.sendToPlayer(player, new SyncCooldownPacket(getSpellId(), RECALL_COOLDOWN));
-                }
+                case RECALLED -> startCooldown(player);
                 case SUMMONED -> { }
             }
         }

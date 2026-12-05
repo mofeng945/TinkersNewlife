@@ -220,7 +220,7 @@ public final class FluidSearch {
     public static boolean isHeatingStructureScreen(Object screen) {
         if (screen == null) return false;
         // 用 contains 而不是 equals ✓ —— 万一匠魂那边有子类/包装类也不会误判 ✗
-        return screen.getClass().getName().contains("HeatingStructureScreen");
+        return screen instanceof slimeknights.tconstruct.smeltery.client.screen.HeatingStructureScreen;
     }
 
     /** 一条词：{@code exclude} ＝ 前置 `-` ✓；{@code kind} 决定匹配哪一列 ✓ */

@@ -42,7 +42,7 @@ public final class LivingFurnaceMenu extends HeatingStructureContainerMenu {
     }
 
     @Override public boolean clickMenuButton(Player player, int button) {
-        return stillValid(player) && super.clickMenuButton(player, button);
+        return button != 1 && button != 2 && stillValid(player) && super.clickMenuButton(player, button);
     }
 
     @Override public void removed(Player player) {

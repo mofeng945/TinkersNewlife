@@ -39,6 +39,7 @@ final class LivingFurnaceGaugeLayer extends GeoRenderLayer<LivingFurnace> {
         PoseStack pose = gaugePose;
         gaugePose = null;
         if (pose == null) return;
+        pose.translate(-WALL / 16F, BASE / 16F, -WALL / 16F);
         var view = furnace.view();
         var fluids = view.getList("Fluids", 10);
         int capacity = LivingFurnace.capacity(view);
@@ -46,10 +47,10 @@ final class LivingFurnaceGaugeLayer extends GeoRenderLayer<LivingFurnace> {
         for (int i = 0; i < fluids.size() && total < capacity; i++) {
             FluidStack fluid = FluidStack.loadFluidStackFromNBT(fluids.getCompound(i));
             if (fluid.isEmpty()) continue;
-            float bottom = BASE + HEIGHT * total / capacity;
+            float bottom = HEIGHT * total / capacity;
             total += Math.min(fluid.getAmount(), capacity - total);
-            float top = Math.max(bottom + .015F, BASE + HEIGHT * total / capacity);
-            var layer = FluidCuboid.builder().from(-WALL, bottom, -WALL).to(WALL, top, WALL)
+            float top = Math.max(bottom + .015F, HEIGHT * total / capacity);
+            var layer = FluidCuboid.builder().from(0, bottom, 0).to(WALL * 2, top, WALL * 2)
                     .face(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP).build();
             FluidRenderer.renderScaledCuboid(pose, buffers, layer, fluid, 0F, fluid.getAmount(), light, false);
         }
