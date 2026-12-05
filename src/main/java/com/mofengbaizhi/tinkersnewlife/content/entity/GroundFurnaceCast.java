@@ -14,6 +14,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fluids.FluidStack;
@@ -28,6 +29,7 @@ import java.util.ArrayList;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
 public final class GroundFurnaceCast {
+    public static final String DISPLAY = "tnl_ground_cast_display";
     private static final String CAST = "tnl_ground_cast";
 
     private GroundFurnaceCast() {}
@@ -57,7 +59,7 @@ public final class GroundFurnaceCast {
             tag.putUUID("Owner", player.getUUID());
             tag.put("Cast", held.copyWithCount(1).save(new CompoundTag()));
             stand.getPersistentData().put(CAST, tag);
-            stand.setItemSlot(EquipmentSlot.MAINHAND, held.copyWithCount(1));
+            updateDisplay(stand, tag);
             if (!world.addFreshEntity(stand)) return;
             held.shrink(1);
         }
@@ -154,9 +156,33 @@ public final class GroundFurnaceCast {
         tag.put("Output", recipe.output().save(new CompoundTag()));
         tag.putBoolean("Consumed", recipe.consumed());
         tag.putLong("Ready", furnace.level().getGameTime() + recipe.cooling());
-        if (recipe.consumed()) stand.setItemSlot(EquipmentSlot.MAINHAND, recipe.output().copy());
+        tag.putLong("Started", furnace.level().getGameTime());
+        tag.put("Fluid", fluid.copy().writeToNBT(new CompoundTag()));
+        updateDisplay(stand, tag);
         furnace.drainBottom(recipe.amount());
         return true;
+    }
+
+    @SubscribeEvent
+    public static void updateLegacyDisplay(LivingEvent.LivingTickEvent event) {
+        if (event.getEntity() instanceof ArmorStand stand && !stand.level().isClientSide
+                && stand.getPersistentData().contains(CAST)) {
+            ItemStack held = stand.getMainHandItem();
+            if (!held.hasTag() || !held.getTag().contains(DISPLAY)) {
+                updateDisplay(stand, stand.getPersistentData().getCompound(CAST));
+            }
+        }
+    }
+
+    private static void updateDisplay(ArmorStand stand, CompoundTag data) {
+        ItemStack carrier = ItemStack.of(data.getCompound("Cast"));
+        if (carrier.isEmpty()) return;
+        CompoundTag display = new CompoundTag();
+        for (String key : new String[] {"Output", "Started", "Ready", "Fluid"}) {
+            if (data.contains(key)) display.put(key, data.get(key).copy());
+        }
+        carrier.getOrCreateTag().put(DISPLAY, display);
+        stand.setItemSlot(EquipmentSlot.MAINHAND, carrier);
     }
 
     private static boolean visible(LivingFurnace furnace, ArmorStand stand) {
