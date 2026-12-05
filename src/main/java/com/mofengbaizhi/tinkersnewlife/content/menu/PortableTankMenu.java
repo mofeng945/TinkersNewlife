@@ -23,6 +23,19 @@ public final class PortableTankMenu extends HeatingStructureContainerMenu {
     private static final String KEY = "tnl_portable_tank";
     private final TankView view;
 
+    public static void deposit(ServerPlayer player, int capacity, Iterable<FluidStack> fluids) {
+        TankView destination = player.containerMenu instanceof PortableTankMenu menu
+                ? menu.view : new TankView(player, capacity);
+        capacity = Math.min(capacity, destination.capacity);
+        for (FluidStack fluid : fluids) {
+            int available = capacity - destination.getTank().getContained();
+            if (available <= 0) break;
+            FluidStack portion = fluid.copy();
+            portion.setAmount(Math.min(available, portion.getAmount()));
+            destination.getTank().fill(portion, net.minecraftforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+        }
+    }
+
     public static void open(ServerPlayer player, int capacity) {
         NetworkHooks.openScreen(player, new SimpleMenuProvider(
                 (id, inventory, ignored) -> new PortableTankMenu(id, inventory, new TankView(player, capacity)),

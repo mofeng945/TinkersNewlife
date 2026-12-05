@@ -1,6 +1,8 @@
 package com.mofengbaizhi.tinkersnewlife.mixin;
 
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LivingFurnaceSpell;
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.MeltingHellSpell;
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.PortableTankSpell;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
@@ -31,21 +33,28 @@ abstract class LivingFurnaceScrollForgeMixin extends AbstractContainerMenu {
 
     @Inject(method = "setupResultSlot", at = @At("HEAD"), cancellable = true)
     private void tnl$writeFurnaceScroll(AbstractSpell spell, CallbackInfo ci) {
-        boolean portable = spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.PortableTankSpell;
-        if (!(spell instanceof LivingFurnaceSpell) && !portable) return;
+        if (!(spell instanceof LivingFurnaceSpell || spell instanceof PortableTankSpell || spell instanceof MeltingHellSpell)) return;
         ItemStack output = ItemStack.EMPTY;
         if (spell.allowCrafting() && isItem(getBlankScrollSlot().getItem(), "silky_cloth")
                 && isItem(getFocusSlot().getItem(), "seared_brick")
                 && getInkSlot().getItem().getItem() instanceof InkItem ink
-                && (portable ? ink.getRarity() == SpellRarity.RARE : ink.getRarity() != SpellRarity.COMMON)) {
+                && validInk(spell, ink.getRarity())) {
             output = new ItemStack(ItemRegistry.SCROLL.get());
-            ISpellContainer.createScrollContainer(spell, portable ? 1 : spell.getMinLevelForRarity(ink.getRarity()), output);
+            ISpellContainer.createScrollContainer(spell,
+                    spell instanceof PortableTankSpell ? 1 : spell.getMinLevelForRarity(ink.getRarity()), output);
         }
         if (!ItemStack.matches(output, getResultSlot().getItem())) {
             getResultSlot().set(output);
             broadcastChanges();
         }
         ci.cancel();
+    }
+
+    private static boolean validInk(AbstractSpell spell, SpellRarity rarity) {
+        if (spell instanceof PortableTankSpell) return rarity == SpellRarity.RARE;
+        if (spell instanceof MeltingHellSpell) return rarity == SpellRarity.RARE
+                || rarity == SpellRarity.EPIC || rarity == SpellRarity.LEGENDARY;
+        return rarity != SpellRarity.COMMON;
     }
 
     private static boolean isItem(ItemStack stack, String path) {

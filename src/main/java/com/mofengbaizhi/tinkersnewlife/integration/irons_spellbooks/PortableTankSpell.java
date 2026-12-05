@@ -30,7 +30,7 @@ public final class PortableTankSpell extends AbstractSpell {
     @Override public CastType getCastType() { return CastType.LONG; }
     @Override public SpellRarity getRarity(int rank) { return SpellRarity.RARE; }
 
-    private int capacity(LivingEntity caster) {
+    int capacity(LivingEntity caster) {
         double multiplier = getEntityPowerMultiplier(caster);
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE,
                 Math.round(10000D * (Double.isFinite(multiplier) ? multiplier : 1D))));

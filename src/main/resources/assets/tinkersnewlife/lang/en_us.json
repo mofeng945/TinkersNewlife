@@ -1,4 +1,6 @@
 {
+  "spell.tinkersnewlife.melting_hell": "Melting Hell",
+  "spell.tinkersnewlife.melting_hell.guide": "Aim at a creature or block to open a smelting domain. Movement, flight, and swim speeds fall to 1%. Every half second the domain deals Tinkering damage that bypasses armor and damage cooldown. Health lost and smeltable drops become fluids. When the domain ends, the fluids go into your Portable Tank and any excess is discarded.",
   "spell.tinkersnewlife.portable_tank": "Portable Tank",
   "spell.tinkersnewlife.portable_tank.guide": "Open your personal tank to store, search, and transfer fluids. Capacity scales with spell power. Stored fluids persist between casts.",
   "spell.tinkersnewlife.portable_tank.capacity": "Fluid capacity %s",

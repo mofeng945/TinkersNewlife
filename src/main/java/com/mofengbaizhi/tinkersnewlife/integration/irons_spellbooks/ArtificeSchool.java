@@ -34,6 +34,7 @@ public final class ArtificeSchool {
     static {
         SPELLS.register("living_furnace", LivingFurnaceSpell::new);
         SPELLS.register("portable_tank", PortableTankSpell::new);
+        SPELLS.register("melting_hell", MeltingHellSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 TagKey.create(Registries.ITEM, new ResourceLocation(TinkersNewlife.MOD_ID, "artifice_focus")),
@@ -55,6 +56,8 @@ public final class ArtificeSchool {
         SPELLS.register(bus);
         bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, ArtificeSchool::orderScrolls);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LivingFurnaceSpell::suppressAutomaticCooldown);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::tick);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::logout);
         bus.addListener(ArtificeSchool::addAttributes);
     }
 

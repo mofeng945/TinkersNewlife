@@ -577,6 +577,10 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.PacketPortableTank::encode,
                 com.mofengbaizhi.tinkersnewlife.network.PacketPortableTank::new,
                 com.mofengbaizhi.tinkersnewlife.network.PacketPortableTank::handle);
+        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell.class,
+                com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::encode,
+                com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::new,
+                com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 
