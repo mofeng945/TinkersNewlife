@@ -16,7 +16,8 @@ final class LivingFurnaceGaugeLayer extends GeoRenderLayer<LivingFurnace> {
     // Interior of the material_gauge cube, in the model's 16-units-per-block coordinates.
     private static final float BASE = 12.88F;
     private static final float HEIGHT = 7.85F;
-    private static final float WALL = 7.82F;
+    private static final float WALL = 7.45F;
+    private PoseStack gaugePose;
 
     LivingFurnaceGaugeLayer(LivingFurnaceRenderer renderer) {
         super(renderer);
@@ -27,6 +28,17 @@ final class LivingFurnaceGaugeLayer extends GeoRenderLayer<LivingFurnace> {
                               MultiBufferSource buffers, VertexConsumer vertices, float partial,
                               int light, int overlay) {
         if (!"material_gauge".equals(bone.getName())) return;
+        gaugePose = new PoseStack();
+        gaugePose.last().pose().set(pose.last().pose());
+        gaugePose.last().normal().set(pose.last().normal());
+    }
+
+    void reset() { gaugePose = null; }
+
+    void draw(LivingFurnace furnace, MultiBufferSource buffers, int light) {
+        PoseStack pose = gaugePose;
+        gaugePose = null;
+        if (pose == null) return;
         var view = furnace.view();
         var fluids = view.getList("Fluids", 10);
         int capacity = LivingFurnace.capacity(view);

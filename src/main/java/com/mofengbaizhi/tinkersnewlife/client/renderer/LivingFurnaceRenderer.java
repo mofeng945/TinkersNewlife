@@ -21,13 +21,15 @@ public final class LivingFurnaceRenderer extends GeoEntityRenderer<LivingFurnace
     private static final ResourceLocation TEXTURE = new ResourceLocation("tinkersnewlife", "textures/entity/living_furnace.png");
     private static final ResourceLocation ANIMATION = new ResourceLocation("tinkersnewlife", "animations/living_furnace.animation.json");
 
+    private final LivingFurnaceGaugeLayer gauge = new LivingFurnaceGaugeLayer(this);
+
     public LivingFurnaceRenderer(EntityRendererProvider.Context context) {
         super(context, new GeoModel<>() {
             @Override public ResourceLocation getModelResource(LivingFurnace entity) { return MODEL; }
             @Override public ResourceLocation getTextureResource(LivingFurnace entity) { return TEXTURE; }
             @Override public ResourceLocation getAnimationResource(LivingFurnace entity) { return ANIMATION; }
         });
-        addRenderLayer(new LivingFurnaceGaugeLayer(this));
+        addRenderLayer(gauge);
         shadowRadius = .42F;
     }
 
@@ -51,7 +53,9 @@ public final class LivingFurnaceRenderer extends GeoEntityRenderer<LivingFurnace
                 pose.mulPose(Axis.YP.rotationDegrees(yaw - pour.getFloat("Yaw") - (float) (arc * 360)));
             }
             pose.translate(0, (visible - 1F) * 2.2F, 0);
+            gauge.reset();
             super.render(furnace, yaw, partial, pose, buffers, light);
+            gauge.draw(furnace, buffers, light);
         } finally {
             pose.popPose();
         }
