@@ -1,4 +1,7 @@
 {
+  "spell.tinkersnewlife.portable_tank": "Portable Tank",
+  "spell.tinkersnewlife.portable_tank.guide": "Open your personal tank to store, search, and transfer fluids. Capacity scales with spell power. Stored fluids persist between casts.",
+  "spell.tinkersnewlife.portable_tank.capacity": "Fluid capacity %s",
   "entity.tinkersnewlife.living_furnace.sitting": "The furnace is sitting",
   "entity.tinkersnewlife.living_furnace.following": "The furnace is following",
   "entity.tinkersnewlife.living_furnace": "Seared Alchemical Furnace",

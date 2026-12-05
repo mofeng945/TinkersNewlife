@@ -80,6 +80,8 @@ public class ClientEventHandler {
                         return Math.floorMod(phase, 8) / 10.0F;
                     });
             MenuScreens.register(ModMenus.BAG_CONTAINER.get(), BagScreen::new);
+        MenuScreens.register(ModMenus.PORTABLE_TANK.get(),
+                com.mofengbaizhi.tinkersnewlife.client.screen.PortableTankScreen::new);
         MenuScreens.register(ModMenus.LIVING_FURNACE.get(),
                 com.mofengbaizhi.tinkersnewlife.client.screen.LivingFurnaceScreen::new);
         MenuScreens.register(ModMenus.QUANTUM_VAULT.get(), com.mofengbaizhi.tinkersnewlife.client.screen.QuantumVaultScreen::new);

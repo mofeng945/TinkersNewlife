@@ -1,4 +1,7 @@
 {
+  "spell.tinkersnewlife.portable_tank": "随身储罐",
+  "spell.tinkersnewlife.portable_tank.guide": "打开自己的储罐，可搜索、存入和取出流体。容量受法术强度影响，每次施法间保留已存的流体。",
+  "spell.tinkersnewlife.portable_tank.capacity": "流体容量 %s",
   "entity.tinkersnewlife.living_furnace.sitting": "活炉已坐下",
   "entity.tinkersnewlife.living_furnace.following": "活炉开始跟随",
   "entity.tinkersnewlife.living_furnace": "焦黑炼金活炉",

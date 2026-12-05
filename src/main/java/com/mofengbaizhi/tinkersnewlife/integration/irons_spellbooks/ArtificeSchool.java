@@ -33,6 +33,7 @@ public final class ArtificeSchool {
 
     static {
         SPELLS.register("living_furnace", LivingFurnaceSpell::new);
+        SPELLS.register("portable_tank", PortableTankSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 TagKey.create(Registries.ITEM, new ResourceLocation(TinkersNewlife.MOD_ID, "artifice_focus")),
@@ -66,7 +67,7 @@ public final class ArtificeSchool {
             var stack = entry.getKey();
             if (!stack.is(io.redspace.ironsspellbooks.registries.ItemRegistry.SCROLL.get())) continue;
             var container = io.redspace.ironsspellbooks.api.spells.ISpellContainer.get(stack);
-            if (container != null && container.getSpellAtIndex(0).getSpell() instanceof LivingFurnaceSpell) {
+            if (container != null && ID.equals(container.getSpellAtIndex(0).getSpell().getSchoolType().getId())) {
                 stackVisibility.put(stack, entry.getValue());
             }
         }
