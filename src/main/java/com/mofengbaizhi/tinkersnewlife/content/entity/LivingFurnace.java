@@ -116,6 +116,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private int storageCapacity = CAPACITY[0];
     private double meltingSpeed = 1D;
     private final double[] progress = new double[MAX_INPUT_SLOTS];
+    private boolean melting;
     private final int[] required = new int[MAX_INPUT_SLOTS];
     private final int[] requiredTemperature = new int[MAX_INPUT_SLOTS];
     private final IMeltingRecipe[] heatingRecipe = new IMeltingRecipe[MAX_INPUT_SLOTS];
@@ -261,7 +262,11 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
 
     public enum ToggleResult { FAILED, SUMMONED, RECALLED }
 
-    public static ToggleResult toggle(ServerPlayer owner, int level, double spellPower) {
+    public static boolean hasActiveSummon(ServerPlayer owner) {
+        return ownerData(owner).getCompound(ACTIVE).hasUUID("Id");
+    }
+
+    public static ToggleResult toggle(ServerPlayer owner, int level, double spellPower, BlockPos target) {
         CompoundTag data = ownerData(owner);
         CompoundTag active = data.getCompound(ACTIVE);
         if (active.hasUUID("Id")) {
@@ -294,7 +299,11 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             }
             data.remove(ACTIVE);
         }
-        LivingFurnace furnace = ModEntities.LIVING_FURNACE.get().create(owner.serverLevel());
+        ServerLevel world = owner.serverLevel();
+        if (target == null || !world.hasChunkAt(target) || !world.isInWorldBounds(target.above())) return ToggleResult.FAILED;
+        var surface = world.getBlockState(target).getCollisionShape(world, target);
+        if (surface.isEmpty()) return ToggleResult.FAILED;
+        LivingFurnace furnace = ModEntities.LIVING_FURNACE.get().create(world);
         if (furnace == null) return ToggleResult.FAILED;
         furnace.restore(data.getCompound(STORED));
         furnace.rank = Math.max(1, Math.min(5, level));
@@ -307,7 +316,11 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         furnace.setHealth(furnace.getMaxHealth());
         furnace.setPersistenceRequired();
         furnace.entityData.set(ARRIVAL, owner.serverLevel().getGameTime());
-        if (!furnace.placeNear(owner) || !owner.serverLevel().addFreshEntity(furnace)) return ToggleResult.FAILED;
+        furnace.moveTo(target.getX() + .5, target.getY() + surface.max(net.minecraft.core.Direction.Axis.Y),
+                target.getZ() + .5, owner.getYRot(), 0);
+        var bounds = furnace.getBoundingBox();
+        if (!world.getWorldBorder().isWithinBounds(bounds) || !world.noCollision(furnace, bounds)
+                || !world.isUnobstructed(furnace) || !world.addFreshEntity(furnace)) return ToggleResult.FAILED;
         furnace.sync();
         furnace.remember(owner);
         data.remove(STORED);
@@ -534,8 +547,16 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         }
         tickIdle(now);
         if (tickCount % 4 == 0) {
+            melting = false;
             for (meltingSlot = 0; meltingSlot < input.getContainerSize(); meltingSlot++) melt(meltingSlot);
             meltingSlot = 0;
+            if (melting) {
+                var front = net.minecraft.world.phys.Vec3.directionFromRotation(0, yBodyRot);
+                var mouth = position().add(front.scale(.49)).add(0, isSitting() ? .28 : .47, 0);
+                world.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                        mouth.x, mouth.y, mouth.z, 3, .09, .05, .09, .012);
+                if (tickCount % 20 == 0) playSound(net.minecraft.sounds.SoundEvents.FURNACE_FIRE_CRACKLE, .7F, 1F);
+            }
             if (!fluids.isEmpty()) {
                 if (alloyController == null || alloyController.getLevel() != world) {
                     alloyController = new com.mofengbaizhi.tinkersnewlife.content.menu.LivingFurnaceControllerView(
@@ -580,7 +601,9 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             progress[slot] = 0;
             return;
         }
+        double previous = progress[slot];
         progress[slot] = Math.min(required[slot], progress[slot] + meltingSpeed / 4D);
+        melting |= progress[slot] > previous;
         if (progress[slot] < required[slot]) return;
         FluidStack output = recipe.getOutput(this);
         int occupied = fluids.stream().mapToInt(FluidStack::getAmount).sum();

@@ -86,7 +86,26 @@ public final class LivingFurnaceSpell extends AbstractSpell {
 
     @Override public boolean checkPreCastConditions(Level level, int rank, LivingEntity caster, MagicData data) {
         return caster instanceof Player player && (ignoresCooldown(player) || !data.getPlayerCooldowns().isOnCooldown(this))
+                && (!(player instanceof ServerPlayer serverPlayer) || LivingFurnace.hasActiveSummon(serverPlayer)
+                    || summonTarget(serverPlayer) != null)
                 && super.checkPreCastConditions(level, rank, caster, data);
+    }
+
+    private static net.minecraft.core.BlockPos summonTarget(ServerPlayer player) {
+        var eye = player.getEyePosition();
+        var hit = player.serverLevel().clip(new net.minecraft.world.level.ClipContext(eye,
+                eye.add(player.getLookAngle().scale(5)), net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? hit.getBlockPos() : null;
+    }
+
+    private record SummonTarget(net.minecraft.core.BlockPos pos) implements io.redspace.ironsspellbooks.api.spells.ICastData {
+        @Override public void reset() {}
+    }
+
+    @Override public void onServerPreCast(Level level, int rank, LivingEntity caster, MagicData data) {
+        if (caster instanceof ServerPlayer player) data.setAdditionalCastData(new SummonTarget(summonTarget(player)));
+        super.onServerPreCast(level, rank, caster, data);
     }
 
     @Override public boolean attemptInitiateCast(net.minecraft.world.item.ItemStack stack, int rank, Level level,
@@ -109,7 +128,8 @@ public final class LivingFurnaceSpell extends AbstractSpell {
 
     @Override public void onCast(Level level, int rank, LivingEntity caster, CastSource source, MagicData data) {
         if (caster instanceof ServerPlayer player) {
-            switch (LivingFurnace.toggle(player, rank, getEntityPowerMultiplier(player))) {
+            var target = data.getAdditionalCastData() instanceof SummonTarget aim ? aim.pos() : null;
+            switch (LivingFurnace.toggle(player, rank, getEntityPowerMultiplier(player), target)) {
                 case FAILED -> player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                         "spell.tinkersnewlife.living_furnace.unavailable"), true);
                 case RECALLED -> startCooldown(player);

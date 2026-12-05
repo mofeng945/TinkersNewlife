@@ -89,10 +89,24 @@ public final class MeltingHellSpell extends AbstractSpell {
             data.setAdditionalCastData(target);
             if (target != null && target.entityId() != null
                     && player.serverLevel().getEntity(target.entityId()) instanceof LivingEntity entity) {
-                player.displayClientMessage(Component.translatable("spell.tinkersnewlife.melting_hell.target", entity.getDisplayName()), true);
+                var name = entity.getName().copy().withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+                player.displayClientMessage(Component.translatable("spell.tinkersnewlife.melting_hell.target", name)
+                        .withStyle(style -> style.withColor(0xB77949)), true);
             }
         }
         super.onServerPreCast(level, rank, caster, data);
+    }
+
+    @Override public void onServerCastTick(Level level, int rank, LivingEntity caster, MagicData data) {
+        super.onServerCastTick(level, rank, caster, data);
+        if (level.getGameTime() % 4 == 0 && level instanceof net.minecraft.server.level.ServerLevel world
+                && data.getAdditionalCastData() instanceof MeltingHellDomain.Target target
+                && target.entityId() != null && world.getEntity(target.entityId()) instanceof LivingEntity entity
+                && entity.isAlive()) {
+            double spread = entity.getBbWidth() * .35;
+            world.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME, entity.getX(),
+                    entity.getY(.5), entity.getZ(), 8, spread, entity.getBbHeight() * .3, spread, .02);
+        }
     }
 
     @Override public void onCast(Level level, int rank, LivingEntity caster, CastSource source, MagicData data) {
