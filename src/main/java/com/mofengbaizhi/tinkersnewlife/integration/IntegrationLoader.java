@@ -190,6 +190,9 @@ public final class IntegrationLoader {
         for (String id : WATCHED) detected.put(id, isLoaded(id));
         LOGGER.info("[联动] 环境探测：{}", detected);
         warnAboutMisspelledIds();
+        if (isIronSpells()) {
+            com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.ArtificeSchool.register(bus);
+        }
 
         // ---- 逐模组分派：调用点位于 shouldRegisterLinked 分支内，未安装时联动类不会被加载 ----
         // ⭐ 联动内容（流体整组）是否注册 = 模组在场 **或** 匠魂 force_integration_materials 打开

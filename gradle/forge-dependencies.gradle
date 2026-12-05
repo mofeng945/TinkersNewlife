@@ -8,6 +8,7 @@ repositories {
 // Keep JEI's compile API compatible with NL; optional integrations are compile-only
 // unless explicitly required for a development run. Local JARs are not embedded.
 dependencies {
+    compileOnly fg.deobf('maven.modrinth:s4OWxYQQ:cBUZsds9')
     compileOnly fg.deobf('blank:geckolib-forge-1.20.1:4.8.4')
     runtimeOnly fg.deobf('blank:geckolib-forge-1.20.1:4.8.4')
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
