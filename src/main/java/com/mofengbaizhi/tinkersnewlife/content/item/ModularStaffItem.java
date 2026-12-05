@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.item;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.ModularStaffModifier;
 import com.mofengbaizhi.tinkersnewlife.util.IronSpellsReflector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -8,11 +9,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import slimeknights.tconstruct.library.tools.definition.ToolDefinition;
 import slimeknights.tconstruct.library.tools.item.ModifiableItem;
+import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -24,6 +27,17 @@ public class ModularStaffItem extends ModifiableItem {
 
     public ModularStaffItem(Properties properties) {
         super(properties, MODULAR_STAFF_DEFINITION);
+    }
+
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+        super.inventoryTick(stack, level, entity, slot, selected);
+        if (level.isClientSide || !ToolStack.isInitialized(stack)) return;
+        ToolStack tool = ToolStack.from(stack);
+        if (tool.getStats().get(ModularStaffModifier.SPELL_ATTACK_DAMAGE) < 0F) {
+            tool.rebuildStats();
+            tool.updateStack(stack);
+        }
     }
 
     @Override

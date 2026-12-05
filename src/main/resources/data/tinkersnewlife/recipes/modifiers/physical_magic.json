@@ -1,0 +1,13 @@
+{
+  "type": "tconstruct:modifier",
+  "allow_crystal": false,
+  "inputs": [
+    { "item": "minecraft:iron_sword" },
+    { "item": "minecraft:golden_sword" },
+    { "item": "minecraft:diamond_sword" }
+  ],
+  "level": { "max": 1 },
+  "result": "tinkersnewlife:physical_magic",
+  "slots": { "upgrades": 1 },
+  "tools": { "item": "tinkersnewlife:modular_staff" }
+}

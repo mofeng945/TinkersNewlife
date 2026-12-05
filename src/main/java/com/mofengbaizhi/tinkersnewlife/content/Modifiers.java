@@ -237,6 +237,8 @@ public class Modifiers {
 
     public static final StaticModifier<ModularStaffModifier> MODULAR_STAFF_MODIFIER =
         MODIFIERS.register("modular_staff", ModularStaffModifier::new);
+    public static final StaticModifier<slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier> PHYSICAL_MAGIC =
+        MODIFIERS.register("physical_magic", slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier::new);
 
     /** Flight and sentience are single-install abilities with no displayed level. */
     private static final class FlyingSwordAbilityModifier extends Modifier {

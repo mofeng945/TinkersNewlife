@@ -23,23 +23,46 @@ import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierEntry;
 import slimeknights.tconstruct.library.modifiers.ModifierHooks;
 import slimeknights.tconstruct.library.modifiers.hook.combat.MeleeDamageModifierHook;
+import slimeknights.tconstruct.library.modifiers.hook.build.ToolStatsModifierHook;
 import slimeknights.tconstruct.library.module.ModuleHookMap;
 import slimeknights.tconstruct.library.tools.context.ToolAttackContext;
 import slimeknights.tconstruct.library.tools.nbt.IToolStackView;
+import slimeknights.tconstruct.library.tools.nbt.IToolContext;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.library.tools.stat.ToolStats;
+import slimeknights.tconstruct.library.tools.stat.FloatToolStat;
+import slimeknights.tconstruct.library.tools.stat.ModifierStatsBuilder;
+import slimeknights.tconstruct.library.tools.stat.ToolStatId;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
-public class ModularStaffModifier extends Modifier implements MeleeDamageModifierHook {
+public class ModularStaffModifier extends Modifier implements MeleeDamageModifierHook, ToolStatsModifierHook {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ModularStaffModifier.class);
 
     private static final float MELEE_BONUS = 1.5f;
+    public static final FloatToolStat SPELL_ATTACK_DAMAGE = ToolStats.register(new FloatToolStat(
+            new ToolStatId(TinkersNewlife.MOD_ID, "staff_spell_attack_damage"), 0x55DFFF, -1F, -1F, 2048F));
 
     @Override
     protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
         super.registerHooks(hookBuilder);
-        hookBuilder.addHook(this, ModifierHooks.MELEE_DAMAGE);
+        hookBuilder.addHook(this, ModifierHooks.MELEE_DAMAGE, ModifierHooks.TOOL_STATS);
+    }
+
+    @Override
+    public int getPriority() {
+        return Integer.MIN_VALUE;
+    }
+
+    @Override
+    public void addToolStats(IToolContext context, ModifierEntry modifier, ModifierStatsBuilder builder) {
+        if (!(context.getItem() instanceof ModularStaffItem)) return;
+        float damage = Math.max(0F, builder.getStat(ToolStats.ATTACK_DAMAGE));
+        SPELL_ATTACK_DAMAGE.update(builder, damage);
+        // Vanilla already contributes one point to the held item's displayed damage.
+        if (context.getModifierLevel(Modifiers.PHYSICAL_MAGIC.getId()) == 0) {
+            ToolStats.ATTACK_DAMAGE.multiply(builder, 0);
+        }
     }
 
     // ============================================================
@@ -48,7 +71,7 @@ public class ModularStaffModifier extends Modifier implements MeleeDamageModifie
     @Override
     public float getMeleeDamage(IToolStackView tool, ModifierEntry modifier,
                                 ToolAttackContext context, float baseDamage, float damage) {
-        return damage + MELEE_BONUS;
+        return tool.getModifierLevel(Modifiers.PHYSICAL_MAGIC.getId()) > 0 ? damage + MELEE_BONUS : damage;
     }
 
     // ============================================================
@@ -107,11 +130,16 @@ public class ModularStaffModifier extends Modifier implements MeleeDamageModifie
         if (level <= 0) return originalDamage;
 
         // 法杖近战伤害
-        float staffDamage = tool.getStats().get(ToolStats.ATTACK_DAMAGE);
+        float meleeDamage = tool.getStats().get(ToolStats.ATTACK_DAMAGE);
+        float spellDamageStat = tool.getStats().get(SPELL_ATTACK_DAMAGE);
+        float staffDamage = spellDamageStat < 0F ? meleeDamage : spellDamageStat;
 
         // 玩家基础近战伤害
         AttributeInstance attackAttr = player.getAttribute(Attributes.ATTACK_DAMAGE);
         float basePlayerDamage = attackAttr != null ? (float) attackAttr.getValue() : 1.0f;
+        if (staffStack == mainHand && staffDamage != meleeDamage) {
+            basePlayerDamage += staffDamage - meleeDamage;
+        }
 
         // 计算加成
         float bonusDamage = staffDamage * 0.5f + basePlayerDamage * 0.2f;
