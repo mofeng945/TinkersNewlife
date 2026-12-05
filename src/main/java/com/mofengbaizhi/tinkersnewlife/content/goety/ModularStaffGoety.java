@@ -51,6 +51,11 @@ public final class ModularStaffGoety {
         return t == null ? MODE_IRON : t.getPersistentData().getInt(KEY_MODE);
     }
 
+    public static boolean isCastingStaff(ItemStack stack) {
+        return stack.getItem() instanceof ModularStaffItem && getMode(stack) == MODE_GOETY
+                && stack.getUseAnimation() == net.minecraft.world.item.UseAnim.CUSTOM;
+    }
+
     private static void setMode(ItemStack stack, int mode) {
         ToolStack t = tool(stack);
         if (t == null) return;

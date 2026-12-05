@@ -2,8 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.client.handler;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.ModularStaffRenderer;
-import com.mofengbaizhi.tinkersnewlife.content.goety.ModularStaffGoety;
-import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
+import static com.mofengbaizhi.tinkersnewlife.content.goety.ModularStaffGoety.isCastingStaff;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -14,7 +13,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.UseAnim;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -33,12 +31,6 @@ public final class ModularStaffCastPose {
     private static float releaseAmount;
 
     private ModularStaffCastPose() {}
-
-    public static boolean isCastingStaff(ItemStack stack) {
-        return stack.getItem() instanceof ModularStaffItem
-                && ModularStaffGoety.getMode(stack) == ModularStaffGoety.MODE_GOETY
-                && stack.getUseAnimation() == UseAnim.CUSTOM;
-    }
 
     @SubscribeEvent
     public static void renderHand(RenderHandEvent event) {
@@ -104,13 +96,12 @@ public final class ModularStaffCastPose {
             }
             mc.getItemRenderer().renderStatic(player, stack, context, left, pose, event.getMultiBufferSource(),
                     player.level(), event.getPackedLight(), OverlayTexture.NO_OVERLAY, player.getId());
-            if (using) ModularStaffRenderer.renderCastParticles(pose, left, event.getMultiBufferSource(), now - started);
         } finally {
             pose.popPose();
         }
     }
 
-    private static float ease(float progress) {
+    public static float ease(float progress) {
         float t = Mth.clamp(progress, 0F, 1F);
         return t * t * (3F - 2F * t);
     }

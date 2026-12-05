@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.client.handler.ModularStaffCastVisual;
 import com.mofengbaizhi.tinkersnewlife.client.model.WizardArmorColors;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -80,7 +81,7 @@ public final class ModularStaffRenderer {
     }
 
     public static boolean render(ItemStack stack, ItemDisplayContext view, boolean left, PoseStack pose,
-                                 MultiBufferSource buffers, int light, int overlay) {
+                                 MultiBufferSource buffers, int light, int overlay, ModularStaffCastVisual.Frame casting) {
         if (batches.isEmpty()) return false;
         switch (view) {
             case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND,
@@ -90,8 +91,8 @@ public final class ModularStaffRenderer {
 
         pose.pushPose();
         try {
-            applyDisplay(pose, view, left);
-            drawStaff(stack, pose, buffers, light, overlay);
+            applyDisplay(pose, view, left, casting);
+            drawStaff(stack, pose, buffers, light, overlay, casting);
         } finally {
             pose.popPose();
         }
@@ -109,14 +110,15 @@ public final class ModularStaffRenderer {
             float scale = height / 64F;
             pose.scale(scale, scale, scale);
             pose.translate(0, -32, 0);
-            drawStaff(stack, pose, buffers, LightTexture.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+            drawStaff(stack, pose, buffers, LightTexture.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, null);
         } finally {
             pose.popPose();
         }
         return true;
     }
 
-    private static void drawStaff(ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+    private static void drawStaff(ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                                  ModularStaffCastVisual.Frame casting) {
         var tool = ToolHelper.getToolStack(stack);
         boolean broken = tool != null && tool.isBroken();
         Paint[] paints = new Paint[PARTS.length];
@@ -125,7 +127,8 @@ public final class ModularStaffRenderer {
             paints[slot] = id == null ? DEFAULT_PAINT[slot]
                     : PAINTS.computeIfAbsent(new MaterialKey(slot, id), ModularStaffRenderer::resolvePaint);
         }
-        float phase = broken ? 0 : (System.nanoTime() / 1_000_000L % 4800L) / 4800F;
+        float phase = broken ? 0 : casting != null ? casting.phase()
+                : (System.nanoTime() / 1_000_000L % 4800L) / 4800F;
         for (Batch batch : batches) {
             pose.pushPose();
             try {
@@ -150,6 +153,9 @@ public final class ModularStaffRenderer {
             }
         }
         if (!broken) {
+            if (casting != null && casting.active()) {
+                ModularStaffCrystalEffects.renderCharging(pose.last(), buffers, DEFAULT_PAINT[0].texture, casting.ticks());
+            }
             for (int plane = 0; plane < 2; plane++) {
                 pose.pushPose();
                 try {
@@ -167,18 +173,7 @@ public final class ModularStaffRenderer {
         return new Vector3f(left ? -offset.x : offset.x, offset.y, offset.z);
     }
 
-    public static void renderCastParticles(PoseStack pose, boolean left, MultiBufferSource buffers, float ticks) {
-        if (batches.isEmpty()) return;
-        pose.pushPose();
-        try {
-            applyDisplay(pose, left ? ItemDisplayContext.FIRST_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, left);
-            ModularStaffCrystalEffects.renderCharging(pose.last(), buffers, DEFAULT_PAINT[0].texture, ticks);
-        } finally {
-            pose.popPose();
-        }
-    }
-
-    private static void applyDisplay(PoseStack pose, ItemDisplayContext view, boolean left) {
+    private static void applyDisplay(PoseStack pose, ItemDisplayContext view, boolean left, ModularStaffCastVisual.Frame casting) {
         ItemTransform transform = switch (view) {
             case FIRST_PERSON_LEFT_HAND -> FIRSTPERSON_LEFTHAND;
             case FIRST_PERSON_RIGHT_HAND -> FIRSTPERSON_RIGHTHAND;
@@ -188,6 +183,13 @@ public final class ModularStaffRenderer {
             case FIXED -> FIXED;
             default -> ItemTransform.NO_TRANSFORM;
         };
+        if (casting != null && casting.weight() > 0F
+                && (view == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || view == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)) {
+            float weight = casting.weight();
+            var rotation = new Vector3f(transform.rotation).lerp(new Vector3f(-90, 0, 0), weight);
+            var translation = new Vector3f(transform.translation).lerp(new Vector3f(-1F / 16, -.125F, .0625F), weight);
+            transform = new ItemTransform(rotation, translation, transform.scale);
+        }
         transform.apply(left, pose);
         // The tuning copy is quarter-size and uses the standard 16-unit model grid.
         pose.scale(1F / 64F, 1F / 64F, 1F / 64F);
