@@ -21,6 +21,7 @@ import slimeknights.mantle.client.render.FluidRenderer;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class GroundFurnaceCastRenderer {
+    private static final float ITEM_SCALE = .48F;
     private GroundFurnaceCastRenderer() {}
 
     @SubscribeEvent
@@ -37,10 +38,10 @@ public final class GroundFurnaceCastRenderer {
         cast.removeTagKey(GroundFurnaceCast.DISPLAY);
         ItemStack output = ItemStack.of(state.getCompound("Output"));
         if (cooling || !state.getBoolean("Consumed") || output.isEmpty()) {
-            drawItem(event, stand, cast, .036, .48F);
+            drawItem(event, stand, cast, .036);
         }
         if (!cooling) {
-            if (!output.isEmpty()) drawItem(event, stand, output, .074, .29F);
+            if (!output.isEmpty()) drawItem(event, stand, output, .074);
             return;
         }
         var pose = event.getPoseStack();
@@ -52,7 +53,7 @@ public final class GroundFurnaceCastRenderer {
         double duration = Math.max(1, state.getLong("Ready") - state.getLong("Started"));
         float heat = (float) Mth.clamp(1 - elapsed / duration, 0, 1);
         float reveal = Mth.clamp(1F - heat * 2F, 0F, 1F);
-        if (reveal > 0 && !output.isEmpty()) drawItem(event, stand, output, .074, .29F * reveal);
+        if (reveal > 0 && !output.isEmpty()) drawItem(event, stand, output, .036 + .038 * reveal);
         float radius = 1.9F * (1F - reveal * .7F);
         var pool = FluidCuboid.builder().from(8 - radius, .83F, 8 - radius).to(8 + radius, .83F + .15F * heat, 8 + radius)
                 .face(Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST).build();
@@ -65,13 +66,13 @@ public final class GroundFurnaceCastRenderer {
         }
     }
     private static void drawItem(RenderLivingEvent.Pre<?, ?> event, ArmorStand stand, ItemStack stack,
-                                 double height, float scale) {
+                                 double height) {
         var pose = event.getPoseStack();
         pose.pushPose();
         try {
             pose.translate(0, height, 0);
             pose.mulPose(Axis.XP.rotationDegrees(90));
-            pose.scale(scale, scale, scale);
+            pose.scale(ITEM_SCALE, ITEM_SCALE, ITEM_SCALE);
             Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.NONE,
                     event.getPackedLight(), OverlayTexture.NO_OVERLAY, pose, event.getMultiBufferSource(),
                     stand.level(), stand.getId());
