@@ -104,9 +104,10 @@ final class StarwellIntroEffects {
         if (lastAge >= 0 && lastAge < StarwellIntro.GATE_OPEN && age >= StarwellIntro.GATE_OPEN) {
             burst(level, altar.add(0, .97, GATE_Z), 22, .8);
         }
-        if (age > PacketStarwellIntro.REVEAL && age < StarwellIntro.STEP_END && age % 5 == 0) {
+        int walking = age - PacketStarwellIntro.REVEAL;
+        if (walking > 0 && age < StarwellIntro.STEP_END && walking % 8 == 0) {
             double z = StarwellIntro.entryDistance(age);
-            burst(level, altar.add(age % 10 == 0 ? .19 : -.19, .09, z), 5, .16);
+            burst(level, altar.add(walking % 16 == 0 ? .19 : -.19, .09, z), 5, .16);
         }
         if (lastAge >= 0 && lastAge < StarwellIntro.RIGHT_DRAW && age >= StarwellIntro.RIGHT_DRAW) {
             burst(level, altar.add(-HAND_X, 1.23, .04), 15, .36);

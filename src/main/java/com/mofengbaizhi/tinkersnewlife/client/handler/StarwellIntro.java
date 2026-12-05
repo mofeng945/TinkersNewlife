@@ -33,16 +33,16 @@ import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 public final class StarwellIntro {
     private static final int BARS_IN = 14;
     static final int GATE_OPEN = 98;
-    public static final int STEP_END = 130;
-    public static final int RIGHT_DRAW = 160;
-    public static final int LEFT_DRAW = 189;
-    public static final int POSE_END = 210;
+    public static final int STEP_END = 142;
+    public static final int RIGHT_DRAW = 172;
+    public static final int LEFT_DRAW = 201;
+    public static final int POSE_END = 222;
     static final double ENTRY_DISTANCE = 2.3;
-    private static final int SIDE = 145;
-    private static final int LEFT_SIDE = 174;
-    private static final int FACE = 204;
-    private static final int WIDE = 226;
-    private static final int BARS_OUT = 270;
+    private static final int SIDE = 157;
+    private static final int LEFT_SIDE = 186;
+    private static final int FACE = 216;
+    private static final int WIDE = 238;
+    private static final int BARS_OUT = 282;
     private static final float[] BEAM_COLOR = {.42F, .67F, 1F};
     private static Scene scene;
 
