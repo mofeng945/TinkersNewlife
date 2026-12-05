@@ -29,7 +29,9 @@ final class ModularStaffCrystalEffects {
                 float distance = 1F - progress * progress;
                 float alpha = Math.min(1F, progress * 13F) * (1F - trail * .29F);
                 float size = (.70F - trail * .16F) * (1F - progress * .43F);
-                chargeMote(glow, pose, dx * distance, CENTER_Y + dy * distance, dz * distance, size, alpha, overlay);
+                float intensity = progress * progress;
+                chargeMote(glow, pose, dx * distance, CENTER_Y + dy * distance, dz * distance,
+                        size, alpha, intensity, overlay);
             }
         }
     }
@@ -84,11 +86,18 @@ final class ModularStaffCrystalEffects {
     }
 
     private static void chargeMote(VertexConsumer out, PoseStack.Pose pose, float x, float y,
-                                   float z, float size, float alpha, int overlay) {
-        vertex(out, pose, x, y - size, z, .90F, .69F, 1F, alpha, overlay);
-        vertex(out, pose, x - size, y, z, .90F, .69F, 1F, alpha, overlay);
-        vertex(out, pose, x, y + size, z, 1F, .94F, 1F, alpha, overlay);
-        vertex(out, pose, x + size, y, z, .90F, .69F, 1F, alpha, overlay);
+                                   float z, float size, float alpha, float intensity, int overlay) {
+        float halo = size * (1.7F + intensity * .65F);
+        float haloAlpha = alpha * (.22F + intensity * .30F);
+        vertex(out, pose, x, y - halo, z, .66F, .40F, 1F, haloAlpha, overlay);
+        vertex(out, pose, x - halo, y, z, .66F, .40F, 1F, haloAlpha, overlay);
+        vertex(out, pose, x, y + halo, z, .66F, .40F, 1F, haloAlpha, overlay);
+        vertex(out, pose, x + halo, y, z, .66F, .40F, 1F, haloAlpha, overlay);
+        float green = .82F + .18F * intensity;
+        vertex(out, pose, x, y - size, z, 1F, green, 1F, alpha, overlay);
+        vertex(out, pose, x - size, y, z, 1F, green, 1F, alpha, overlay);
+        vertex(out, pose, x, y + size, z, 1F, 1F, 1F, alpha, overlay);
+        vertex(out, pose, x + size, y, z, 1F, green, 1F, alpha, overlay);
         vertex(out, pose, x, y - size, z, .78F, .54F, 1F, alpha, overlay);
         vertex(out, pose, x, y, z - size, .78F, .54F, 1F, alpha, overlay);
         vertex(out, pose, x, y + size, z, .78F, .54F, 1F, alpha, overlay);
