@@ -13,11 +13,15 @@ public final class LivingFurnaceMenu extends HeatingStructureContainerMenu {
     private final LivingFurnaceControllerView controller;
 
     public LivingFurnaceMenu(int id, Inventory inventory, FriendlyByteBuf data) {
-        this(id, inventory, inventory.player.level().getEntity(data.readVarInt()) instanceof LivingFurnace entity ? entity : null);
+        this(id, inventory, inventory.player.level().getEntity(data.readVarInt()) instanceof LivingFurnace entity ? entity : null, data.readVarInt());
     }
 
     public LivingFurnaceMenu(int id, Inventory inventory, LivingFurnace furnace) {
-        this(id, inventory, furnace, new LivingFurnaceControllerView(inventory.player.level(), furnace));
+        this(id, inventory, furnace, furnace.input.getContainerSize());
+    }
+
+    private LivingFurnaceMenu(int id, Inventory inventory, LivingFurnace furnace, int slots) {
+        this(id, inventory, furnace, new LivingFurnaceControllerView(inventory.player.level(), furnace, slots));
     }
 
     private LivingFurnaceMenu(int id, Inventory inventory, LivingFurnace furnace, LivingFurnaceControllerView controller) {

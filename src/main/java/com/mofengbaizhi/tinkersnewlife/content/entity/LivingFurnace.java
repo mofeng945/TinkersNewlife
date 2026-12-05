@@ -90,18 +90,33 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private static final EntityDataAccessor<CompoundTag> VIEW =
             SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.COMPOUND_TAG);
 
-    public static final int INPUT_SLOTS = 21;
-    public final SimpleContainer input = new SimpleContainer(INPUT_SLOTS);
+    private static final int[] BASE_INPUT_SLOTS = {8, 16, 32, 64, 81};
+    public static final int MAX_INPUT_SLOTS = 256;
+    public SimpleContainer input = createInput(BASE_INPUT_SLOTS[0]);
+    private final List<ItemStack> overflowInput = new ArrayList<>();
+
+    private static SimpleContainer createInput(int slots) {
+        return new SimpleContainer(slots) {
+            @Override public int getMaxStackSize() { return 1; }
+        };
+    }
+
+    public static int inputSlots(CompoundTag view) {
+        int saved = view.getInt("InputSlots");
+        int rank = Math.max(1, Math.min(5, view.getInt("Rank")));
+        return saved > 0 ? Math.min(MAX_INPUT_SLOTS, saved) : BASE_INPUT_SLOTS[rank - 1];
+    }
+
     private int meltingSlot;
     private boolean followingOwner;
     private final List<FluidStack> fluids = new ArrayList<>();
     private int rank = 1;
     private int storageCapacity = CAPACITY[0];
-    private final int[] progress = new int[INPUT_SLOTS];
-    private final int[] required = new int[INPUT_SLOTS];
-    private final int[] requiredTemperature = new int[INPUT_SLOTS];
-    private final IMeltingRecipe[] heatingRecipe = new IMeltingRecipe[INPUT_SLOTS];
-    private final ItemStack[] heatingInput = new ItemStack[INPUT_SLOTS];
+    private final int[] progress = new int[MAX_INPUT_SLOTS];
+    private final int[] required = new int[MAX_INPUT_SLOTS];
+    private final int[] requiredTemperature = new int[MAX_INPUT_SLOTS];
+    private final IMeltingRecipe[] heatingRecipe = new IMeltingRecipe[MAX_INPUT_SLOTS];
+    private final ItemStack[] heatingInput = new ItemStack[MAX_INPUT_SLOTS];
 
     public LivingFurnace(EntityType<? extends LivingFurnace> type, Level level) {
         super(type, level);
@@ -134,6 +149,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         CompoundTag tag = new CompoundTag();
         tag.putInt("Rank", rank);
         tag.putInt("Capacity", storageCapacity);
+        tag.putInt("InputSlots", input.getContainerSize());
         ListTag list = new ListTag();
         for (FluidStack fluid : fluids) list.add(fluid.writeToNBT(new CompoundTag()));
         tag.put("Fluids", list);
@@ -143,6 +159,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private void restore(CompoundTag tag) {
         rank = Math.max(1, Math.min(5, tag.getInt("Rank")));
         storageCapacity = capacity(tag);
+        input = createInput(inputSlots(tag));
         fluids.clear();
         for (var item : tag.getList("Fluids", 10)) {
             FluidStack fluid = FluidStack.loadFluidStackFromNBT((CompoundTag) item);
@@ -163,9 +180,12 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.put("Furnace", state());
-        var slots = net.minecraft.core.NonNullList.withSize(INPUT_SLOTS, ItemStack.EMPTY);
-        for (int slot = 0; slot < INPUT_SLOTS; slot++) slots.set(slot, input.getItem(slot));
+        var slots = net.minecraft.core.NonNullList.withSize(input.getContainerSize(), ItemStack.EMPTY);
+        for (int slot = 0; slot < input.getContainerSize(); slot++) slots.set(slot, input.getItem(slot));
         net.minecraft.world.ContainerHelper.saveAllItems(tag, slots);
+        ListTag overflow = new ListTag();
+        for (ItemStack stack : overflowInput) overflow.add(stack.save(new CompoundTag()));
+        tag.put("InputOverflow", overflow);
         tag.putBoolean("Sitting", isSitting());
         if (isDeparting()) tag.putLong("Departure", departure());
     }
@@ -173,14 +193,30 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         restore(tag.getCompound("Furnace"));
-        if (tag.contains("Items")) {
-            var slots = net.minecraft.core.NonNullList.withSize(INPUT_SLOTS, ItemStack.EMPTY);
-            net.minecraft.world.ContainerHelper.loadAllItems(tag, slots);
-            for (int slot = 0; slot < INPUT_SLOTS; slot++) input.setItem(slot, slots.get(slot));
+        overflowInput.clear();
+        for (var raw : tag.getList("InputOverflow", 10)) {
+            ItemStack stack = ItemStack.of((CompoundTag) raw);
+            if (!stack.isEmpty()) overflowInput.add(stack);
         }
-        else input.setItem(0, ItemStack.of(tag.getCompound("Input")));
+        if (tag.contains("Items")) {
+            var slots = net.minecraft.core.NonNullList.withSize(tag.getCompound("Furnace").contains("InputSlots")
+                    ? input.getContainerSize() : 21, ItemStack.EMPTY);
+            net.minecraft.world.ContainerHelper.loadAllItems(tag, slots);
+            int nextSlot = 0;
+            for (ItemStack stack : slots) nextSlot = migrateInput(stack, nextSlot);
+        } else {
+            migrateInput(ItemStack.of(tag.getCompound("Input")), 0);
+        }
         entityData.set(SITTING, tag.getBoolean("Sitting"));
         if (tag.contains("Departure")) entityData.set(DEPARTURE, tag.getLong("Departure"));
+    }
+
+    private int migrateInput(ItemStack stack, int slot) {
+        while (!stack.isEmpty() && slot < input.getContainerSize()) {
+            input.setItem(slot++, stack.split(1));
+        }
+        if (!stack.isEmpty()) overflowInput.add(stack);
+        return slot;
     }
 
     private static CompoundTag ownerData(ServerPlayer owner) {
@@ -237,6 +273,8 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
                         && owner.getUUID().equals(furnace.ownerId())) {
                     data.put(STORED, furnace.state());
                     data.remove(ACTIVE);
+                    for (ItemStack remaining : furnace.overflowInput) ItemHandlerHelper.giveItemToPlayer(owner, remaining);
+                    furnace.overflowInput.clear();
                     for (ItemStack remaining : furnace.input.removeAllItems()) ItemHandlerHelper.giveItemToPlayer(owner, remaining);
                     furnace.entityData.set(DEPARTURE, world.getGameTime());
                     furnace.getNavigation().stop();
@@ -254,6 +292,9 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         furnace.restore(data.getCompound(STORED));
         furnace.rank = Math.max(1, Math.min(5, level));
         double multiplier = Double.isFinite(spellPower) ? spellPower : 1D;
+        int slots = (int) Math.max(1L, Math.min(MAX_INPUT_SLOTS,
+                Math.round(BASE_INPUT_SLOTS[furnace.rank - 1] * multiplier)));
+        furnace.input = createInput(slots);
         furnace.storageCapacity = (int) Math.max(1L, Math.min(Integer.MAX_VALUE,
                 Math.round(CAPACITY[furnace.rank - 1] * multiplier)));
         furnace.getPersistentData().putUUID("Owner", owner.getUUID());
@@ -426,6 +467,8 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
                     }
                 }
             }
+            for (ItemStack remaining : overflowInput) spawnAtLocation(remaining);
+            overflowInput.clear();
             for (ItemStack remaining : input.removeAllItems()) spawnAtLocation(remaining);
         }
         super.die(source);
@@ -476,9 +519,13 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             }
             remember(owner);
         }
+        if (owner != null && owner.level() == world && !overflowInput.isEmpty()) {
+            for (ItemStack remaining : overflowInput) ItemHandlerHelper.giveItemToPlayer(owner, remaining);
+            overflowInput.clear();
+        }
         tickIdle(now);
         if (tickCount % 16 == 0) {
-            for (meltingSlot = 0; meltingSlot < INPUT_SLOTS; meltingSlot++) melt(meltingSlot);
+            for (meltingSlot = 0; meltingSlot < input.getContainerSize(); meltingSlot++) melt(meltingSlot);
             meltingSlot = 0;
         }
     }
@@ -576,7 +623,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             }
             NetworkHooks.openScreen(owner, new SimpleMenuProvider(
                     (id, inv, p) -> new LivingFurnaceMenu(id, inv, this),
-                    Component.translatable("entity.tinkersnewlife.living_furnace")), buf -> buf.writeVarInt(getId()));
+                    Component.translatable("entity.tinkersnewlife.living_furnace")), buf -> { buf.writeVarInt(getId()); buf.writeVarInt(input.getContainerSize()); });
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }

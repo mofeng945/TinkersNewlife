@@ -27,14 +27,19 @@ final class LivingFurnaceControllerView extends SmelteryBlockEntity {
     private CompoundTag lastView;
     private boolean refreshing;
 
-    LivingFurnaceControllerView(Level level, LivingFurnace furnace) {
+    LivingFurnaceControllerView(Level level, LivingFurnace furnace, int slots) {
         super(BlockPos.ZERO, TinkerSmeltery.smelteryController.get().defaultBlockState()
                 .setValue(ControllerBlock.IN_STRUCTURE, true));
         this.furnace = furnace;
         setLevel(level);
-        var inventory = level.isClientSide || furnace == null ? new SimpleContainer(LivingFurnace.INPUT_SLOTS) : furnace.input;
-        input = LazyOptional.of(() -> new InvWrapper(inventory));
-        getMeltingInventory().resize(LivingFurnace.INPUT_SLOTS, stack -> {});
+        int count = Math.max(1, Math.min(LivingFurnace.MAX_INPUT_SLOTS, slots));
+        var inventory = level.isClientSide || furnace == null ? new SimpleContainer(count) {
+            @Override public int getMaxStackSize() { return 1; }
+        } : furnace.input;
+        input = LazyOptional.of(() -> new InvWrapper(inventory) {
+            @Override public int getSlotLimit(int slot) { return 1; }
+        });
+        getMeltingInventory().resize(count, stack -> {});
         refreshTank();
         displayFuel.set(0, 1000);
         displayFuel.set(1, 1000);
@@ -84,7 +89,7 @@ final class LivingFurnaceControllerView extends SmelteryBlockEntity {
 
     void refreshHeat() {
         if (furnace == null) return;
-        for (int slot = 0; slot < LivingFurnace.INPUT_SLOTS; slot++) {
+        for (int slot = 0; slot < getMeltingInventory().getSlots(); slot++) {
             var module = getMeltingInventory().getModule(slot);
             module.set(0, furnace.meltingProgress(slot));
             module.set(1, furnace.meltingRequired(slot));
