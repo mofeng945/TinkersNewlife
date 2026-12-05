@@ -112,7 +112,8 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private final List<FluidStack> fluids = new ArrayList<>();
     private int rank = 1;
     private int storageCapacity = CAPACITY[0];
-    private final int[] progress = new int[MAX_INPUT_SLOTS];
+    private double meltingSpeed = 1D;
+    private final double[] progress = new double[MAX_INPUT_SLOTS];
     private final int[] required = new int[MAX_INPUT_SLOTS];
     private final int[] requiredTemperature = new int[MAX_INPUT_SLOTS];
     private final IMeltingRecipe[] heatingRecipe = new IMeltingRecipe[MAX_INPUT_SLOTS];
@@ -149,6 +150,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         CompoundTag tag = new CompoundTag();
         tag.putInt("Rank", rank);
         tag.putInt("Capacity", storageCapacity);
+        tag.putDouble("MeltingSpeed", meltingSpeed);
         tag.putInt("InputSlots", input.getContainerSize());
         ListTag list = new ListTag();
         for (FluidStack fluid : fluids) list.add(fluid.writeToNBT(new CompoundTag()));
@@ -159,6 +161,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private void restore(CompoundTag tag) {
         rank = Math.max(1, Math.min(5, tag.getInt("Rank")));
         storageCapacity = capacity(tag);
+        meltingSpeed = tag.contains("MeltingSpeed", 99) ? positiveMeltingSpeed(tag.getDouble("MeltingSpeed")) : 1D;
         input = createInput(inputSlots(tag));
         fluids.clear();
         for (var item : tag.getList("Fluids", 10)) {
@@ -292,6 +295,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         furnace.restore(data.getCompound(STORED));
         furnace.rank = Math.max(1, Math.min(5, level));
         double multiplier = Double.isFinite(spellPower) ? spellPower : 1D;
+        furnace.meltingSpeed = positiveMeltingSpeed(multiplier);
         int slots = (int) Math.max(1L, Math.min(MAX_INPUT_SLOTS,
                 Math.round(BASE_INPUT_SLOTS[furnace.rank - 1] * multiplier)));
         furnace.input = createInput(slots);
@@ -524,10 +528,14 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             overflowInput.clear();
         }
         tickIdle(now);
-        if (tickCount % 16 == 0) {
+        if (tickCount % 4 == 0) {
             for (meltingSlot = 0; meltingSlot < input.getContainerSize(); meltingSlot++) melt(meltingSlot);
             meltingSlot = 0;
         }
+    }
+
+    private static double positiveMeltingSpeed(double power) {
+        return Double.isFinite(power) ? Math.max(0D, power) : 1D;
     }
 
     private void melt(int slot) {
@@ -550,7 +558,8 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             progress[slot] = 0;
             return;
         }
-        if (progress[slot] < required[slot] && ++progress[slot] < required[slot]) return;
+        progress[slot] = Math.min(required[slot], progress[slot] + meltingSpeed / 4D);
+        if (progress[slot] < required[slot]) return;
         FluidStack output = recipe.getOutput(this);
         int occupied = fluids.stream().mapToInt(FluidStack::getAmount).sum();
         if (output.isEmpty() || output.getAmount() > storageCapacity - occupied) return;
@@ -573,7 +582,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
 
     private void resetHeating(int slot) { progress[slot] = required[slot] = requiredTemperature[slot] = 0; }
 
-    public int meltingProgress(int slot) { return progress[slot]; }
+    public int meltingProgress(int slot) { return (int) progress[slot]; }
     public int meltingRequired(int slot) { return required[slot]; }
     public int meltingTemperature(int slot) { return requiredTemperature[slot]; }
 
