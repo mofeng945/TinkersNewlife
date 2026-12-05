@@ -18,6 +18,12 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 public final class LivingFurnaceSpell extends AbstractSpell {
@@ -46,6 +52,19 @@ public final class LivingFurnaceSpell extends AbstractSpell {
     }
 
     @Override public Optional<SoundEvent> getCastFinishSound() { return Optional.of(SoundEvents.ANVIL_LAND); }
+
+    @Override public List<MutableComponent> getUniqueInfo(int rank, LivingEntity caster) {
+        var stats = LivingFurnace.summonStats(rank, getEntityPowerMultiplier(caster));
+        return List.of(
+                statLine("capacity", stats.capacity() + " mB"),
+                statLine("slots", Integer.toString(stats.slots())),
+                statLine("speed", String.format(Locale.ROOT, "%.2f%%", stats.meltingSpeed() * 25D)));
+    }
+
+    private static MutableComponent statLine(String name, String value) {
+        return Component.translatable("spell.tinkersnewlife.living_furnace.stat." + name,
+                Component.literal(value).withStyle(ChatFormatting.GREEN));
+    }
 
     @Override public SpellRarity getRarity(int rank) {
         return switch (rank) {

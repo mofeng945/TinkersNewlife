@@ -294,13 +294,10 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         if (furnace == null) return ToggleResult.FAILED;
         furnace.restore(data.getCompound(STORED));
         furnace.rank = Math.max(1, Math.min(5, level));
-        double multiplier = Double.isFinite(spellPower) ? spellPower : 1D;
-        furnace.meltingSpeed = positiveMeltingSpeed(multiplier);
-        int slots = (int) Math.max(1L, Math.min(MAX_INPUT_SLOTS,
-                Math.round(BASE_INPUT_SLOTS[furnace.rank - 1] * multiplier)));
-        furnace.input = createInput(slots);
-        furnace.storageCapacity = (int) Math.max(1L, Math.min(Integer.MAX_VALUE,
-                Math.round(CAPACITY[furnace.rank - 1] * multiplier)));
+        var stats = summonStats(level, spellPower);
+        furnace.meltingSpeed = stats.meltingSpeed();
+        furnace.input = createInput(stats.slots());
+        furnace.storageCapacity = stats.capacity();
         furnace.getPersistentData().putUUID("Owner", owner.getUUID());
         Objects.requireNonNull(furnace.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(HEALTH[furnace.rank - 1]);
         furnace.setHealth(furnace.getMaxHealth());
@@ -532,6 +529,16 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             for (meltingSlot = 0; meltingSlot < input.getContainerSize(); meltingSlot++) melt(meltingSlot);
             meltingSlot = 0;
         }
+    }
+
+    public record SummonStats(int capacity, int slots, double meltingSpeed) {}
+
+    public static SummonStats summonStats(int level, double power) {
+        int index = Math.max(1, Math.min(5, level)) - 1;
+        double multiplier = positiveMeltingSpeed(power);
+        int slots = (int) Math.max(1L, Math.min(MAX_INPUT_SLOTS, Math.round(BASE_INPUT_SLOTS[index] * multiplier)));
+        int capacity = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, Math.round(CAPACITY[index] * multiplier)));
+        return new SummonStats(capacity, slots, multiplier);
     }
 
     private static double positiveMeltingSpeed(double power) {
