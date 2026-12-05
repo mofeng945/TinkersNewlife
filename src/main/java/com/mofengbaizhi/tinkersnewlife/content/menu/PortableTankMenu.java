@@ -29,7 +29,7 @@ import slimeknights.tconstruct.smeltery.menu.HeatingStructureContainerMenu;
 public final class PortableTankMenu extends HeatingStructureContainerMenu {
     private static final String KEY = "tnl_portable_tank";
     private final TankView view;
-    private final SimpleContainer waste = new SimpleContainer(1);
+    private SimpleContainer waste;
     public static final int WASTE_X = 152;
     public static final int WASTE_Y = 46;
 
@@ -64,6 +64,12 @@ public final class PortableTankMenu extends HeatingStructureContainerMenu {
     private PortableTankMenu(int id, Inventory inventory, TankView view) {
         super(id, inventory, view);
         this.view = view;
+    }
+
+    @Override
+    public void addSubContainer(net.minecraft.world.inventory.AbstractContainerMenu container, boolean preferForShiftClick) {
+        // The heating menu calls this hook before appending the player inventory.
+        waste = new SimpleContainer(1);
         addSlot(new Slot(waste, 0, WASTE_X, WASTE_Y) {
             @Override public int getMaxStackSize() { return 1; }
             @Override public boolean mayPlace(ItemStack stack) { return !emptyContainer(stack).isEmpty(); }
@@ -101,11 +107,6 @@ public final class PortableTankMenu extends HeatingStructureContainerMenu {
     @Override public void removed(Player player) {
         super.removed(player);
         if (!player.level().isClientSide) clearContainer(player, waste);
-    }
-
-    @Override
-    public void addSubContainer(net.minecraft.world.inventory.AbstractContainerMenu container, boolean preferForShiftClick) {
-        // The native bucket slots are in the main menu; the melting slots live in this sub-menu.
     }
 
     public slimeknights.tconstruct.smeltery.block.entity.tank.SmelteryTank<?> fluidTank() {
