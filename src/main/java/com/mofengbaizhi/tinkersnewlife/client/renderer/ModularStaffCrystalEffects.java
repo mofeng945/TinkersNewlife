@@ -14,21 +14,23 @@ final class ModularStaffCrystalEffects {
     private ModularStaffCrystalEffects() {}
 
     static void renderCharging(PoseStack.Pose pose, MultiBufferSource buffers, ResourceLocation atlas, float ticks) {
-        VertexConsumer glow = buffers.getBuffer(RenderType.entityTranslucentEmissive(atlas));
+        VertexConsumer glow = buffers.getBuffer(RenderType.entityTranslucent(atlas));
         int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
-        for (int i = 0; i < 8; i++) {
-            float life = (ticks / 14F + i / 8F) % 1F;
-            double angle = ticks * .28 + i * 2.399963;
-            float radius = 3.0F - life * 1.0F;
-            float x = (float) Math.cos(angle) * radius;
-            float y = CENTER_Y + (i % 3 - 1) * (1F - life) * 3.2F;
-            float z = (float) Math.sin(angle) * radius;
-            float alpha = (float) Math.sin(life * Math.PI);
-            float size = .24F + .22F * alpha;
-            stroke(glow, pose, x - size, y, x + size, y, z, .065F, alpha, overlay);
-            stroke(glow, pose, x, y - size, x, y + size, z, .065F, alpha, overlay);
-            // A perpendicular facet keeps the mote visible when the first facet is edge-on.
-            perpendicularMote(glow, pose, x, y, z, size, alpha * .6F, overlay);
+        for (int i = 0; i < 9; i++) {
+            float clock = ticks / 13F + i / 9F;
+            int cycle = (int) clock;
+            float life = clock - cycle;
+            double angle = i * 2.399963 + cycle * 1.83 + life * .85;
+            float dx = (float) Math.cos(angle) * 9F;
+            float dy = (i % 5 - 2) * 3.6F;
+            float dz = (float) Math.sin(angle) * 9F;
+            for (int trail = 2; trail >= 0; trail--) {
+                float progress = Math.max(0F, life - trail * .065F);
+                float distance = 1F - progress * progress;
+                float alpha = Math.min(1F, progress * 13F) * (1F - trail * .29F);
+                float size = (.70F - trail * .16F) * (1F - progress * .43F);
+                chargeMote(glow, pose, dx * distance, CENTER_Y + dy * distance, dz * distance, size, alpha, overlay);
+            }
         }
     }
 
@@ -81,8 +83,12 @@ final class ModularStaffCrystalEffects {
         vertex(out, pose, bx + dx, by + dy, z, r, g, b, alpha, overlay);
     }
 
-    private static void perpendicularMote(VertexConsumer out, PoseStack.Pose pose, float x, float y,
-                                          float z, float size, float alpha, int overlay) {
+    private static void chargeMote(VertexConsumer out, PoseStack.Pose pose, float x, float y,
+                                   float z, float size, float alpha, int overlay) {
+        vertex(out, pose, x, y - size, z, .90F, .69F, 1F, alpha, overlay);
+        vertex(out, pose, x - size, y, z, .90F, .69F, 1F, alpha, overlay);
+        vertex(out, pose, x, y + size, z, 1F, .94F, 1F, alpha, overlay);
+        vertex(out, pose, x + size, y, z, .90F, .69F, 1F, alpha, overlay);
         vertex(out, pose, x, y - size, z, .78F, .54F, 1F, alpha, overlay);
         vertex(out, pose, x, y, z - size, .78F, .54F, 1F, alpha, overlay);
         vertex(out, pose, x, y + size, z, .78F, .54F, 1F, alpha, overlay);
