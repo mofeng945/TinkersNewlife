@@ -34,7 +34,7 @@ public class ModEntities {
     public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace>> LIVING_FURNACE =
             ENTITIES.register("living_furnace", () -> EntityType.Builder.<com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace>of(
                     com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace::new, MobCategory.CREATURE)
-                    .sized(.9F, 1F).clientTrackingRange(10).fireImmune().build("tinkersnewlife:living_furnace"));
+                    .sized(1F, 2.2F).clientTrackingRange(10).fireImmune().build("tinkersnewlife:living_furnace"));
 
     /** 弹弓的石弹（§983）：投掷物实体，渲染复用原版 ThrownItemRenderer（画成飞出去的石头） */
     /** §1047 鞭击（纯逻辑/视觉实体 ✓ noSave ⇒ 不留悬挂特效 ✓） */

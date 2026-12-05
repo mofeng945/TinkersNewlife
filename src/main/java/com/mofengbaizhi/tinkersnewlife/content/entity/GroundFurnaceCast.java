@@ -102,40 +102,67 @@ public final class GroundFurnaceCast {
         return tag.hasUUID("Owner") && player.getUUID().equals(tag.getUUID("Owner"));
     }
 
-    static void pour(LivingFurnace furnace, Player owner) {
+    static boolean seek(LivingFurnace furnace, ServerPlayer owner) {
         Level world = furnace.level();
         FluidStack fluid = furnace.bottom();
-        var casts = world.getEntitiesOfClass(ArmorStand.class, furnace.getBoundingBox().inflate(8), stand -> {
-            CompoundTag tag = stand.getPersistentData().getCompound(CAST);
-            return owned(tag, owner) && !tag.contains("Output") && stand.distanceToSqr(furnace) <= 64;
-        });
+        if (fluid.isEmpty()) return false;
+        var casts = world.getEntitiesOfClass(ArmorStand.class, furnace.getBoundingBox().inflate(8), stand ->
+                available(stand, owner) && stand.distanceToSqr(furnace) <= 64);
         casts.sort(Comparator.comparingDouble(furnace::distanceToSqr));
         for (ArmorStand stand : casts) {
-            CompoundTag tag = stand.getPersistentData().getCompound(CAST);
-            ItemStack cast = ItemStack.of(tag.getCompound("Cast"));
-            boolean basin = cast.is(TinkerTags.Items.BASIN_EMPTY_CASTS);
-            boolean emptyCast = basin || cast.is(TinkerTags.Items.TABLE_EMPTY_CASTS);
-            ICastingContainer input = new CastInput(emptyCast ? ItemStack.EMPTY : cast, fluid);
-            var recipeType = basin ? TinkerRecipeTypes.CASTING_BASIN.get() : TinkerRecipeTypes.CASTING_TABLE.get();
-            var recipe = world.getRecipeManager().getRecipeFor(recipeType, input, world).orElse(null);
+            Pour recipe = recipe(world, stand, fluid);
             if (recipe == null) continue;
-            int required = recipe.getFluidAmount(input);
-            if (required <= 0) continue;
-            if (required > fluid.getAmount()) {
-                furnace.refusePour(owner);
-                return;
+            double distance = stand.distanceToSqr(furnace);
+            if (distance > 5.29) {
+                if (!furnace.isSitting() && furnace.getNavigation().moveTo(stand, 1)) return true;
+                continue;
             }
-            var output = recipe.assemble(input, world.registryAccess());
-            if (output.isEmpty()) continue;
-            tag.put("Output", output.save(new CompoundTag()));
-            boolean consumed = !emptyCast && recipe.isConsumed(input);
-            tag.putBoolean("Consumed", consumed);
-            tag.putLong("Ready", world.getGameTime() + Math.max(0, recipe.getCoolingTime(input)));
-            if (consumed) stand.setItemSlot(EquipmentSlot.MAINHAND, output.copy());
-            furnace.drainBottom(required);
-            return;
+            if (recipe.amount() > fluid.getAmount()) furnace.refusePour(owner);
+            else furnace.beginPour(stand, fluid);
+            return true;
         }
+        return false;
     }
+
+    static boolean finishPour(LivingFurnace furnace, ServerPlayer owner, ArmorStand stand, FluidStack expected) {
+        if (stand == null || !available(stand, owner) || stand.distanceToSqr(furnace) > 6.25) return false;
+        FluidStack fluid = furnace.bottom();
+        if (!fluid.isFluidEqual(expected)) return false;
+        Pour recipe = recipe(furnace.level(), stand, fluid);
+        if (recipe == null) return false;
+        if (recipe.amount() > fluid.getAmount()) {
+            furnace.refusePour(owner);
+            return false;
+        }
+        CompoundTag tag = stand.getPersistentData().getCompound(CAST);
+        tag.put("Output", recipe.output().save(new CompoundTag()));
+        tag.putBoolean("Consumed", recipe.consumed());
+        tag.putLong("Ready", furnace.level().getGameTime() + recipe.cooling());
+        if (recipe.consumed()) stand.setItemSlot(EquipmentSlot.MAINHAND, recipe.output().copy());
+        furnace.drainBottom(recipe.amount());
+        return true;
+    }
+
+    private static boolean available(ArmorStand stand, Player owner) {
+        CompoundTag tag = stand.getPersistentData().getCompound(CAST);
+        return stand.isAlive() && owned(tag, owner) && !tag.contains("Output");
+    }
+
+    private static Pour recipe(Level world, ArmorStand stand, FluidStack fluid) {
+        ItemStack cast = ItemStack.of(stand.getPersistentData().getCompound(CAST).getCompound("Cast"));
+        boolean basin = cast.is(TinkerTags.Items.BASIN_EMPTY_CASTS);
+        boolean emptyCast = basin || cast.is(TinkerTags.Items.TABLE_EMPTY_CASTS);
+        ICastingContainer input = new CastInput(emptyCast ? ItemStack.EMPTY : cast, fluid);
+        var type = basin ? TinkerRecipeTypes.CASTING_BASIN.get() : TinkerRecipeTypes.CASTING_TABLE.get();
+        var recipe = world.getRecipeManager().getRecipeFor(type, input, world).orElse(null);
+        if (recipe == null) return null;
+        int amount = recipe.getFluidAmount(input);
+        ItemStack output = recipe.assemble(input, world.registryAccess());
+        return amount <= 0 || output.isEmpty() ? null : new Pour(amount, output, !emptyCast && recipe.isConsumed(input),
+                Math.max(0, recipe.getCoolingTime(input)));
+    }
+
+    private record Pour(int amount, ItemStack output, boolean consumed, int cooling) {}
 
     private record CastInput(ItemStack cast, FluidStack fluid) implements ICastingContainer {
         @Override public ItemStack getStack() { return cast; }

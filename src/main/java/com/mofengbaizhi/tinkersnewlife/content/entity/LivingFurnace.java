@@ -18,6 +18,14 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
@@ -40,13 +48,23 @@ import java.util.List;
 import java.util.Objects;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
-public final class LivingFurnace extends PathfinderMob implements IMeltingContainer {
+public final class LivingFurnace extends PathfinderMob implements IMeltingContainer, GeoEntity {
     private static final String ACTIVE = "tnl_living_furnace";
     private static final String STORED = "tnl_living_furnace_saved";
     private static final int[] HEALTH = {20,50,100,100,200};
     private static final int[] CAPACITY = {8000,18000,36000,40000,80000};
     private static final int[] TEMPERATURE = {1000,1000,1500,1750,2100};
     public static final int TRANSITION_TICKS = 24;
+    public static final int POUR_TICKS = 26;
+    private static final int POUR_RELEASE = 10;
+    private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.living_furnace.walk");
+    private static final RawAnimation SIT = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.sit");
+    private static final RawAnimation POUR = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.pour");
+    private static final RawAnimation REFUSE = RawAnimation.begin().thenPlayAndHold("animation.living_furnace.refuse");
+    private static final EntityDataAccessor<CompoundTag> POUR_VIEW =
+            SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.COMPOUND_TAG);
+    private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
+    private java.util.UUID pourTarget;
     private static final EntityDataAccessor<Long> ARRIVAL =
             SynchedEntityData.defineId(LivingFurnace.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> DEPARTURE =
@@ -74,6 +92,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     @Override protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(VIEW, new CompoundTag());
+        entityData.define(POUR_VIEW, new CompoundTag());
         entityData.define(ARRIVAL, -1L);
         entityData.define(DEPARTURE, -1L);
         entityData.define(REFUSAL, -1L);
@@ -187,6 +206,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
                     if (!remaining.isEmpty()) ItemHandlerHelper.giveItemToPlayer(owner, remaining);
                     furnace.entityData.set(DEPARTURE, world.getGameTime());
                     furnace.getNavigation().stop();
+                    furnace.entityData.set(POUR_VIEW, new CompoundTag());
                     furnace.setInvulnerable(true);
                     return ToggleResult.RECALLED;
                 }
@@ -217,18 +237,50 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     public boolean isSitting() { return entityData.get(SITTING); }
     public boolean isDeparting() { return departure() >= 0; }
 
+    public CompoundTag pourView() { return entityData.get(POUR_VIEW); }
+    public long pourStart() { return pourView().contains("Start") ? pourView().getLong("Start") : -1L; }
+    public boolean isPouring() { return pourStart() >= 0; }
+
+    @Override public AnimatableInstanceCache getAnimatableInstanceCache() { return animationCache; }
+
+    @Override public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "furnace", 3, state -> {
+            long now = level().getGameTime();
+            if (refusal() >= 0 && now - refusal() < 16) return state.setAndContinue(REFUSE);
+            if (isPouring()) return state.setAndContinue(POUR);
+            if (isSitting()) return state.setAndContinue(SIT);
+            if (state.isMoving() && !isDeparting()) return state.setAndContinue(WALK);
+            state.getController().forceAnimationReset();
+            return PlayState.STOP;
+        }));
+    }
+
+    void beginPour(ArmorStand target, FluidStack fluid) {
+        getNavigation().stop();
+        face(target);
+        pourTarget = target.getUUID();
+        CompoundTag data = new CompoundTag();
+        data.putLong("Start", level().getGameTime());
+        data.putLong("Target", target.blockPosition().asLong());
+        data.put("Fluid", fluid.writeToNBT(new CompoundTag()));
+        entityData.set(POUR_VIEW, data);
+    }
+
+    private void face(Entity target) {
+        double dx = target.getX() - getX();
+        double dz = target.getZ() - getZ();
+        if (dx * dx + dz * dz <= 1.0E-4) return;
+        float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90F;
+        setYRot(yaw);
+        setYBodyRot(yaw);
+        setYHeadRot(yaw);
+    }
+
     void refusePour(ServerPlayer owner) {
         long now = level().getGameTime();
         if (refusal() >= 0 && now - refusal() < 60) return;
         getNavigation().stop();
-        double dx = owner.getX() - getX();
-        double dz = owner.getZ() - getZ();
-        if (dx * dx + dz * dz > 1.0E-4) {
-            float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90F;
-            setYRot(yaw);
-            setYBodyRot(yaw);
-            setYHeadRot(yaw);
-        }
+        face(owner);
         entityData.set(REFUSAL, now);
     }
 
@@ -278,16 +330,32 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         }
         if (arrival() >= 0 && now - arrival() < TRANSITION_TICKS) return;
         ServerPlayer owner = ownerId() == null ? null : world.getServer().getPlayerList().getPlayer(ownerId());
-        if (owner != null && owner.level() == world) {
-            if (tickCount % 10 == 0) {
-                double distance = distanceToSqr(owner);
-                if (isSitting() || refusal() >= 0 && now - refusal() < 16) getNavigation().stop();
-                else if (distance > 256 && placeNear(owner)) getNavigation().stop();
-                else if (distance > 64) getNavigation().moveTo(owner, 1);
-                else getNavigation().stop();
-                remember(owner);
+        if (isPouring()) {
+            long age = now - pourStart();
+            if (age == POUR_RELEASE && owner != null && owner.level() == world) {
+                ArmorStand stand = pourTarget != null && world.getEntity(pourTarget) instanceof ArmorStand cast ? cast : null;
+                CompoundTag data = pourView().copy();
+                if (GroundFurnaceCast.finishPour(this, owner, stand, FluidStack.loadFluidStackFromNBT(data.getCompound("Fluid")))) {
+                    data.putBoolean("Released", true);
+                    entityData.set(POUR_VIEW, data);
+                }
             }
-            if (tickCount % 10 == 0 && !fluids.isEmpty()) GroundFurnaceCast.pour(this, owner);
+            if (age >= POUR_TICKS) {
+                entityData.set(POUR_VIEW, new CompoundTag());
+                pourTarget = null;
+            }
+            return;
+        }
+        if (owner != null && owner.level() == world && tickCount % 10 == 0) {
+            double distance = distanceToSqr(owner);
+            boolean refusing = refusal() >= 0 && now - refusal() < 16;
+            if (refusing) getNavigation().stop();
+            else if (!isSitting() && distance > 256 && placeNear(owner)) getNavigation().stop();
+            else if (!GroundFurnaceCast.seek(this, owner)) {
+                if (!isSitting() && distance > 64) getNavigation().moveTo(owner, 1);
+                else getNavigation().stop();
+            }
+            remember(owner);
         }
         if (tickCount % 16 == 0) melt();
     }
