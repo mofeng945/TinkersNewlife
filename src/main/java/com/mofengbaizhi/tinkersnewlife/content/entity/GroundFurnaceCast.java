@@ -168,7 +168,8 @@ public final class GroundFurnaceCast {
         if (event.getEntity() instanceof ArmorStand stand && !stand.level().isClientSide
                 && stand.getPersistentData().contains(CAST)) {
             ItemStack held = stand.getMainHandItem();
-            if (!held.hasTag() || !held.getTag().contains(DISPLAY)) {
+            if (!held.hasTag() || !held.getTag().contains(DISPLAY)
+                    || !held.getTag().getCompound(DISPLAY).contains("Consumed")) {
                 updateDisplay(stand, stand.getPersistentData().getCompound(CAST));
             }
         }
@@ -181,6 +182,7 @@ public final class GroundFurnaceCast {
         for (String key : new String[] {"Output", "Started", "Ready", "Fluid"}) {
             if (data.contains(key)) display.put(key, data.get(key).copy());
         }
+        display.putBoolean("Consumed", data.getBoolean("Consumed"));
         carrier.getOrCreateTag().put(DISPLAY, display);
         stand.setItemSlot(EquipmentSlot.MAINHAND, carrier);
     }

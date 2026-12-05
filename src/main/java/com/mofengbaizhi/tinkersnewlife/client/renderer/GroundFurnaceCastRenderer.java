@@ -33,37 +33,48 @@ public final class GroundFurnaceCastRenderer {
         CompoundTag state = tag.getCompound(GroundFurnaceCast.DISPLAY);
         double time = stand.level().getGameTime() + event.getPartialTick();
         boolean cooling = time < state.getLong("Ready");
-        ItemStack shown = !cooling ? ItemStack.of(state.getCompound("Output")) : ItemStack.EMPTY;
-        if (shown.isEmpty()) {
-            shown = carrier.copy();
-            shown.removeTagKey(GroundFurnaceCast.DISPLAY);
+        ItemStack cast = carrier.copy();
+        cast.removeTagKey(GroundFurnaceCast.DISPLAY);
+        ItemStack output = ItemStack.of(state.getCompound("Output"));
+        if (cooling || !state.getBoolean("Consumed") || output.isEmpty()) {
+            drawItem(event, stand, cast, .036, .48F);
         }
-
+        if (!cooling) {
+            if (!output.isEmpty()) drawItem(event, stand, output, .074, .29F);
+            return;
+        }
         var pose = event.getPoseStack();
         var buffers = event.getMultiBufferSource();
         int light = event.getPackedLight();
-        pose.pushPose();
-        try {
-            pose.translate(0, .036, 0);
-            pose.mulPose(Axis.XP.rotationDegrees(90));
-            pose.scale(.48F, .48F, .48F);
-            Minecraft.getInstance().getItemRenderer().renderStatic(shown, ItemDisplayContext.NONE,
-                    light, OverlayTexture.NO_OVERLAY, pose, buffers, stand.level(), stand.getId());
-        } finally {
-            pose.popPose();
-        }
-        if (!cooling) return;
         FluidStack fluid = FluidStack.loadFluidStackFromNBT(state.getCompound("Fluid"));
         if (fluid.isEmpty()) return;
         double elapsed = time - state.getLong("Started");
         double duration = Math.max(1, state.getLong("Ready") - state.getLong("Started"));
         float heat = (float) Mth.clamp(1 - elapsed / duration, 0, 1);
-        var pool = FluidCuboid.builder().from(5, 1.22F, 5).to(11, 1.22F + .42F * heat, 11)
+        float reveal = Mth.clamp(1F - heat * 2F, 0F, 1F);
+        if (reveal > 0 && !output.isEmpty()) drawItem(event, stand, output, .074, .29F * reveal);
+        float radius = 1.9F * (1F - reveal * .7F);
+        var pool = FluidCuboid.builder().from(8 - radius, .83F, 8 - radius).to(8 + radius, .83F + .15F * heat, 8 + radius)
                 .face(Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST).build();
         pose.pushPose();
         try {
             pose.translate(-.5, 0, -.5);
             FluidRenderer.renderScaledCuboid(pose, buffers, pool, fluid, 0F, fluid.getAmount(), light, false);
+        } finally {
+            pose.popPose();
+        }
+    }
+    private static void drawItem(RenderLivingEvent.Pre<?, ?> event, ArmorStand stand, ItemStack stack,
+                                 double height, float scale) {
+        var pose = event.getPoseStack();
+        pose.pushPose();
+        try {
+            pose.translate(0, height, 0);
+            pose.mulPose(Axis.XP.rotationDegrees(90));
+            pose.scale(scale, scale, scale);
+            Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.NONE,
+                    event.getPackedLight(), OverlayTexture.NO_OVERLAY, pose, event.getMultiBufferSource(),
+                    stand.level(), stand.getId());
         } finally {
             pose.popPose();
         }

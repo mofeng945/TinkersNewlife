@@ -475,6 +475,10 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         super.die(source);
     }
 
+    @Override protected void playStepSound(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (!isSitting() && !isDeparting()) playSound(net.minecraft.sounds.SoundEvents.STONE_STEP, .45F, .85F);
+    }
+
     @Override public void aiStep() {
         super.aiStep();
         if (!(level() instanceof ServerLevel world) || !isAlive()) return;
@@ -628,9 +632,13 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             if (!held.isEmpty() && !fluids.isEmpty()) {
                 IFluidHandlerItem tank = held.copyWithCount(1).getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).orElse(null);
                 if (tank != null) {
-                    int filled = tank.fill(bottom(), IFluidHandler.FluidAction.EXECUTE);
+                    var drained = bottom();
+                    int filled = tank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
                     if (filled > 0) {
                         drainBottom(filled);
+                        drained.setAmount(filled);
+                        level().playSound(null, blockPosition(), slimeknights.mantle.fluid.FluidTransferHelper.getFillSound(drained),
+                                net.minecraft.sounds.SoundSource.BLOCKS, 1F, 1F);
                         if (held.getCount() == 1) player.setItemInHand(hand, tank.getContainer());
                         else { held.shrink(1); ItemHandlerHelper.giveItemToPlayer(player, tank.getContainer()); }
                         return InteractionResult.CONSUME;
