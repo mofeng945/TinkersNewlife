@@ -161,14 +161,17 @@ public class SuperTierMagicModifier extends Modifier implements InventoryTickMod
     private static final int CAST_WINDOW = 2;
 
     /** 由 {@code IronSpellsArcaneHandler} 在铁魔法的 SpellOnCastEvent 上调用 ✓ */
-    public static void markCast(LivingEntity caster, String spellId) {
-        try {
-            if (caster == null || spellId == null || spellId.isEmpty()) return;
-            if (!inscribedFor(caster, spellId)) return;
-            CAST_UNTIL.put(caster.getUUID(), caster.level().getGameTime() + CAST_WINDOW);
-            CAST_SPELL.put(caster.getUUID(), spellId);
-        } catch (Throwable ignored) {
+    public static boolean markCast(LivingEntity caster, String spellId) {
+        if (caster == null || spellId == null || spellId.isEmpty()) return false;
+        if (!inscribedFor(caster, spellId)) {
+            CAST_UNTIL.remove(caster.getUUID());
+            CAST_SPELL.remove(caster.getUUID());
+            clearCastPower(caster);
+            return false;
         }
+        CAST_UNTIL.put(caster.getUUID(), caster.level().getGameTime() + CAST_WINDOW);
+        CAST_SPELL.put(caster.getUUID(), spellId);
+        return true;
     }
 
     /** 该生物此刻是否正在结算一次超位魔法（用于治疗 ÷3、状态时长 ×2/3） */

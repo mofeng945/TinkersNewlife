@@ -375,7 +375,7 @@ public final class IronSpellsArcaneHandler {
             if (!(playerObj instanceof net.minecraft.world.entity.LivingEntity caster)) return;
             Object idObj = invoke(event, "getSpellId");
             if (!(idObj instanceof String spellId) || spellId.isEmpty()) return;
-            com.mofengbaizhi.tinkersnewlife.content.modifier.SuperTierMagicModifier.markCast(caster, spellId);
+            if (!com.mofengbaizhi.tinkersnewlife.content.modifier.SuperTierMagicModifier.markCast(caster, spellId)) return;
             // ⭐ 属性方案：施法瞬间给 SPELL_POWER +2.0（×3）——
             //    getRadius()/getDuration() 都经由 getSpellPower → 读这个属性 ✓，
             //    所以范围/持续会立刻变大 ✓（不再依赖 mixin ✗）
