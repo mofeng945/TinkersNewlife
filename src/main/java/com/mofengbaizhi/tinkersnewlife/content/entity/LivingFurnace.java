@@ -96,6 +96,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private boolean followingOwner;
     private final List<FluidStack> fluids = new ArrayList<>();
     private int rank = 1;
+    private int storageCapacity = CAPACITY[0];
     private final int[] progress = new int[INPUT_SLOTS];
     private final int[] required = new int[INPUT_SLOTS];
     private final int[] requiredTemperature = new int[INPUT_SLOTS];
@@ -132,6 +133,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private CompoundTag state() {
         CompoundTag tag = new CompoundTag();
         tag.putInt("Rank", rank);
+        tag.putInt("Capacity", storageCapacity);
         ListTag list = new ListTag();
         for (FluidStack fluid : fluids) list.add(fluid.writeToNBT(new CompoundTag()));
         tag.put("Fluids", list);
@@ -140,6 +142,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
 
     private void restore(CompoundTag tag) {
         rank = Math.max(1, Math.min(5, tag.getInt("Rank")));
+        storageCapacity = capacity(tag);
         fluids.clear();
         for (var item : tag.getList("Fluids", 10)) {
             FluidStack fluid = FluidStack.loadFluidStackFromNBT((CompoundTag) item);
@@ -151,7 +154,10 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private void sync() { entityData.set(VIEW, state()); }
 
     public CompoundTag view() { return entityData.get(VIEW); }
-    public static int capacity(CompoundTag view) { return CAPACITY[Math.max(1, Math.min(5, view.getInt("Rank"))) - 1]; }
+    public static int capacity(CompoundTag view) {
+        int saved = view.getInt("Capacity");
+        return saved > 0 ? saved : CAPACITY[Math.max(1, Math.min(5, view.getInt("Rank"))) - 1];
+    }
     public static int temperature(CompoundTag view) { return TEMPERATURE[Math.max(1, Math.min(5, view.getInt("Rank"))) - 1]; }
 
     @Override public void addAdditionalSaveData(CompoundTag tag) {
@@ -212,7 +218,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
 
     public enum ToggleResult { FAILED, SUMMONED, RECALLED }
 
-    public static ToggleResult toggle(ServerPlayer owner, int level) {
+    public static ToggleResult toggle(ServerPlayer owner, int level, double spellPower) {
         CompoundTag data = ownerData(owner);
         CompoundTag active = data.getCompound(ACTIVE);
         if (active.hasUUID("Id")) {
@@ -247,6 +253,9 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         if (furnace == null) return ToggleResult.FAILED;
         furnace.restore(data.getCompound(STORED));
         furnace.rank = Math.max(1, Math.min(5, level));
+        double multiplier = Double.isFinite(spellPower) ? spellPower : 1D;
+        furnace.storageCapacity = (int) Math.max(1L, Math.min(Integer.MAX_VALUE,
+                Math.round(CAPACITY[furnace.rank - 1] * multiplier)));
         furnace.getPersistentData().putUUID("Owner", owner.getUUID());
         Objects.requireNonNull(furnace.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(HEALTH[furnace.rank - 1]);
         furnace.setHealth(furnace.getMaxHealth());
@@ -497,7 +506,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         if (progress[slot] < required[slot] && ++progress[slot] < required[slot]) return;
         FluidStack output = recipe.getOutput(this);
         int occupied = fluids.stream().mapToInt(FluidStack::getAmount).sum();
-        if (output.isEmpty() || output.getAmount() > CAPACITY[rank - 1] - occupied) return;
+        if (output.isEmpty() || output.getAmount() > storageCapacity - occupied) return;
         for (FluidStack fluid : fluids) {
             if (fluid.isFluidEqual(output)) {
                 fluid.grow(output.getAmount());

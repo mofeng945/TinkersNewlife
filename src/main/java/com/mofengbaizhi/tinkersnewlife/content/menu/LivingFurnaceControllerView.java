@@ -63,7 +63,10 @@ final class LivingFurnaceControllerView extends SmelteryBlockEntity {
         }
         refreshing = true;
         try {
-            tank.setCapacity(LivingFurnace.capacity(view));
+            // Existing fluid can exceed the new capacity after resummoning at lower spell power.
+            // Keep it accessible while preventing any additional fill until drained below capacity.
+            int occupied = layers.stream().mapToInt(FluidStack::getAmount).sum();
+            tank.setCapacity(Math.max(LivingFurnace.capacity(view), occupied));
             tank.setFluids(layers);
             lastView = view;
         } finally {

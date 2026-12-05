@@ -85,7 +85,7 @@ public final class LivingFurnaceSpell extends AbstractSpell {
 
     @Override public void onCast(Level level, int rank, LivingEntity caster, CastSource source, MagicData data) {
         if (caster instanceof ServerPlayer player) {
-            switch (LivingFurnace.toggle(player, rank)) {
+            switch (LivingFurnace.toggle(player, rank, getEntityPowerMultiplier(player))) {
                 case FAILED -> player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                         "spell.tinkersnewlife.living_furnace.unavailable"), true);
                 case RECALLED -> startCooldown(player);
