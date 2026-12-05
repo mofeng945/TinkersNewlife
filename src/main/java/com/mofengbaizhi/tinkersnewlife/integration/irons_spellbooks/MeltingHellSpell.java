@@ -11,19 +11,26 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 public final class MeltingHellSpell extends AbstractSpell {
     public static final ResourceLocation ID = new ResourceLocation("tinkersnewlife", "melting_hell");
-    // Casting stays disabled until the duration, range and casting costs are set.
-    private static final int DURATION_TICKS = 0;
-    private static final double RANGE = 0;
+    private static final double RANGE = 12;
     private static final DefaultConfig CONFIG = new DefaultConfig()
             .setSchoolResource(ArtificeSchool.ID).setMinRarity(SpellRarity.RARE)
-            .setMaxLevel(5).setCooldownSeconds(0).setAllowCrafting(true).build();
+            .setMaxLevel(5).setCooldownSeconds(60).setAllowCrafting(true).build();
     private static final int[] DAMAGE = {1, 1, 3, 5, 7};
     private static final int[] CONVERSION = {1, 1, 2, 3, 4};
     private static final int[] SIZE = {3, 5, 5, 9, 9};
+    private static final int[] DURATION_TICKS = {100, 140, 140, 200, 300};
+
+    public MeltingHellSpell() {
+        baseManaCost = 100;
+        manaCostPerLevel = 0;
+        castTime = 200;
+    }
 
     @Override public ResourceLocation getSpellResource() { return ID; }
     @Override public DefaultConfig getDefaultConfig() { return CONFIG; }
@@ -51,19 +58,30 @@ public final class MeltingHellSpell extends AbstractSpell {
     }
 
     @Override public boolean checkPreCastConditions(Level level, int rank, LivingEntity caster, MagicData data) {
-        return caster instanceof ServerPlayer player && DURATION_TICKS > 0 && RANGE > 0
+        return caster instanceof ServerPlayer player
                 && MeltingHellDomain.target(player, RANGE) != null
                 && super.checkPreCastConditions(level, rank, caster, data);
     }
 
+    @Override public boolean attemptInitiateCast(ItemStack stack, int rank, Level level, Player player,
+                                                 CastSource source, boolean triggerCooldown, String slot) {
+        var data = MagicData.getPlayerMagicData(player);
+        return !(data.isCasting() && getSpellId().equals(data.getCastingSpellId()))
+                && super.attemptInitiateCast(stack, rank, level, player, source, triggerCooldown, slot);
+    }
+
+    @Override public void onServerPreCast(Level level, int rank, LivingEntity caster, MagicData data) {
+        if (caster instanceof ServerPlayer player) data.setAdditionalCastData(MeltingHellDomain.target(player, RANGE));
+        super.onServerPreCast(level, rank, caster, data);
+    }
+
     @Override public void onCast(Level level, int rank, LivingEntity caster, CastSource source, MagicData data) {
-        if (caster instanceof ServerPlayer player && DURATION_TICKS > 0 && RANGE > 0) {
-            var target = MeltingHellDomain.target(player, RANGE);
-            if (target != null) {
-                int index = Math.max(1, Math.min(rank, DAMAGE.length)) - 1;
-                MeltingHellDomain.start(this, player, target, SIZE[index], DURATION_TICKS,
-                        (float) (DAMAGE[index] * getEntityPowerMultiplier(player)), CONVERSION[index]);
-            }
+        if (caster instanceof ServerPlayer player && data.getAdditionalCastData() instanceof MeltingHellDomain.Target target) {
+            int index = Math.max(1, Math.min(rank, DAMAGE.length)) - 1;
+            double power = getEntityPowerMultiplier(player);
+            int duration = (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(DURATION_TICKS[index] * power)));
+            MeltingHellDomain.start(this, player, target.resolve(player.serverLevel()), SIZE[index], duration,
+                    (float) (DAMAGE[index] * power), CONVERSION[index]);
         }
         super.onCast(level, rank, caster, source, data);
     }

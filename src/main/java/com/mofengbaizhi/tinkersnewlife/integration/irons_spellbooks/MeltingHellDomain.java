@@ -63,14 +63,14 @@ final class MeltingHellDomain {
         bounds = new AABB(center.offset(-radius, -radius, -radius), center.offset(radius + 1, radius + 1, radius + 1));
     }
 
-    static BlockPos target(ServerPlayer player, double range) {
+    static Target target(ServerPlayer player, double range) {
         var level = player.serverLevel();
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         Vec3 end = eye.add(look.scale(range));
         var block = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         double best = block.getType() == HitResult.Type.MISS ? range : eye.distanceTo(block.getLocation());
-        BlockPos result = block.getType() == HitResult.Type.MISS ? null : block.getBlockPos();
+        Target result = block.getType() == HitResult.Type.MISS ? null : new Target(block.getBlockPos(), null);
         for (var candidate : level.getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(range * 0.09 + 2),
                 entity -> entity != player && entity.isAlive() && !entity.isSpectator() && entity.isPickable())) {
             AABB box = candidate.getBoundingBox();
@@ -81,9 +81,20 @@ final class MeltingHellDomain {
             if (level.clip(new ClipContext(eye, point, ClipContext.Block.COLLIDER,
                     ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS) continue;
             best = distance;
-            result = BlockPos.containing(point);
+            result = new Target(BlockPos.containing(point), candidate.getUUID());
         }
         return result;
+    }
+
+    record Target(BlockPos position, UUID entityId) implements io.redspace.ironsspellbooks.api.spells.ICastData {
+        BlockPos resolve(ServerLevel level) {
+            if (entityId != null && level.getEntity(entityId) instanceof LivingEntity entity && entity.isAlive()) {
+                return BlockPos.containing(entity.getBoundingBox().getCenter());
+            }
+            return position;
+        }
+
+        @Override public void reset() {}
     }
 
     static void start(MeltingHellSpell spell, ServerPlayer player, BlockPos center, int size,
