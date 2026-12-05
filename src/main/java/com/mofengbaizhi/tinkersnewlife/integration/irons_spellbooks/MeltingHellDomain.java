@@ -169,7 +169,8 @@ final class MeltingHellDomain {
                 level.sendParticles(ParticleTypes.FLAME, x, y, z, 2, 0.12, 0.28, 0.12, 0.015);
             }
         }
-        for (var target : level.getEntitiesOfClass(LivingEntity.class, bounds, entity -> entity.isAlive() && !entity.isSpectator())) {
+        for (var target : level.getEntitiesOfClass(LivingEntity.class, bounds,
+                entity -> entity != player && entity.isAlive() && !entity.isSpectator())) {
             slowed.add(target);
             if (!pulse || damage <= 0) continue;
             var recipe = EntityMeltingRecipeCache.findRecipe(level.getRecipeManager(), target.getType());
