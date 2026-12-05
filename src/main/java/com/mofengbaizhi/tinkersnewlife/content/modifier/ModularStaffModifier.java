@@ -22,11 +22,8 @@ import org.slf4j.LoggerFactory;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierEntry;
 import slimeknights.tconstruct.library.modifiers.ModifierHooks;
-import slimeknights.tconstruct.library.modifiers.hook.combat.MeleeDamageModifierHook;
 import slimeknights.tconstruct.library.modifiers.hook.build.ToolStatsModifierHook;
 import slimeknights.tconstruct.library.module.ModuleHookMap;
-import slimeknights.tconstruct.library.tools.context.ToolAttackContext;
-import slimeknights.tconstruct.library.tools.nbt.IToolStackView;
 import slimeknights.tconstruct.library.tools.nbt.IToolContext;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.library.tools.stat.ToolStats;
@@ -35,18 +32,17 @@ import slimeknights.tconstruct.library.tools.stat.ModifierStatsBuilder;
 import slimeknights.tconstruct.library.tools.stat.ToolStatId;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
-public class ModularStaffModifier extends Modifier implements MeleeDamageModifierHook, ToolStatsModifierHook {
+public class ModularStaffModifier extends Modifier implements ToolStatsModifierHook {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ModularStaffModifier.class);
 
-    private static final float MELEE_BONUS = 1.5f;
     public static final FloatToolStat SPELL_ATTACK_DAMAGE = ToolStats.register(new FloatToolStat(
             new ToolStatId(TinkersNewlife.MOD_ID, "staff_spell_attack_damage"), 0x55DFFF, -1F, -1F, 2048F));
 
     @Override
     protected void registerHooks(ModuleHookMap.Builder hookBuilder) {
         super.registerHooks(hookBuilder);
-        hookBuilder.addHook(this, ModifierHooks.MELEE_DAMAGE, ModifierHooks.TOOL_STATS);
+        hookBuilder.addHook(this, ModifierHooks.TOOL_STATS);
     }
 
     @Override
@@ -63,15 +59,6 @@ public class ModularStaffModifier extends Modifier implements MeleeDamageModifie
         if (context.getModifierLevel(Modifiers.PHYSICAL_MAGIC.getId()) == 0) {
             ToolStats.ATTACK_DAMAGE.multiply(builder, 0);
         }
-    }
-
-    // ============================================================
-    //  功能1：近战附加固定伤害（不受等级影响）
-    // ============================================================
-    @Override
-    public float getMeleeDamage(IToolStackView tool, ModifierEntry modifier,
-                                ToolAttackContext context, float baseDamage, float damage) {
-        return tool.getModifierLevel(Modifiers.PHYSICAL_MAGIC.getId()) > 0 ? damage + MELEE_BONUS : damage;
     }
 
     // ============================================================
@@ -122,12 +109,14 @@ public class ModularStaffModifier extends Modifier implements MeleeDamageModifie
             return originalDamage;
         }
 
-        // ✅ 使用 ToolHelper 安全获取，避免 "non-modifiable tool" 警告
-        ToolStack tool = ToolHelper.getToolStack(staffStack);
-        if (tool == null) return originalDamage;
+        SpellBonus bonus = getSpellBonus(player, staffStack);
+        return originalDamage * (1.0f + bonus.powerMultiplier()) + bonus.flatDamage();
+    }
 
+    public static SpellBonus getSpellBonus(Player player, ItemStack staffStack) {
+        ToolStack tool = ToolHelper.getToolStack(staffStack);
         int level = ToolHelper.getActiveModifierLevel(tool, Modifiers.MODULAR_STAFF_MODIFIER.getId());
-        if (level <= 0) return originalDamage;
+        if (tool == null || level <= 0) return SpellBonus.NONE;
 
         // 法杖近战伤害
         float meleeDamage = tool.getStats().get(ToolStats.ATTACK_DAMAGE);
@@ -137,7 +126,7 @@ public class ModularStaffModifier extends Modifier implements MeleeDamageModifie
         // 玩家基础近战伤害
         AttributeInstance attackAttr = player.getAttribute(Attributes.ATTACK_DAMAGE);
         float basePlayerDamage = attackAttr != null ? (float) attackAttr.getValue() : 1.0f;
-        if (staffStack == mainHand && staffDamage != meleeDamage) {
+        if (staffStack == player.getMainHandItem() && staffDamage != meleeDamage) {
             basePlayerDamage += staffDamage - meleeDamage;
         }
 
@@ -145,7 +134,11 @@ public class ModularStaffModifier extends Modifier implements MeleeDamageModifie
         float bonusDamage = staffDamage * 0.5f + basePlayerDamage * 0.2f;
         float powerMultiplier = (staffDamage + basePlayerDamage) / 10.0f * 0.01f;
 
-        return originalDamage * (1.0f + powerMultiplier) + bonusDamage;
+        return new SpellBonus(bonusDamage, powerMultiplier);
+    }
+
+    public record SpellBonus(float flatDamage, float powerMultiplier) {
+        public static final SpellBonus NONE = new SpellBonus(0F, 0F);
     }
 
     // ============================================================

@@ -6,6 +6,8 @@ import com.mofengbaizhi.tinkersnewlife.client.data.ClientCurseData;
 import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
 import com.mofengbaizhi.tinkersnewlife.content.item.CurseCoreItem;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
+import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.ModularStaffModifier;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 
 import net.minecraft.ChatFormatting;
@@ -38,6 +40,16 @@ public class ModTooltips {
     @SubscribeEvent
     public static void onItemTooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
+        if (stack.getItem() instanceof ModularStaffItem
+                && net.minecraft.client.gui.screens.Screen.hasShiftDown()
+                && event.getEntity() != null) {
+            var bonus = ModularStaffModifier.getSpellBonus(event.getEntity(), stack);
+            var format = ItemStack.ATTRIBUTE_MODIFIER_FORMAT;
+            event.getToolTip().add(Component.translatable("tooltip.tinkersnewlife.staff_spell_damage",
+                    format.format(bonus.flatDamage())).withStyle(ChatFormatting.AQUA));
+            event.getToolTip().add(Component.translatable("tooltip.tinkersnewlife.staff_spell_power",
+                    format.format(bonus.powerMultiplier() * 100F)).withStyle(ChatFormatting.AQUA));
+        }
 
         // ⭐ §813：先把提示里的"通用词"（术式键 / 反转键 / 形态选择键）替换成**当前实际按键** ✓
         //    （用户口径：改了快捷键，提示也跟着变 ✓）
