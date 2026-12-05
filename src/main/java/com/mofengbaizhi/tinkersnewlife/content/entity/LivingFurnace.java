@@ -95,9 +95,13 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     private int rank = 1;
     private int progress;
     private int required;
+    private int requiredTemperature;
     private IMeltingRecipe heatingRecipe;
 
-    public LivingFurnace(EntityType<? extends LivingFurnace> type, Level level) { super(type, level); }
+    public LivingFurnace(EntityType<? extends LivingFurnace> type, Level level) {
+        super(type, level);
+        input.addListener(container -> resetHeating());
+    }
 
     public static AttributeSupplier.Builder attributes() {
         return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20).add(Attributes.MOVEMENT_SPEED, .28);
@@ -454,11 +458,16 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         IMeltingRecipe recipe = level().getRecipeManager()
                 .getRecipeFor(TinkerRecipeTypes.MELTING.get(), this, level()).orElse(null);
         if (recipe != heatingRecipe) { progress = 0; heatingRecipe = recipe; }
-        if (recipe == null || recipe.getTemperature(this) > TEMPERATURE[rank - 1]) {
+        if (recipe == null) {
             resetHeating();
             return;
         }
         required = Math.max(1, recipe.getTime(this));
+        requiredTemperature = recipe.getTemperature(this);
+        if (requiredTemperature > TEMPERATURE[rank - 1]) {
+            progress = 0;
+            return;
+        }
         if (progress < required && ++progress < required) return;
         FluidStack output = recipe.getOutput(this);
         int occupied = fluids.stream().mapToInt(FluidStack::getAmount).sum();
@@ -480,9 +489,11 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         sync();
     }
 
-    public void resetHeating() { progress = required = 0; }
+    private void resetHeating() { progress = required = requiredTemperature = 0; }
 
-    public int heatPercent() { return required == 0 ? 0 : (int) (progress * 100L / required); }
+    public int meltingProgress() { return progress; }
+    public int meltingRequired() { return required; }
+    public int meltingTemperature() { return requiredTemperature; }
 
     public FluidStack bottom() { return fluids.isEmpty() ? FluidStack.EMPTY : fluids.get(0).copy(); }
 
@@ -494,9 +505,11 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         sync();
     }
 
-    public void moveToBottom(int index) {
-        if (index <= 0 || index >= fluids.size()) return;
-        fluids.add(0, fluids.remove(index));
+    public void replaceFluids(List<FluidStack> layers) {
+        fluids.clear();
+        for (FluidStack layer : layers) {
+            if (!layer.isEmpty()) fluids.add(layer.copy());
+        }
         sync();
     }
 
