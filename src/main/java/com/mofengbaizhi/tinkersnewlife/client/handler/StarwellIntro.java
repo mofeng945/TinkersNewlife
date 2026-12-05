@@ -32,6 +32,10 @@ import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class StarwellIntro {
     private static final int BARS_IN = 14;
+    static final int GATE_OPEN = 98;
+    public static final int STEP_END = 130;
+    public static final int WEAPON_DRAW = 163;
+    public static final int POSE_END = 194;
     private static final int SIDE = 145;
     private static final int FACE = 176;
     private static final int WIDE = 198;
@@ -53,6 +57,7 @@ public final class StarwellIntro {
         final Vec3 openingEye;
         final Vec3 openingTarget;
         int bossId;
+        int lastEffectTick = -1;
 
         Scene(Minecraft mc, PacketStarwellIntro packet) {
             level = mc.level;
@@ -91,7 +96,17 @@ public final class StarwellIntro {
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && current() == null) scene = null;
+        if (event.phase != TickEvent.Phase.END) return;
+        Scene active = current();
+        if (active == null) {
+            scene = null;
+            return;
+        }
+        int age = (int) active.age(0);
+        if (age != active.lastEffectTick) {
+            StarwellIntroEffects.particles(active.level, active.altar, age, active.lastEffectTick);
+            active.lastEffectTick = age;
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -104,6 +119,7 @@ public final class StarwellIntro {
         double facing = 0;
         if (s.level.getEntity(s.bossId) instanceof KtuluMomo boss) {
             center = boss.getPosition((float) event.getPartialTick());
+            center = center.add(entryOffset(boss, age));
             height = boss.getBbHeight();
             facing = Math.toRadians(boss.getYRot());
         }
@@ -127,7 +143,7 @@ public final class StarwellIntro {
         } else {
             double pull = ease((age - WIDE) / (BARS_OUT - WIDE));
             target = center.add(0, height * (.84 - .24 * pull), 0);
-            eye = orbit(target, facing, 2.07 + 9.8 * pull, .15 + 3.5 * pull);
+            eye = orbit(target, facing + Math.toRadians(16 * pull), 2.07 + 9.8 * pull, .15 + 3.5 * pull);
             if (age > BARS_OUT) {
                 double back = ease((age - BARS_OUT) / (PacketStarwellIntro.END - BARS_OUT));
                 var player = Minecraft.getInstance().player;
@@ -184,6 +200,7 @@ public final class StarwellIntro {
         int bar = (int) Math.round(Math.max(0, (height - width / 2.39) * .5) * amount);
         event.getGuiGraphics().fill(0, 0, width, bar, 0xFF000000);
         event.getGuiGraphics().fill(0, height - bar, width, height, 0xFF000000);
+        StarwellIntroEffects.impact(event.getGuiGraphics(), width, height, bar, age);
         event.setCanceled(true);
     }
 
@@ -214,11 +231,29 @@ public final class StarwellIntro {
         input.jumping = false;
     }
 
+    public static boolean ownsBeacon(net.minecraft.world.level.block.entity.BeaconBlockEntity beacon) {
+        Scene active = current();
+        return active != null && beacon.getLevel() == active.level
+                && beacon.getBlockPos().equals(active.start.altar().below(12));
+    }
+
+    public static double bossAge(KtuluMomo boss, float partialTick) {
+        Scene active = current();
+        return active != null && boss.level() == active.level && boss.getId() == active.bossId
+                ? active.age(partialTick) : -1;
+    }
+
+    public static Vec3 entryOffset(KtuluMomo boss, double age) {
+        double distance = -1.75 * (1 - ease((age - PacketStarwellIntro.REVEAL) / (STEP_END - PacketStarwellIntro.REVEAL)));
+        double yaw = Math.toRadians(boss.getYRot());
+        return new Vec3(-Math.sin(yaw) * distance, 0, Math.cos(yaw) * distance);
+    }
+
     public static int bossLight(KtuluMomo boss, int packedLight) {
         Scene s = current();
         if (s == null || s.bossId != boss.getId()) return packedLight;
         double age = s.age(0);
-        int block = age < FACE ? 2 : age < WIDE ? 15 : 11;
+        int block = age < STEP_END ? 5 : age < FACE ? 10 : age < WIDE ? 15 : 11;
         return net.minecraft.client.renderer.LightTexture.pack(block,
                 net.minecraft.client.renderer.LightTexture.sky(packedLight));
     }
@@ -231,10 +266,10 @@ public final class StarwellIntro {
         Vec3 camera = event.getCamera().getPosition();
         var pose = event.getPoseStack();
         var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 5 && age < PacketStarwellIntro.REVEAL; i++) {
             double radius = i == 0 ? 0 : 6.5;
             double angle = (i - 1) * Math.PI / 2;
-            double strength = ease((age - 18 - i * 13) / 9) * ease((PacketStarwellIntro.END - age) / 18);
+            double strength = ease((age - 18 - i * 13) / 9) * ease((PacketStarwellIntro.REVEAL - age) / 18);
             if (strength <= 0) continue;
             pose.pushPose();
             try {
@@ -248,6 +283,7 @@ public final class StarwellIntro {
                 pose.popPose();
             }
         }
+        StarwellIntroEffects.gates(pose, buffers, s.altar.subtract(camera), age);
         buffers.endBatch();
     }
 

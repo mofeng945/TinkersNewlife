@@ -1,5 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.client.model;
 
+import com.mofengbaizhi.tinkersnewlife.client.handler.StarwellIntro;
+import com.mofengbaizhi.tinkersnewlife.network.PacketStarwellIntro;
 import com.mofengbaizhi.tinkersnewlife.content.entity.KtuluMomo;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
@@ -71,6 +73,7 @@ public class MomoGeoModel extends GeoModel<KtuluMomo> {
     public void setCustomAnimations(KtuluMomo animatable, long instanceId,
                                     AnimationState<KtuluMomo> animationState) {
         super.setCustomAnimations(animatable, instanceId, animationState);
+        applyIntroPose(StarwellIntro.bossAge(animatable, animationState.getPartialTick()));
         CoreGeoBone head = this.getAnimationProcessor().getBone("head");
         if (head == null) {
             return;
@@ -89,6 +92,41 @@ public class MomoGeoModel extends GeoModel<KtuluMomo> {
         // writes this bone. Adding to getRot*() accumulates a new turn every frame.
         head.setRotY(head.getInitialSnapshot().getRotY() + headYaw * deg);
         head.setRotX(head.getInitialSnapshot().getRotX() + headPitch * deg);
+    }
+
+    private record BonePose(CoreGeoBone bone, float x, float z) {}
+    private final java.util.List<BonePose> introPose = new java.util.ArrayList<>(4);
+
+    private void applyIntroPose(double age) {
+        if (age < PacketStarwellIntro.REVEAL || age >= StarwellIntro.POSE_END) return;
+        double step = Mth.clamp((age - PacketStarwellIntro.REVEAL) / (StarwellIntro.STEP_END - PacketStarwellIntro.REVEAL), 0, 1);
+        float stride = (float) (Math.sin(step * Math.PI * 4) * Math.sin(step * Math.PI));
+        float reach = (float) (smoothstep(Mth.clamp((age - 143) / 18, 0, 1))
+                * smoothstep(Mth.clamp((StarwellIntro.POSE_END - age) / 22, 0, 1)));
+        poseBone("rightLeg2", 0.6F * stride, 0);
+        poseBone("leftLeg2", -0.6F * stride, 0);
+        poseBone("rightArm2", -0.36F * stride - .18F * reach, 1.16F * reach);
+        poseBone("leftArm2", 0.36F * stride - .18F * reach, -1.16F * reach);
+    }
+
+    private static double smoothstep(double t) {
+        return t * t * (3 - 2 * t);
+    }
+
+    private void poseBone(String name, float x, float z) {
+        CoreGeoBone bone = getAnimationProcessor().getBone(name);
+        if (bone == null) return;
+        introPose.add(new BonePose(bone, bone.getRotX(), bone.getRotZ()));
+        bone.setRotX(bone.getInitialSnapshot().getRotX() + x);
+        bone.setRotZ(bone.getInitialSnapshot().getRotZ() + z);
+    }
+
+    public void restoreIntroPose() {
+        for (BonePose pose : introPose) {
+            pose.bone().setRotX(pose.x());
+            pose.bone().setRotZ(pose.z());
+        }
+        introPose.clear();
     }
 
     private static final ResourceLocation[] EXTRA_CLIPS = { MOVEMENT, new ResourceLocation("tinkersnewlife", "animations/ktulu_momo_combat.animation.json") };

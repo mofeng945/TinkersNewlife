@@ -3,6 +3,7 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 import com.mofengbaizhi.tinkersnewlife.client.model.MomoGeoModel;
 import com.mofengbaizhi.tinkersnewlife.content.entity.KtuluMomo;
 import com.mofengbaizhi.tinkersnewlife.content.skill.MomoPose;
+import com.mofengbaizhi.tinkersnewlife.client.handler.StarwellIntro;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -88,10 +89,21 @@ public class KtuluMomoRenderer extends GeoEntityRenderer<KtuluMomo> {
     @Override
     public void render(KtuluMomo entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight) {
-        packedLight = com.mofengbaizhi.tinkersnewlife.client.handler.StarwellIntro.bossLight(entity, packedLight);
+        packedLight = StarwellIntro.bossLight(entity, packedLight);
         if (entity.visualPhase() >= 2 && entity.isAlive()) MomoPhaseGlow.drawSigil(entity, partialTick, poseStack, buffer);
         // ① 本体
-        super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
+        double introAge = StarwellIntro.bossAge(entity, partialTick);
+        poseStack.pushPose();
+        try {
+            if (introAge >= 0) {
+                Vec3 offset = StarwellIntro.entryOffset(entity, introAge);
+                poseStack.translate(offset.x, offset.y, offset.z);
+            }
+            super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
+        } finally {
+            poseStack.popPose();
+            ((MomoGeoModel) getGeoModel()).restoreIntroPose();
+        }
 
         int id = entity.getId();
         int now = entity.tickCount;

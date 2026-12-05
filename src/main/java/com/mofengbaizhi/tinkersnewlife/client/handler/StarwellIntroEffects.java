@@ -1,0 +1,112 @@
+package com.mofengbaizhi.tinkersnewlife.client.handler;
+
+import com.mofengbaizhi.tinkersnewlife.network.PacketStarwellIntro;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+
+final class StarwellIntroEffects {
+    private static final double GATE_Z = -1.85;
+    private static final double HAND_X = 0.93;
+    private static final BlockParticleOption DEBRIS =
+            new BlockParticleOption(ParticleTypes.BLOCK, Blocks.CRYING_OBSIDIAN.defaultBlockState());
+
+    private StarwellIntroEffects() {}
+
+    static void gates(PoseStack pose, MultiBufferSource buffers, Vec3 origin, double age) {
+        float central = envelope(age, StarwellIntro.GATE_OPEN, 10, StarwellIntro.STEP_END, 11);
+        float hands = envelope(age, 145, 11, 177, 10);
+        if (central <= 0 && hands <= 0) return;
+        VertexConsumer quads = buffers.getBuffer(RenderType.debugQuads());
+        Matrix4f matrix = pose.last().pose();
+        if (central > 0) {
+            gate(quads, matrix, origin.add(0, 0.97, GATE_Z), .68F * central, 1.03F * central,
+                    age, age < PacketStarwellIntro.REVEAL);
+        }
+        if (hands > 0) {
+            gate(quads, matrix, origin.add(HAND_X, 1.23, .04), .32F * hands, .52F * hands, age, false);
+            gate(quads, matrix, origin.add(-HAND_X, 1.23, .04), .32F * hands, .52F * hands, age, false);
+        }
+    }
+
+    private static void gate(VertexConsumer quads, Matrix4f matrix, Vec3 center, float width, float height,
+                             double age, boolean fill) {
+        for (int i = 0; i < 16; i++) {
+            Vec3 a = rim(center, width, height, age, i);
+            Vec3 b = rim(center, width, height, age, i + 1);
+            Vec3 innerA = a.lerp(center, .12);
+            Vec3 innerB = b.lerp(center, .12);
+            quad(quads, matrix, a, b, innerB, innerA, i % 3 == 0 ? 0xFFE2D8FF : 0xFF8549BA);
+            if (fill) quad(quads, matrix, innerA, innerB, center, center, 0xFF130B24);
+        }
+    }
+
+    private static Vec3 rim(Vec3 center, float width, float height, double age, int index) {
+        double angle = index * Math.PI / 8;
+        double jitter = 1 + .08 * Math.sin(angle * 7 - age * .55);
+        return center.add(Math.cos(angle) * width * jitter, Math.sin(angle) * height * jitter, 0);
+    }
+
+    private static void quad(VertexConsumer out, Matrix4f matrix, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color) {
+        vertex(out, matrix, a, color);
+        vertex(out, matrix, b, color);
+        vertex(out, matrix, c, color);
+        vertex(out, matrix, d, color);
+        vertex(out, matrix, d, color);
+        vertex(out, matrix, c, color);
+        vertex(out, matrix, b, color);
+        vertex(out, matrix, a, color);
+    }
+
+    private static void vertex(VertexConsumer out, Matrix4f matrix, Vec3 point, int color) {
+        out.vertex(matrix, (float) point.x, (float) point.y, (float) point.z)
+                .color(color >> 16 & 255, color >> 8 & 255, color & 255, 255).endVertex();
+    }
+
+    static void particles(ClientLevel level, Vec3 altar, int age, int lastAge) {
+        if (lastAge >= 0 && lastAge < StarwellIntro.GATE_OPEN && age >= StarwellIntro.GATE_OPEN) {
+            burst(level, altar.add(0, .97, GATE_Z), 22, .8);
+        }
+        if (age > PacketStarwellIntro.REVEAL && age < StarwellIntro.STEP_END && age % 5 == 0) {
+            double t = (age - PacketStarwellIntro.REVEAL) / (double) (StarwellIntro.STEP_END - PacketStarwellIntro.REVEAL);
+            double z = -1.75 * (1 - t * t * (3 - 2 * t));
+            burst(level, altar.add(age % 10 == 0 ? .19 : -.19, .09, z), 5, .16);
+        }
+        if (lastAge >= 0 && lastAge < StarwellIntro.WEAPON_DRAW && age >= StarwellIntro.WEAPON_DRAW) {
+            burst(level, altar.add(HAND_X, 1.23, .04), 15, .36);
+            burst(level, altar.add(-HAND_X, 1.23, .04), 15, .36);
+        }
+    }
+
+    private static void burst(ClientLevel level, Vec3 origin, int count, double spread) {
+        var random = level.random;
+        for (int i = 0; i < count; i++) {
+            double x = (random.nextDouble() - .5) * 2;
+            double y = (random.nextDouble() - .5) * 2;
+            double z = (random.nextDouble() - .5) * 2;
+            level.addParticle(i % 4 == 0 ? ParticleTypes.END_ROD : DEBRIS,
+                    origin.x + x * spread, origin.y + y * spread, origin.z + z * spread * .3,
+                    x * .15, .045 + y * .11, z * .16);
+        }
+    }
+
+    static void impact(GuiGraphics gui, int width, int height, int bar, double age) {
+        double since = age - StarwellIntro.WEAPON_DRAW;
+        if (since < 0 || since >= 3) return;
+        int tint = since < 1 ? 0x4DFFFFFF : ((int) (52 * (3 - since) / 2)) << 24;
+        gui.fill(0, bar, width, height - bar, tint);
+    }
+
+    private static float envelope(double time, int open, int rise, int close, int fall) {
+        return (float) (Mth.clamp((time - open) / rise, 0, 1) * Mth.clamp((close - time) / fall, 0, 1));
+    }
+}
