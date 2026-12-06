@@ -1,12 +1,14 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Slime;
-
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -26,6 +28,10 @@ public final class ArtificeSlime extends Slime {
         for (var goal : List.copyOf(goalSelector.getAvailableGoals())) {
             if (goal.getPriority() == 2) goalSelector.removeGoal(goal.getGoal());
         }
+    }
+
+    @Override protected ParticleOptions getParticleType() {
+        return new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(ModItems.ARTIFICE_SLIME.get()));
     }
 
     @Override protected boolean shouldDespawnInPeaceful() { return false; }

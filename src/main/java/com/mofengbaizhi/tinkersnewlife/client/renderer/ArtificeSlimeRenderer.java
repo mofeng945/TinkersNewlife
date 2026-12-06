@@ -17,6 +17,7 @@ import net.minecraft.util.Mth;
 public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, SlimeModel<ArtificeSlime>> {
     private static final ResourceLocation TEXTURE = TinkersNewlife.prefix("textures/entity/artifice_slime_brick.png");
 
+    private static final ResourceLocation SHELL = TinkersNewlife.prefix("textures/entity/artifice_slime_clear_shell.png");
     private static final ResourceLocation EMBERS = TinkersNewlife.prefix("textures/entity/artifice_slime_embers.png");
 
     public ArtificeSlimeRenderer(EntityRendererProvider.Context context) {
@@ -26,7 +27,7 @@ public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, Slim
             @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, ArtificeSlime slime,
                                          float limb, float speed, float partial, float age, float yaw, float pitch) {
                 if (slime.isInvisible()) return;
-                shell.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(TEXTURE)),
+                shell.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucentCull(SHELL)),
                         light, LivingEntityRenderer.getOverlayCoords(slime, 0), 1, 1, 1, 1);
                 shell.renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(EMBERS)),
                         net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
