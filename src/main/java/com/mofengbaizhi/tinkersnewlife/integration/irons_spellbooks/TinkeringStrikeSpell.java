@@ -119,12 +119,23 @@ public final class TinkeringStrikeSpell extends AbstractSpell {
         var target = hit.target();
         List<ToolHit> tools = new ArrayList<>(2);
         for (InteractionHand hand : InteractionHand.values()) {
-            ToolStack tool = ToolHelper.getToolStack(ItemStack.of(hit.snapshot().getCompound(
-                    hand == InteractionHand.MAIN_HAND ? "Main" : "Off")));
+            String key = hand == InteractionHand.MAIN_HAND ? "Main" : "Off";
+            ToolStack tool = ToolHelper.getToolStack(ItemStack.of(hit.snapshot().getCompound(key)));
             if (tool != null && !tool.isBroken()) {
-                tools.add(new ToolHit(tool, new ToolAttackContext(player, player, hand, target, target, false, 1F, false)));
+                tools.add(new ToolHit(tool, new ToolAttackContext(player, player, hand, target, target, false, 1F, false), key));
             }
         }
+        try {
+            applyHit(player, hit, tools);
+        } finally {
+            for (ToolHit tool : tools) {
+                hit.snapshot().put(tool.key(), tool.stack().createStack().save(new CompoundTag()));
+            }
+        }
+    }
+
+    private void applyHit(ServerPlayer player, Hit hit, List<ToolHit> tools) {
+        var target = hit.target();
         float damage = hit.base();
         for (ToolHit tool : tools) {
             for (var entry : tool.stack().getModifierList()) {
@@ -140,7 +151,7 @@ public final class TinkeringStrikeSpell extends AbstractSpell {
                         .beforeMeleeHit(tool.stack(), entry, tool.context(), damage, knockback, knockback);
             }
         }
-        var source = new StrikeDamage(player, this);
+        var source = new StrikeDamage(player, this, tools.stream().map(ToolHit::stack).toList());
         float before = target.getHealth();
         if (!target.hurt(source, damage)) return;
         float dealt = Math.max(0, before - target.getHealth());
@@ -151,17 +162,18 @@ public final class TinkeringStrikeSpell extends AbstractSpell {
             for (var entry : tool.stack().getModifierList()) {
                 entry.getHook(ModifierHooks.MELEE_HIT).afterMeleeHit(tool.stack(), entry, tool.context(), dealt);
             }
-            if (target.isAlive()) {
-                com.mofengbaizhi.tinkersnewlife.content.handler.DragonsteelHandler
-                        .applyDragonsteelEffects(player.level(), player, target, tool.stack());
-            }
         }
     }
 
-    public static final class StrikeDamage extends SpellDamageSource {
-        private StrikeDamage(ServerPlayer player, TinkeringStrikeSpell spell) {
+    private static final class StrikeDamage extends SpellDamageSource implements ToolHelper.VirtualToolHit {
+        private final List<ToolStack> tools;
+
+        private StrikeDamage(ServerPlayer player, TinkeringStrikeSpell spell, List<ToolStack> tools) {
             super(player, player, null, spell);
+            this.tools = tools;
         }
+
+        @Override public List<ToolStack> tools() { return tools; }
 
         @Override public boolean is(TagKey<DamageType> tag) {
             return tag.equals(DamageTypeTags.BYPASSES_COOLDOWN) || super.is(tag);
@@ -169,5 +181,5 @@ public final class TinkeringStrikeSpell extends AbstractSpell {
     }
 
     private record Hit(LivingEntity target, float base, CompoundTag snapshot) {}
-    private record ToolHit(ToolStack stack, ToolAttackContext context) {}
+    private record ToolHit(ToolStack stack, ToolAttackContext context, String key) {}
 }

@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.util;
 
+
 import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
 import com.mofengbaizhi.tinkersnewlife.content.entity.YoYoEntity;
 import net.minecraft.resources.ResourceLocation;
@@ -92,6 +93,9 @@ public final class ToolHelper {
      */
     @Nullable
     public static ToolStack getCombatTool(DamageSource source, Player player) {
+        if (source instanceof VirtualToolHit strike) {
+            return strike.tools().stream().filter(tool -> !tool.isBroken()).findFirst().orElse(null);
+        }
         if (source.getDirectEntity() instanceof Projectile projectile) {
             return getCombatTool(projectile, player);
         }
@@ -219,6 +223,9 @@ public final class ToolHelper {
     @Nullable
     public static ToolStack getCombatToolWith(DamageSource source, LivingEntity attacker, ModifierId... ids) {
         if (attacker == null) return null;
+        if (source instanceof VirtualToolHit strike) {
+            return strike.tools().stream().filter(tool -> !tool.isBroken() && hasAny(tool, ids)).findFirst().orElse(null);
+        }
         if (attacker instanceof Player player) {
             return getToolWithModifier(player, getCombatTool(source, player), ids);
         }
@@ -272,6 +279,10 @@ public final class ToolHelper {
             if (ToolHelper.getActiveModifierLevel(tool, id) > 0) return true;
         }
         return false;
+    }
+
+    public interface VirtualToolHit {
+        java.util.List<ToolStack> tools();
     }
 
     /** 物品是有效匠魂工具且含任一指定修饰符才返回，否则 null */

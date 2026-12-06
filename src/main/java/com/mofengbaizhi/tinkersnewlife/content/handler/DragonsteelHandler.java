@@ -81,13 +81,18 @@ public class DragonsteelHandler {
 
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
-        if (event.getSource() instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.TinkeringStrikeSpell.StrikeDamage) return;
         // §1118m 正在结算我们自己的龙钢效果 ⇒ 忽略这次攻击（否则龙炎爆炸会无限自我触发 ✗）
         if (applyingDragonsteel) return;
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
         if (attacker.level().isClientSide) return;
         LivingEntity target = event.getEntity();
         if (target == attacker) return;
+        if (event.getSource() instanceof ToolHelper.VirtualToolHit strike) {
+            for (ToolStack tool : strike.tools()) {
+                if (!tool.isBroken() && target.isAlive()) applyDragonsteelEffects(attacker.level(), attacker, target, tool);
+            }
+            return;
+        }
 
         // ⭐ 统一取工具：玩家近战/弹射双路径+咒力核心兜底；怪物只查主手
         ToolStack tool = ToolHelper.getCombatToolWith(event.getSource(), attacker,
@@ -113,7 +118,7 @@ public class DragonsteelHandler {
     }
 
     /** 根据工具上的龙钢三系特性等级施加效果（近战/弹射共用） */
-    public static void applyDragonsteelEffects(Level level, LivingEntity attacker, LivingEntity target, ToolStack tool) {
+    private static void applyDragonsteelEffects(Level level, LivingEntity attacker, LivingEntity target, ToolStack tool) {
         if (applyingDragonsteel) return;
         // TNL1314 用户口径：「卸掉冰火难道不应该是这个材料直接消失吗」
         //   ⇒ 对 ✓ 龙钢三系（火/霜/雷）本来就是冰火联动材料：
