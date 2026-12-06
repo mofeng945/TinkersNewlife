@@ -106,6 +106,22 @@ public final class ArtificeSlime extends Slime {
 
     @Override public boolean canBeLeashed(Player player) { return !isLeashed(); }
 
+    @Override protected void tickLeash() {
+        super.tickLeash();
+        var holder = getLeashHolder();
+        if (holder == null || holder.level() != level()) return;
+
+        Vec3 offset = holder.position().subtract(position());
+        double distance = offset.length();
+        if (distance > 10) {
+            dropLeash(true, true);
+        } else if (distance > 2.5) {
+            Vec3 direction = offset.scale(1 / distance);
+            double pull = Mth.clamp((distance - 2.5) * .10, 0, .4);
+            setDeltaMovement(getDeltaMovement().add(direction.scale(pull)));
+        }
+    }
+
     @Override public void tick() {
         super.tick();
         if (!(level() instanceof ServerLevel server) || !isAlive()) return;
@@ -127,7 +143,7 @@ public final class ArtificeSlime extends Slime {
         if (finished || digesting && tickCount % 20 == 0) syncDigestion();
         if (tickCount % 20 == 0) {
             ArtificeSlimeAuras.tick(this, server);
-            Slime prey = stage() >= 3 ? server.getEntitiesOfClass(Slime.class, getBoundingBox().inflate(8), this::canSwallow)
+            Slime prey = stage() >= 3 && !isLeashed() ? server.getEntitiesOfClass(Slime.class, getBoundingBox().inflate(8), this::canSwallow)
                     .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null) : null;
             if (prey != getTarget()) setTarget(prey);
         }
