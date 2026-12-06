@@ -19,7 +19,8 @@ public final class ClayDouble extends PathfinderMob {
             SynchedEntityData.defineId(ClayDouble.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DEPARTURE =
             SynchedEntityData.defineId(ClayDouble.class, EntityDataSerializers.INT);
-    public static final int MORPH_TICKS = 16;
+    public static final int SHAPE_TICKS = 20;
+    public static final int MORPH_TICKS = 32;
     public static final int DEPARTURE_TICKS = 32;
     private int lifetime, interval, count, remainingGesture;
 
@@ -81,6 +82,11 @@ public final class ClayDouble extends PathfinderMob {
             setHealth(1);
             beginDeparture();
         }
+    }
+
+    @Override public net.minecraft.world.item.ItemStack getItemBySlot(EquipmentSlot slot) {
+        if (level().isClientSide && tickCount < MORPH_TICKS) return net.minecraft.world.item.ItemStack.EMPTY;
+        return super.getItemBySlot(slot);
     }
 
     @Override protected void dropEquipment() {}
