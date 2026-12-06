@@ -17,8 +17,8 @@ import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import net.minecraft.util.Mth;
 
 public final class LivingFurnaceRenderer extends GeoEntityRenderer<LivingFurnace> {
-    private static final ResourceLocation MODEL = new ResourceLocation("tinkersnewlife", "geo/living_furnace.geo.json");
-    private static final ResourceLocation TEXTURE = new ResourceLocation("tinkersnewlife", "textures/entity/living_furnace.png");
+    private static final ResourceLocation MODEL = new ResourceLocation("tinkersnewlife", "geo/living_furnace_refined.geo.json");
+    private static final ResourceLocation TEXTURE = new ResourceLocation("tinkersnewlife", "textures/entity/living_furnace_refined.png");
     private static final ResourceLocation ANIMATION = new ResourceLocation("tinkersnewlife", "animations/living_furnace.animation.json");
 
     private final LivingFurnaceGaugeLayer gauge = new LivingFurnaceGaugeLayer(this);
