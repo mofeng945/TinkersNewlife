@@ -90,7 +90,13 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
         Player owner = ownerId == null ? null : world.getPlayerByUUID(ownerId);
         if (now >= expires || owner == null || !owner.isAlive()) { discard(); return; }
         if (releaseSlimeAt != 0 && now >= releaseSlimeAt) {
-            if (valid(slimeTarget, owner) && hasLineOfSight(slimeTarget)) shoot(owner, slimeTarget, ItemStack.EMPTY);
+            if (valid(slimeTarget, owner) && hasLineOfSight(slimeTarget)) {
+                aimAtEyes(slimeTarget);
+                shoot(owner, slimeTarget, ItemStack.EMPTY);
+                slimeTarget = null;
+                releaseSlimeAt = 0;
+                return;
+            }
             releaseSlimeAt = 0;
             slimeTarget = null;
         }
@@ -105,7 +111,7 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
                     .map(LivingEntity.class::cast)
                     .orElse(valid(assisted, owner) && hasLineOfSight(assisted) ? assisted : null));
         }
-        LivingEntity target = getTarget();
+        LivingEntity target = releaseSlimeAt != 0 ? slimeTarget : getTarget();
         if (!valid(target, owner) || !hasLineOfSight(target)) {
             entityData.set(AIM_PITCH, 0F);
             if (now >= nextIdle && releaseSlimeAt == 0) {
@@ -116,9 +122,7 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
             return;
         }
         nextIdle = now + 60;
-        Vec3 aim = target.getEyePosition().subtract(mountPosition());
-        entityData.set(AIM_YAW, (float) Math.toDegrees(Math.atan2(-aim.x, aim.z)));
-        entityData.set(AIM_PITCH, Mth.clamp((float) -Math.toDegrees(Math.atan2(aim.y, aim.horizontalDistance())), -25F, 25F));
+        aimAtEyes(target);
         if (now < nextAttack || entityData.get(AWAY) || releaseSlimeAt != 0 || speedMultiplier <= 0) return;
         ItemStack tool = entityData.get(TOOL);
         double rate = tool.isEmpty() ? 1 : ToolStack.from(tool).getStats().get(ranged(tool) ? ToolStats.DRAW_SPEED : ToolStats.ATTACK_SPEED);
@@ -131,6 +135,15 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
         } else if (shoot(owner, target, tool)) {
             triggerAnim("motion", "armed_recoil");
         }
+    }
+
+    private void aimAtEyes(LivingEntity target) {
+        // The slime_pitch bone pivots at model height 9.1 pixels, below the equipment mount.
+        Vec3 aim = target.getEyePosition().subtract(position().add(0, 9.1 / 16, 0));
+        if (aim.horizontalDistanceSqr() > 1.0E-8) {
+            entityData.set(AIM_YAW, (float) Math.toDegrees(Math.atan2(-aim.x, aim.z)));
+        }
+        entityData.set(AIM_PITCH, (float) -Math.toDegrees(Math.atan2(aim.y, aim.horizontalDistance())));
     }
 
     private boolean valid(LivingEntity target, Player owner) {
