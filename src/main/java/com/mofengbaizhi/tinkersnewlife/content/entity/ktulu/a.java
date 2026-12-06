@@ -636,9 +636,6 @@ public final class a {
             // TNL1408 ★净化荒谬值 ✗：NaN / ±∞ 一律不可信 ✓
             //   ⚠ 梦幻终焉那类会把 amount 设成 ±∞（`setHealth(Float.NEGATIVE_INFINITY)` ✓）
             //     ⇒ ⭐以前会让内核数字变成 NaN / 负数 ⇒ ⭐血条显示 -853 ✓ ✓
-            if (Float.isNaN(value)) {
-                return 0.0F;
-            }
             if (value == Float.NEGATIVE_INFINITY) {
                 value = 0.0F;                      // ★交给下面的窗/预算夹取 ✓
             } else if (value == Float.POSITIVE_INFINITY) {
@@ -650,8 +647,9 @@ public final class a {
                 auth = b.get(s0);
             }
             if (auth == Long.MIN_VALUE) {
-                return value;
+                auth = m0(mob.getMaxHealth());
             }
+            if (Float.isNaN(value)) return m1(auth);
             long want = m0(value);
             if (want >= auth) {
                 return value;                      // ★加血/不变 ⇒ 放行 ✓
@@ -684,6 +682,7 @@ public final class a {
                 return m1(auth);
             }
             SPENT[s0] = Math.min(MCAP[s0], SPENT[s0] + allow);
+            storeHealth(s0, auth - allow);
             V[s0] = V0;                            // ★打开无敌窗 ✓
             return m1(auth - allow);
         } catch (Throwable th) {
