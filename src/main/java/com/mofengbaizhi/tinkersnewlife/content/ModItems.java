@@ -62,6 +62,10 @@ public class ModItems {
     public static final RegistryObject<Item> ARTIFICE_SLIME =
             ITEMS.register("artifice_slime", () -> new com.mofengbaizhi.tinkersnewlife.content.item.ArtificeSlimeItem(new Item.Properties()));
 
+    public static final RegistryObject<Item> ARTIFICE_SLIME_SPAWN_EGG =
+            ITEMS.register("artifice_slime_spawn_egg", () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+                    ModEntities.ARTIFICE_SLIME, 0x744536, 0xEF9C57, new Item.Properties()));
+
     public static final RegistryObject<Item> STELLAR_STEEL = ENIGMATIC_ITEMS.register("stellar_steel", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> SINISTER_GLOW_INGOT =
             LINKED_ITEMS.register("sinister_glow_ingot",

@@ -21,7 +21,9 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fml.common.Mod;
 import slimeknights.tconstruct.smeltery.block.entity.controller.HeatingStructureBlockEntity;
 
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID)
 public final class ArtificeSlimeAuras {
@@ -29,6 +31,8 @@ public final class ArtificeSlimeAuras {
     private static final AttributeModifier GRAVITY = new AttributeModifier(GRAVITY_ID, "Artifice slime gravity",
             -.5, AttributeModifier.Operation.MULTIPLY_TOTAL);
     private static final String GRAVITY_UNTIL = "tnl_artifice_gravity_until";
+
+    private static final Map<ServerLevel, ArtificeSlimeAuraCycle> BLOCK_AURAS = new WeakHashMap<>();
 
     private ArtificeSlimeAuras() {}
 
@@ -45,13 +49,16 @@ public final class ArtificeSlimeAuras {
         }
         if (!crops && !lava) return;
 
+        var cycle = BLOCK_AURAS.computeIfAbsent(level, ignored -> new ArtificeSlimeAuraCycle());
+        cycle.begin(level.getGameTime());
         var center = slime.blockPosition();
         int randomTicks = level.getGameRules().getInt(GameRules.RULE_RANDOMTICKING);
         double growthTicks = randomTicks * (20.0 / 4096);
         var random = level.getRandom();
         for (var pos : BlockPos.betweenClosed(center.offset(-2, -2, -2), center.offset(2, 2, 2))) {
             if (!level.hasChunkAt(pos)) continue;
-            if (crops) {
+            if (crops && growthTicks > 0 && level.getBlockState(pos).is(BlockTags.CROPS)
+                    && cycle.claimCrop(pos.asLong())) {
                 int ticks = (int) growthTicks;
                 if (random.nextDouble() < growthTicks - ticks) ticks++;
                 for (int i = 0; i < ticks; i++) {
@@ -60,7 +67,8 @@ public final class ArtificeSlimeAuras {
                     state.randomTick(level, pos, random);
                 }
             }
-            if (lava && level.getBlockEntity(pos) instanceof HeatingStructureBlockEntity furnace) fuel(level, furnace);
+            if (lava && level.getBlockEntity(pos) instanceof HeatingStructureBlockEntity furnace
+                    && cycle.claimFurnace(pos.asLong())) fuel(level, furnace);
         }
     }
 

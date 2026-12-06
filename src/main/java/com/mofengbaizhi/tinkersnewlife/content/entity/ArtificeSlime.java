@@ -46,7 +46,7 @@ public final class ArtificeSlime extends Slime {
     private final int[] remaining = new int[4];
     // Model-local coordinates measured from the center, in thousandths of a block at stage one.
     private final int[] crystalAnchors = {-83, 85, -250, 83, 85, -250, -83, -25, -250, 83, -25, -250};
-    private int growth;
+    private static final EntityDataAccessor<Integer> GROWTH = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.INT);
     private int soakedTicks;
     private boolean variantRolled;
 
@@ -75,11 +75,13 @@ public final class ArtificeSlime extends Slime {
     @Override protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(STAGE, 1);
+        entityData.define(GROWTH, 0);
         entityData.define(PINK, false);
         entityData.define(DIGESTION, new CompoundTag());
         entityData.define(SHAKE, 0);
     }
 
+    public int growth() { return entityData.get(GROWTH); }
     public int stage() { return entityData.get(STAGE); }
     public boolean isPink() { return entityData.get(PINK); }
     public int shakeTicks() { return entityData.get(SHAKE); }
@@ -141,8 +143,8 @@ public final class ArtificeSlime extends Slime {
             digesting |= remaining[slot] > 0;
         }
         if (finished || digesting && tickCount % 20 == 0) syncDigestion();
+        if (server.getGameTime() % 20 == 0) ArtificeSlimeAuras.tick(this, server);
         if (tickCount % 20 == 0) {
-            ArtificeSlimeAuras.tick(this, server);
             Slime prey = stage() >= 3 && !isLeashed() ? server.getEntitiesOfClass(Slime.class, getBoundingBox().inflate(8), this::canSwallow)
                     .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null) : null;
             if (prey != getTarget()) setTarget(prey);
@@ -162,14 +164,12 @@ public final class ArtificeSlime extends Slime {
         }
         if (++soakedTicks < 20) return;
         soakedTicks = 0;
-        int nextGrowth = growth + kind.growth();
-        if (nextGrowth < 100) {
-            growth = nextGrowth;
-            return;
-        }
+        int nextGrowth = Math.min(100, growth() + kind.growth());
+        entityData.set(GROWTH, nextGrowth);
+        if (nextGrowth < 100) return;
         var source = findSlimeSource(server, pos, kind);
         if (source != null && server.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) {
-            growth = 0;
+            entityData.set(GROWTH, 0);
             applyStage(stage() + 1, true);
         }
     }
@@ -243,7 +243,7 @@ public final class ArtificeSlime extends Slime {
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("ArtificeStage", stage());
-        tag.putInt("ArtificeGrowth", growth);
+        tag.putInt("ArtificeGrowth", growth());
         tag.putInt("ArtificeSoaked", soakedTicks);
         tag.putBoolean("ArtificePink", isPink());
         tag.putBoolean("ArtificeVariantRolled", variantRolled);
@@ -255,7 +255,7 @@ public final class ArtificeSlime extends Slime {
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         applyStage(Mth.clamp(tag.getInt("ArtificeStage"), 1, 4), false);
-        growth = Mth.clamp(tag.getInt("ArtificeGrowth"), 0, 99);
+        entityData.set(GROWTH, Mth.clamp(tag.getInt("ArtificeGrowth"), 0, 100));
         soakedTicks = Mth.clamp(tag.getInt("ArtificeSoaked"), 0, 19);
         variantRolled = tag.getBoolean("ArtificeVariantRolled");
         entityData.set(PINK, tag.getBoolean("ArtificePink"));

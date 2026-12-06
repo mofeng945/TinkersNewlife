@@ -88,6 +88,7 @@ public class ModCreativeTabs {
 
                                 // ----- 墨默刷怪蛋（位于所有旧日材料之后、匠魂部件之前） -----
                                 output.accept(ModItems.MOMO_SPAWN_EGG.get());
+                                output.accept(ModItems.ARTIFICE_SLIME_SPAWN_EGG.get());
         output.accept(ModItems.STARFALL_LAMENT.get());   // TNL877
         output.accept(ModItems.AEONIAN_ORDER.get());       // TNL1023 ★恒正秩器 ✓
         output.accept(ModItems.KTULU_MOMO_SPAWN_EGG.get());   // TNL854
