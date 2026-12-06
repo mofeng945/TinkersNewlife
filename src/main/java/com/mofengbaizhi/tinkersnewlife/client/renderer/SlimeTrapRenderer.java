@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public final class SlimeTrapRenderer extends EntityRenderer<SlimeTrap> {
-    private static final ResourceLocation FACE = new ResourceLocation("tinkersnewlife", "textures/entity/slime_trap_sky_face.png");
+    private static final ResourceLocation FACE = new ResourceLocation("tinkersnewlife", "textures/entity/slime_trap_sky_face_offset.png");
     private static final ResourceLocation SKY_SLIME = new ResourceLocation("tconstruct", "sky_slime");
     public SlimeTrapRenderer(EntityRendererProvider.Context context) { super(context); }
 
