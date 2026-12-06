@@ -2,6 +2,16 @@ package com.mofengbaizhi.tinkersnewlife.content.entity;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
 import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.Items;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -13,9 +23,21 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-import java.util.List;
+import java.util.Arrays;
+import java.util.Comparator;
 
 public final class ArtificeSlime extends Slime {
+    public static final int DIGEST_TICKS = 20_000;
+    private static final EntityDataAccessor<Integer> STAGE = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> PINK = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<CompoundTag> DIGESTION = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<Integer> SHAKE = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.INT);
+    private final int[] crystals = {-1, -1, -1, -1};
+    private final int[] remaining = new int[4];
+    private int growth;
+    private int soakedTicks;
+    private boolean variantRolled;
+
     public ArtificeSlime(EntityType<? extends ArtificeSlime> type, Level level) {
         super(type, level);
         setPersistenceRequired();
@@ -24,10 +46,6 @@ public final class ArtificeSlime extends Slime {
     @Override protected void registerGoals() {
         super.registerGoals();
         targetSelector.removeAllGoals(goal -> true);
-        // Vanilla registers its attack goal at priority 2.
-        for (var goal : List.copyOf(goalSelector.getAvailableGoals())) {
-            if (goal.getPriority() == 2) goalSelector.removeGoal(goal.getGoal());
-        }
     }
 
     @Override protected ParticleOptions getParticleType() {
@@ -38,14 +56,180 @@ public final class ArtificeSlime extends Slime {
 
     @Override protected boolean isDealsDamage() { return false; }
 
-    // Keep the default synced size of one and preserve the registered attributes on load.
+    // The vanilla size stays at one. Growth and the fixed four-way split use our stage.
     @Override public void setSize(int size, boolean resetHealth) {}
+
+    @Override protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(STAGE, 1);
+        entityData.define(PINK, false);
+        entityData.define(DIGESTION, new CompoundTag());
+        entityData.define(SHAKE, 0);
+    }
+
+    public int stage() { return entityData.get(STAGE); }
+    public boolean isPink() { return entityData.get(PINK); }
+    public int shakeTicks() { return entityData.get(SHAKE); }
+    public CompoundTag digestion() { return entityData.get(DIGESTION); }
+
+    @Override public EntityDimensions getDimensions(Pose pose) {
+        return super.getDimensions(pose).scale(stage());
+    }
+
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (STAGE.equals(key)) refreshDimensions();
+    }
+
+    @Override public boolean canBeLeashed(Player player) { return !isLeashed(); }
+
+    @Override public void tick() {
+        super.tick();
+        if (!(level() instanceof ServerLevel server) || !isAlive()) return;
+        if (!variantRolled) {
+            variantRolled = true;
+            entityData.set(PINK, random.nextInt(100) == 0);
+        }
+        if (shakeTicks() > 0) entityData.set(SHAKE, shakeTicks() - 1);
+        tickGrowth(server);
+        boolean finished = false;
+        boolean digesting = false;
+        for (int slot = 0; slot < remaining.length; slot++) {
+            if (remaining[slot] > 0 && --remaining[slot] == 0) {
+                crystals[slot] = -1;
+                finished = true;
+            }
+            digesting |= remaining[slot] > 0;
+        }
+        if (finished || digesting && tickCount % 20 == 0) syncDigestion();
+        if (tickCount % 20 == 0) {
+            ArtificeSlimeAuras.tick(this, server);
+            Slime prey = stage() >= 3 ? server.getEntitiesOfClass(Slime.class, getBoundingBox().inflate(8), this::canSwallow)
+                    .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null) : null;
+            if (prey != getTarget()) setTarget(prey);
+        }
+    }
+
+    private void tickGrowth(ServerLevel server) {
+        if (stage() >= 4) return;
+        var fluid = server.getFluidState(blockPosition());
+        var kind = ArtificeSlimeCrystal.fromFluid(fluid);
+        if (kind == null || getY() >= blockPosition().getY() + fluid.getHeight(server, blockPosition())) {
+            soakedTicks = 0;
+            return;
+        }
+        if (++soakedTicks < 20) return;
+        soakedTicks = 0;
+        growth += kind.growth();
+        if (growth >= 100) {
+            growth = 0;
+            entityData.set(STAGE, stage() + 1);
+        }
+    }
+
+    private boolean canSwallow(Slime slime) {
+        return !(slime instanceof ArtificeSlime) && slime.isAlive() && slime.getSize() < stage();
+    }
+
+    @Override public void push(Entity entity) {
+        super.push(entity);
+        if (!level().isClientSide && isAlive() && stage() >= 3 && entity instanceof Slime slime && canSwallow(slime)) {
+            slime.discard();
+            playSound(SoundEvents.SLIME_SQUISH, .7F, 1);
+        }
+    }
+
+    @Override public void remove(RemovalReason reason) {
+        if (reason == RemovalReason.KILLED && !isRemoved() && level() instanceof ServerLevel server && stage() > 1) {
+            for (int i = 0; i < 4; i++) {
+                var child = getType().create(server);
+                if (!(child instanceof ArtificeSlime slime)) continue;
+                slime.entityData.set(STAGE, stage() - 1);
+                double offset = stage() * .24;
+                slime.moveTo(getX() + ((i & 1) == 0 ? -offset : offset), getY() + .25,
+                        getZ() + (i < 2 ? -offset : offset), random.nextFloat() * 360, 0);
+                server.addFreshEntity(slime);
+            }
+        }
+        super.remove(reason);
+    }
+
+    public boolean hasAura(ArtificeSlimeCrystal crystal) {
+        for (int i = 0; i < crystals.length; i++) {
+            if (crystals[i] == crystal.ordinal() && remaining[i] > DIGEST_TICKS / 2) return true;
+        }
+        return false;
+    }
+
+    private void syncDigestion() {
+        var state = new CompoundTag();
+        state.putIntArray("Crystals", crystals);
+        state.putIntArray("Remaining", remaining);
+        state.putLong("Tick", level().getGameTime());
+        entityData.set(DIGESTION, state);
+    }
+
+    @Override public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("ArtificeStage", stage());
+        tag.putInt("ArtificeGrowth", growth);
+        tag.putInt("ArtificeSoaked", soakedTicks);
+        tag.putBoolean("ArtificePink", isPink());
+        tag.putBoolean("ArtificeVariantRolled", variantRolled);
+        tag.putIntArray("ArtificeCrystals", crystals);
+        tag.putIntArray("ArtificeRemaining", remaining);
+    }
+
+    @Override public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        entityData.set(STAGE, Mth.clamp(tag.getInt("ArtificeStage"), 1, 4));
+        growth = Mth.clamp(tag.getInt("ArtificeGrowth"), 0, 99);
+        soakedTicks = Mth.clamp(tag.getInt("ArtificeSoaked"), 0, 19);
+        variantRolled = tag.getBoolean("ArtificeVariantRolled");
+        entityData.set(PINK, tag.getBoolean("ArtificePink"));
+        var savedCrystals = tag.getIntArray("ArtificeCrystals");
+        var savedTime = tag.getIntArray("ArtificeRemaining");
+        Arrays.fill(crystals, -1);
+        Arrays.fill(remaining, 0);
+        for (int i = 0; i < Math.min(crystals.length, Math.min(savedCrystals.length, savedTime.length)); i++) {
+            if (savedCrystals[i] < 0 || savedCrystals[i] >= ArtificeSlimeCrystal.values().length) continue;
+            if (savedTime[i] <= 0) continue;
+            crystals[i] = savedCrystals[i];
+            remaining[i] = Math.min(DIGEST_TICKS, savedTime[i]);
+        }
+        syncDigestion();
+    }
+
+    private InteractionResult feed(Player player, ItemStack stack, ArtificeSlimeCrystal crystal) {
+        if (!level().isClientSide) {
+            int capacity = stage() == 4 ? 4 : stage() - 1;
+            for (int i = 0; i < capacity; i++) {
+                if (remaining[i] != 0) continue;
+                crystals[i] = crystal.ordinal();
+                remaining[i] = DIGEST_TICKS;
+                if (!player.getAbilities().instabuild) stack.shrink(1);
+                syncDigestion();
+                playSound(SoundEvents.SLIME_SQUISH, .65F, 1.1F);
+                return InteractionResult.CONSUME;
+            }
+            entityData.set(SHAKE, 14);
+            playSound(SoundEvents.SLIME_HURT, .45F, .85F);
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
 
     @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!isAlive()) return InteractionResult.PASS;
+        ItemStack held = player.getItemInHand(hand);
+        if (held.is(Items.LEAD)) return super.mobInteract(player, hand);
+        if (stage() > 1) {
+            var crystal = ArtificeSlimeCrystal.fromItem(held);
+            return crystal == null ? InteractionResult.PASS : feed(player, held, crystal);
+        }
         if (!level().isClientSide) {
             if (!player.getInventory().add(new ItemStack(ModItems.ARTIFICE_SLIME.get()))) return InteractionResult.PASS;
             playSound(SoundEvents.ITEM_PICKUP, .45F, 1.2F);
+            if (isLeashed()) dropLeash(true, true);
             discard();
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
