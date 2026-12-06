@@ -50,8 +50,9 @@ public final class SlimeContraptionRenderer extends GeoEntityRenderer<SlimeContr
                 pose.pushPose();
                 pose.translate(0, .24, 0);
                 pose.scale(.62F, .62F, .62F);
-                pose.mulPose(Axis.YP.rotationDegrees(90));
-                if (SlimeContraption.ranged(stack) && !(stack.getItem() instanceof ModifiableCrossbowItem)) {
+                boolean crossbow = stack.getItem() instanceof ModifiableCrossbowItem;
+                pose.mulPose(Axis.YP.rotationDegrees(crossbow ? -90 : 90));
+                if (SlimeContraption.ranged(stack) && !crossbow) {
                     pose.mulPose(Axis.ZP.rotationDegrees(-45));
                 }
                 super.renderStackForBone(pose, bone, stack, slime, buffers, partial, light, overlay);
