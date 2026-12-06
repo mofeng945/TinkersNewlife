@@ -81,6 +81,7 @@ public class DragonsteelHandler {
 
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
+        if (event.getSource() instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.TinkeringStrikeSpell.StrikeDamage) return;
         // §1118m 正在结算我们自己的龙钢效果 ⇒ 忽略这次攻击（否则龙炎爆炸会无限自我触发 ✗）
         if (applyingDragonsteel) return;
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
@@ -112,7 +113,8 @@ public class DragonsteelHandler {
     }
 
     /** 根据工具上的龙钢三系特性等级施加效果（近战/弹射共用） */
-    private static void applyDragonsteelEffects(Level level, LivingEntity attacker, LivingEntity target, ToolStack tool) {
+    public static void applyDragonsteelEffects(Level level, LivingEntity attacker, LivingEntity target, ToolStack tool) {
+        if (applyingDragonsteel) return;
         // TNL1314 用户口径：「卸掉冰火难道不应该是这个材料直接消失吗」
         //   ⇒ 对 ✓ 龙钢三系（火/霜/雷）本来就是冰火联动材料：
         //     材料定义 `tinkering/materials/definition/*.json`、配方、流体全都有 `forge:mod_loaded iceandfire` 门控 ✓

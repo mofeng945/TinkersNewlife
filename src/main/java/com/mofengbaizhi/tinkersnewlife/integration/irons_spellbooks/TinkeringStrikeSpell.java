@@ -140,11 +140,7 @@ public final class TinkeringStrikeSpell extends AbstractSpell {
                         .beforeMeleeHit(tool.stack(), entry, tool.context(), damage, knockback, knockback);
             }
         }
-        var source = new SpellDamageSource(player, player, null, this) {
-            @Override public boolean is(TagKey<DamageType> tag) {
-                return tag.equals(DamageTypeTags.BYPASSES_COOLDOWN) || super.is(tag);
-            }
-        };
+        var source = new StrikeDamage(player, this);
         float before = target.getHealth();
         if (!target.hurt(source, damage)) return;
         float dealt = Math.max(0, before - target.getHealth());
@@ -155,6 +151,20 @@ public final class TinkeringStrikeSpell extends AbstractSpell {
             for (var entry : tool.stack().getModifierList()) {
                 entry.getHook(ModifierHooks.MELEE_HIT).afterMeleeHit(tool.stack(), entry, tool.context(), dealt);
             }
+            if (target.isAlive()) {
+                com.mofengbaizhi.tinkersnewlife.content.handler.DragonsteelHandler
+                        .applyDragonsteelEffects(player.level(), player, target, tool.stack());
+            }
+        }
+    }
+
+    public static final class StrikeDamage extends SpellDamageSource {
+        private StrikeDamage(ServerPlayer player, TinkeringStrikeSpell spell) {
+            super(player, player, null, spell);
+        }
+
+        @Override public boolean is(TagKey<DamageType> tag) {
+            return tag.equals(DamageTypeTags.BYPASSES_COOLDOWN) || super.is(tag);
         }
     }
 
