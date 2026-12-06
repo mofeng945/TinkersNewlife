@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
+import com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
@@ -94,7 +95,7 @@ public final class ClayDouble extends PathfinderMob {
 
     @Override public void aiStep() {
         super.aiStep();
-        if (!(level() instanceof ServerLevel world) || !isAlive()) return;
+        if (!(level() instanceof ServerLevel) || !isAlive()) return;
         Player owner = owner();
         if (departureTicks() > 0) {
             int age = departureTicks();
@@ -115,14 +116,13 @@ public final class ClayDouble extends PathfinderMob {
         if ((tickCount - MORPH_TICKS) % Math.max(1, interval) != 0) return;
         remainingGesture = 12;
         entityData.set(GESTURE, remainingGesture);
-        var mobs = world.getEntitiesOfClass(Mob.class, getBoundingBox().inflate(16),
+        var mobs = level().getEntitiesOfClass(Mob.class, getBoundingBox().inflate(16),
                 mob -> mob.isAlive() && mob.getTarget() == owner);
         mobs.sort(Comparator.comparingDouble(this::distanceToSqr));
         for (int i = 0; i < Math.min(count, mobs.size()); i++) {
             Mob mob = mobs.get(i);
             mob.setTarget(this);
-            if (mob.getTarget() == this) world.sendParticles(ParticleTypes.ANGRY_VILLAGER,
-                    mob.getX(), mob.getBbHeight() + mob.getY() + .25, mob.getZ(), 1, 0, 0, 0, 0);
+            if (mob.getTarget() == this) ClayTauntFeedback.showOn(mob);
         }
     }
 }
