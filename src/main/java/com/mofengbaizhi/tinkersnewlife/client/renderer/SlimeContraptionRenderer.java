@@ -33,6 +33,8 @@ public final class SlimeContraptionRenderer extends GeoEntityRenderer<SlimeContr
                 super.setCustomAnimations(entity, id, state);
                 var yaw = getAnimationProcessor().getBone("turret_yaw");
                 var pitch = getAnimationProcessor().getBone("slime_pitch");
+                // GeckoLib mirrors model X and applies a 180-degree body yaw offset.
+                // The baked face points along -Z; positive bone X raises that face.
                 if (yaw != null) yaw.setRotY((float) Math.toRadians(entity.yBodyRot - entity.aimYaw()));
                 if (pitch != null) pitch.setRotX((float) Math.toRadians(-entity.aimPitch()));
             }

@@ -2655,7 +2655,7 @@
               "interpolation": "linear",
               "data_points": [
                 {
-                  "x": "18",
+                  "x": "-18.0",
                   "y": "0",
                   "z": "0"
                 }
@@ -2694,7 +2694,7 @@
               "interpolation": "linear",
               "data_points": [
                 {
-                  "x": "-6",
+                  "x": "6.0",
                   "y": "0",
                   "z": "0"
                 }
@@ -2733,7 +2733,7 @@
               "interpolation": "linear",
               "data_points": [
                 {
-                  "x": "3",
+                  "x": "-3.0",
                   "y": "0",
                   "z": "0"
                 }
@@ -2865,7 +2865,7 @@
               "interpolation": "linear",
               "data_points": [
                 {
-                  "x": "10",
+                  "x": "-10.0",
                   "y": "0",
                   "z": "0"
                 }
@@ -2904,7 +2904,7 @@
               "interpolation": "linear",
               "data_points": [
                 {
-                  "x": "23",
+                  "x": "-23.0",
                   "y": "0",
                   "z": "0"
                 }
@@ -2943,7 +2943,7 @@
               "interpolation": "linear",
               "data_points": [
                 {
-                  "x": "-23",
+                  "x": "23.0",
                   "y": "0",
                   "z": "0"
                 }
@@ -2982,7 +2982,7 @@
               "interpolation": "linear",
               "data_points": [
                 {
-                  "x": "-9",
+                  "x": "9.0",
                   "y": "0",
                   "z": "0"
                 }
@@ -3021,7 +3021,7 @@
               "interpolation": "linear",
               "data_points": [
                 {
-                  "x": "4",
+                  "x": "-4.0",
                   "y": "0",
                   "z": "0"
                 }
