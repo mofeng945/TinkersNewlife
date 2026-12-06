@@ -20,7 +20,7 @@ abstract class LivingFurnaceSpellIconMixin {
         } else if ((Object) this instanceof MeltingHellSpell) {
             result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/melting_hell_silhouettes.png"));
         } else if ((Object) this instanceof SlimeTrapSpell) {
-            result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/slime_trap_sky.png"));
+            result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/slime_trap_capture.png"));
         }
     }
 }
