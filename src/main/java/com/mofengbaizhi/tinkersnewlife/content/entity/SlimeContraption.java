@@ -93,7 +93,7 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
         if (!(level() instanceof ServerLevel world) || !isAlive()) return;
         long now = world.getGameTime();
         Player owner = ownerId == null ? null : world.getPlayerByUUID(ownerId);
-        if (now >= expires || owner == null || !owner.isAlive()) {
+        if (vanishTicks > 0 || now >= expires || owner == null || !owner.isAlive()) {
             if (vanishTicks == 0) {
                 poof(world);
                 vanishTicks = 4;

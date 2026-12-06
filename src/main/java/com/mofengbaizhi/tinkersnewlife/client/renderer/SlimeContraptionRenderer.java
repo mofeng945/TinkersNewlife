@@ -21,6 +21,11 @@ public final class SlimeContraptionRenderer extends GeoEntityRenderer<SlimeContr
     private static final ResourceLocation ATLAS = new ResourceLocation("tinkersnewlife", "textures/entity/slime_contraption_clear.png");
     private static final ResourceLocation MOTION = new ResourceLocation("tinkersnewlife", "animations/slime_contraption.animation.json");
 
+    @Override
+    public void render(SlimeContraption entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (!entity.isInvisible()) super.render(entity, yaw, partial, pose, buffers, light);
+    }
+
     public SlimeContraptionRenderer(EntityRendererProvider.Context context) {
         super(context, new GeoModel<>() {
             @Override public ResourceLocation getModelResource(SlimeContraption entity) { return MODEL; }
