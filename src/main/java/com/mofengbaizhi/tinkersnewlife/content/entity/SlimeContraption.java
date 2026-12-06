@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
@@ -45,6 +46,8 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
     private long releaseSlimeAt;
     private LivingEntity slimeTarget;
     private long nextIdle;
+    private int summonRevealTicks;
+    private int vanishTicks;
 
     public SlimeContraption(EntityType<? extends SlimeContraption> type, Level level) { super(type, level); }
 
@@ -61,6 +64,8 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
             entityData.set(TOOL, offhand.copyWithCount(1));
         }
         setPersistenceRequired();
+        summonRevealTicks = 4;
+        setInvisible(true);
     }
 
     @Override protected void defineSynchedData() {
@@ -88,7 +93,20 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
         if (!(level() instanceof ServerLevel world) || !isAlive()) return;
         long now = world.getGameTime();
         Player owner = ownerId == null ? null : world.getPlayerByUUID(ownerId);
-        if (now >= expires || owner == null || !owner.isAlive()) { discard(); return; }
+        if (now >= expires || owner == null || !owner.isAlive()) {
+            if (vanishTicks == 0) {
+                poof(world);
+                vanishTicks = 4;
+            } else if (--vanishTicks == 0) {
+                discard();
+            }
+            return;
+        }
+        if (summonRevealTicks > 0) {
+            if (summonRevealTicks == 4) poof(world);
+            if (--summonRevealTicks == 0) setInvisible(false);
+            return;
+        }
         if (releaseSlimeAt != 0 && now >= releaseSlimeAt) {
             if (valid(slimeTarget, owner) && hasLineOfSight(slimeTarget)) {
                 aimAtEyes(slimeTarget);
@@ -135,6 +153,10 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
         } else if (shoot(owner, target, tool)) {
             triggerAnim("motion", "armed_recoil");
         }
+    }
+
+    private void poof(ServerLevel world) {
+        world.sendParticles(ParticleTypes.POOF, getX(), getY(.48), getZ(), 32, .28, .29, .28, .035);
     }
 
     private void aimAtEyes(LivingEntity target) {
@@ -192,6 +214,7 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
 
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        setInvisible(false);
         ownerId = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
         expires = tag.getLong("Expires");
         damageMultiplier = tag.getDouble("Damage");
