@@ -25,6 +25,7 @@ import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 
@@ -43,6 +44,8 @@ public final class ArtificeSlime extends Slime {
     private static final EntityDataAccessor<Integer> SHAKE = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.INT);
     private final int[] crystals = {-1, -1, -1, -1};
     private final int[] remaining = new int[4];
+    // Model-local coordinates measured from the center, in thousandths of a block at stage one.
+    private final int[] crystalAnchors = {-83, 85, -250, 83, 85, -250, -83, -25, -250, 83, -25, -250};
     private int growth;
     private int soakedTicks;
     private boolean variantRolled;
@@ -216,6 +219,7 @@ public final class ArtificeSlime extends Slime {
         var state = new CompoundTag();
         state.putIntArray("Crystals", crystals);
         state.putIntArray("Remaining", remaining);
+        state.putIntArray("Anchors", crystalAnchors);
         state.putLong("Tick", level().getGameTime());
         entityData.set(DIGESTION, state);
     }
@@ -229,6 +233,7 @@ public final class ArtificeSlime extends Slime {
         tag.putBoolean("ArtificeVariantRolled", variantRolled);
         tag.putIntArray("ArtificeCrystals", crystals);
         tag.putIntArray("ArtificeRemaining", remaining);
+        tag.putIntArray("ArtificeCrystalAnchors", crystalAnchors);
     }
 
     @Override public void readAdditionalSaveData(CompoundTag tag) {
@@ -240,6 +245,10 @@ public final class ArtificeSlime extends Slime {
         entityData.set(PINK, tag.getBoolean("ArtificePink"));
         var savedCrystals = tag.getIntArray("ArtificeCrystals");
         var savedTime = tag.getIntArray("ArtificeRemaining");
+        var savedAnchors = tag.getIntArray("ArtificeCrystalAnchors");
+        if (savedAnchors.length == crystalAnchors.length) {
+            for (int i = 0; i < savedAnchors.length; i++) crystalAnchors[i] = Mth.clamp(savedAnchors[i], -250, 250);
+        }
         Arrays.fill(crystals, -1);
         Arrays.fill(remaining, 0);
         for (int i = 0; i < Math.min(crystals.length, Math.min(savedCrystals.length, savedTime.length)); i++) {
@@ -251,13 +260,34 @@ public final class ArtificeSlime extends Slime {
         syncDigestion();
     }
 
-    private InteractionResult feed(Player player, ItemStack stack, ArtificeSlimeCrystal crystal) {
+    @Override public InteractionResult interactAt(Player player, Vec3 hit, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        var crystal = ArtificeSlimeCrystal.fromItem(stack);
+        if (isAlive() && stage() > 1 && crystal != null) return feed(player, stack, crystal, hit);
+        return super.interactAt(player, hit, hand);
+    }
+
+    private void anchorCrystal(int slot, Vec3 hit) {
+        Vec3 local = hit.yRot(yBodyRot * Mth.DEG_TO_RAD);
+        double scale = stage();
+        double x = local.x / scale;
+        double y = .25 - local.y / scale;
+        double z = -local.z / scale;
+        double extent = Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)));
+        if (extent < .001) return;
+        crystalAnchors[slot * 3] = (int) Math.round(250 * x / extent);
+        crystalAnchors[slot * 3 + 1] = (int) Math.round(250 * y / extent);
+        crystalAnchors[slot * 3 + 2] = (int) Math.round(250 * z / extent);
+    }
+
+    private InteractionResult feed(Player player, ItemStack stack, ArtificeSlimeCrystal crystal, Vec3 hit) {
         if (!level().isClientSide) {
             int capacity = stage() == 4 ? 4 : stage() - 1;
             for (int i = 0; i < capacity; i++) {
                 if (remaining[i] != 0) continue;
                 crystals[i] = crystal.ordinal();
                 remaining[i] = DIGEST_TICKS;
+                anchorCrystal(i, hit);
                 if (!player.getAbilities().instabuild) stack.shrink(1);
                 syncDigestion();
                 playSound(SoundEvents.SLIME_SQUISH, .65F, 1.1F);
@@ -275,7 +305,11 @@ public final class ArtificeSlime extends Slime {
         if (held.is(Items.LEAD)) return super.mobInteract(player, hand);
         if (stage() > 1) {
             var crystal = ArtificeSlimeCrystal.fromItem(held);
-            return crystal == null ? InteractionResult.PASS : feed(player, held, crystal);
+            if (crystal == null) return InteractionResult.PASS;
+            var eye = player.getEyePosition();
+            var hit = getBoundingBox().clip(eye, eye.add(player.getLookAngle().scale(player.getEntityReach())))
+                    .orElse(eye);
+            return feed(player, held, crystal, hit.subtract(position()));
         }
         if (!level().isClientSide) {
             if (!player.getInventory().add(new ItemStack(ModItems.ARTIFICE_SLIME.get()))) return InteractionResult.PASS;

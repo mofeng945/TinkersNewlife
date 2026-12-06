@@ -50,6 +50,7 @@ public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, Slim
         if (state.isEmpty()) return;
         int[] crystals = state.getIntArray("Crystals");
         int[] remaining = state.getIntArray("Remaining");
+        int[] anchors = state.getIntArray("Anchors");
         float elapsed = Math.max(0, slime.level().getGameTime() - state.getLong("Tick") + partial);
         var renderer = Minecraft.getInstance().getItemRenderer();
         for (int i = 0; i < Math.min(crystals.length, remaining.length); i++) {
@@ -58,9 +59,21 @@ public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, Slim
             var stack = ArtificeSlimeCrystal.stack(crystals[i]);
             if (stack.isEmpty()) continue;
             pose.pushPose();
-            pose.translate((i & 1) == 0 ? -.083 : .083, i < 2 ? 1.335 : 1.225, -.216);
-            pose.mulPose(Axis.ZP.rotationDegrees((i & 1) == 0 ? -12 : 12));
-            float size = .13F * progress;
+            int index = i * 3;
+            float x = index + 2 < anchors.length ? anchors[index] / 1000F : (i % 2 == 0 ? -.083F : .083F);
+            float y = index + 2 < anchors.length ? anchors[index + 1] / 1000F : .06F;
+            float z = index + 2 < anchors.length ? anchors[index + 2] / 1000F : -.25F;
+            float inward = 1 - progress;
+            // Travel through the shell, then retract into the opaque core at the end.
+            float distance = Mth.lerp(inward, 1.02F, .84F) * Mth.clamp(progress * 100, 0, 1);
+            float size = .34F * Mth.clamp(progress * 100, 0, 1);
+            pose.translate(x * distance, 1.25F + y * distance, z * distance);
+            if (Math.abs(y) >= Math.max(Math.abs(x), Math.abs(z))) {
+                pose.mulPose(Axis.XP.rotationDegrees(y < 0 ? 90 : -90));
+            } else {
+                float yaw = Math.abs(x) > Math.abs(z) ? Math.copySign(90, x) : (z < 0 ? 180 : 0);
+                pose.mulPose(Axis.YP.rotationDegrees(yaw));
+            }
             pose.scale(size, size, size);
             renderer.renderStatic(stack, ItemDisplayContext.FIXED, light,
                     net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, pose, buffers, slime.level(), i);
