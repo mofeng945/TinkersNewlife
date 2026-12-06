@@ -1,6 +1,8 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -25,10 +27,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 
 public final class ArtificeSlime extends Slime {
+    private static final int MAX_SOURCE_SEARCH = 256;
+    private static final Direction[] NEIGHBORS = Direction.values();
     public static final int DIGEST_TICKS = 20_000;
     private static final EntityDataAccessor<Integer> STAGE = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> PINK = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.BOOLEAN);
@@ -128,10 +134,33 @@ public final class ArtificeSlime extends Slime {
         int nextGrowth = growth + kind.growth();
         if (nextGrowth < 100) {
             growth = nextGrowth;
-        } else if (server.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState())) {
+            return;
+        }
+        var source = findSlimeSource(server, pos, kind);
+        if (source != null && server.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) {
             growth = 0;
             entityData.set(STAGE, stage() + 1);
         }
+    }
+
+    private static BlockPos findSlimeSource(ServerLevel level, BlockPos origin, ArtificeSlimeCrystal kind) {
+        var pending = new ArrayDeque<BlockPos>();
+        var visited = new HashSet<BlockPos>();
+        pending.add(origin);
+        visited.add(origin);
+        for (int checked = 0; checked < MAX_SOURCE_SEARCH && !pending.isEmpty(); checked++) {
+            var pos = pending.removeFirst();
+            if (!level.hasChunkAt(pos)) continue;
+            var state = level.getBlockState(pos);
+            var fluid = state.getFluidState();
+            if (!(state.getBlock() instanceof LiquidBlock) || ArtificeSlimeCrystal.fromFluid(fluid) != kind) continue;
+            if (fluid.isSource()) return pos;
+            for (var direction : NEIGHBORS) {
+                var neighbor = pos.relative(direction);
+                if (visited.add(neighbor)) pending.addLast(neighbor);
+            }
+        }
+        return null;
     }
 
     private boolean canSwallow(Slime slime) {
