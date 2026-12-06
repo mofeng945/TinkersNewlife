@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 
 public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, SlimeModel<ArtificeSlime>> {
     private static final ResourceLocation TEXTURE = TinkersNewlife.prefix("textures/entity/artifice_slime_brick.png");
@@ -32,6 +33,12 @@ public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, Slim
                         net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
             }
         });
+    }
+
+    @Override protected void scale(ArtificeSlime slime, PoseStack pose, float partial) {
+        float squish = Mth.lerp(partial, slime.oSquish, slime.squish) / 1.5F;
+        float width = 1 / (1 + squish);
+        pose.scale(width, 1 / width, width);
     }
 
     @Override public ResourceLocation getTextureLocation(ArtificeSlime entity) {

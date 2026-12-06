@@ -65,7 +65,7 @@ foreach ($t in $targets) {
     }
     foreach ($jar in $jars) {
         # ⚠ 版本号一变文件名就变：先删同名的旧版本 jar，否则 mods 里两个版本 ⇒ Duplicate mod 加载失败
-        $base = $jar.Name -replace '-[0-9][^-]*\.jar$', ''
+        $base = $jar.Name -replace '-[0-9].*\.jar$', ''
         Get-ChildItem -LiteralPath $t -Filter ($base + '-*.jar') -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -ne $jar.Name } |
             ForEach-Object {
