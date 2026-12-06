@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 public final class SlimePuddleRenderer extends EntityRenderer<SlimePuddle> {
-    private static final ResourceLocation TEXTURE = new ResourceLocation("tinkersnewlife", "textures/entity/slime_puddle.png");
+    private static final ResourceLocation TEXTURE = new ResourceLocation("tinkersnewlife", "textures/entity/slime_puddle_pixel.png");
 
     public SlimePuddleRenderer(EntityRendererProvider.Context context) { super(context); }
     @Override public ResourceLocation getTextureLocation(SlimePuddle entity) { return TEXTURE; }
