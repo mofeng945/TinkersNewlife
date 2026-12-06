@@ -93,12 +93,13 @@ public final class SlimeContraptionRenderer extends GeoEntityRenderer<SlimeContr
             @Override protected void renderStackForBone(PoseStack pose, GeoBone bone, ItemStack stack, SlimeContraption slime,
                     MultiBufferSource buffers, float partial, int light, int overlay) {
                 pose.pushPose();
-                pose.translate(0, .24, 0);
-                pose.scale(.62F, .62F, .62F);
                 boolean crossbow = stack.getItem() instanceof ModifiableCrossbowItem;
+                boolean bow = SlimeContraption.ranged(stack) && !crossbow;
+                pose.translate(0, bow ? .19 : .24, 0);
+                pose.scale(.62F, .62F, .62F);
                 pose.mulPose(Axis.YP.rotationDegrees(crossbow ? -90 : 90));
-                if (SlimeContraption.ranged(stack) && !crossbow) {
-                    pose.mulPose(Axis.ZP.rotationDegrees(-45));
+                if (bow) {
+                    pose.mulPose(Axis.ZP.rotationDegrees(45));
                 }
                 super.renderStackForBone(pose, bone, stack, slime, buffers, partial, light, overlay);
                 pose.popPose();
