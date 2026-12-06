@@ -617,6 +617,7 @@ public class TinkersNewlife {
     @SubscribeEvent
     public static void onRegisterEntityAttributes(net.minecraftforge.event.entity.EntityAttributeCreationEvent event) {
         event.put(ModEntities.LIVING_FURNACE.get(), com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace.attributes().build());
+        event.put(ModEntities.SLIME_CONTRAPTION.get(), net.minecraft.world.entity.Mob.createMobAttributes().build());
         event.put(ModEntities.SHIKIGAMI_WOLF.get(), com.mofengbaizhi.tinkersnewlife.content.entity.ShikigamiWolf.createAttributes().build());
         event.put(ModEntities.SHIKIGAMI_PHANTOM.get(), com.mofengbaizhi.tinkersnewlife.content.entity.ShikigamiPhantom.createAttributes().build());
         event.put(ModEntities.SHIKIGAMI_SILVERFISH.get(), com.mofengbaizhi.tinkersnewlife.content.entity.ShikigamiSilverfish.createAttributes().build());

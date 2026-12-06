@@ -1,6 +1,9 @@
 package com.mofengbaizhi.tinkersnewlife.content;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.content.entity.SlimeContraption;
+import com.mofengbaizhi.tinkersnewlife.content.entity.ContraptionShot;
+import com.mofengbaizhi.tinkersnewlife.content.entity.SlimePuddle;
 import com.mofengbaizhi.tinkersnewlife.content.entity.BloodNovaEntity;
 import com.mofengbaizhi.tinkersnewlife.content.entity.DomainVisualEntity;
 import com.mofengbaizhi.tinkersnewlife.content.entity.RitualBeamEntity;
@@ -30,6 +33,16 @@ import net.minecraftforge.registries.RegistryObject;
 public class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, TinkersNewlife.MOD_ID);
+
+    public static final RegistryObject<EntityType<SlimeContraption>> SLIME_CONTRAPTION =
+            ENTITIES.register("slime_contraption", () -> EntityType.Builder.<SlimeContraption>of(SlimeContraption::new, MobCategory.MISC)
+                    .sized(.9F, 1F).clientTrackingRange(8).build("tinkersnewlife:slime_contraption"));
+    public static final RegistryObject<EntityType<ContraptionShot>> CONTRAPTION_SHOT =
+            ENTITIES.register("contraption_shot", () -> EntityType.Builder.<ContraptionShot>of(ContraptionShot::new, MobCategory.MISC)
+                    .sized(.2F, .2F).clientTrackingRange(8).updateInterval(1).noSave().build("tinkersnewlife:contraption_shot"));
+    public static final RegistryObject<EntityType<SlimePuddle>> SLIME_PUDDLE =
+            ENTITIES.register("slime_puddle", () -> EntityType.Builder.<SlimePuddle>of(SlimePuddle::new, MobCategory.MISC)
+                    .sized(1F, .05F).clientTrackingRange(8).noSave().build("tinkersnewlife:slime_puddle"));
 
     public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace>> LIVING_FURNACE =
             ENTITIES.register("living_furnace", () -> EntityType.Builder.<com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace>of(

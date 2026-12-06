@@ -35,6 +35,7 @@ public final class ArtificeSchool {
         SPELLS.register("living_furnace", LivingFurnaceSpell::new);
         SPELLS.register("portable_tank", PortableTankSpell::new);
         SPELLS.register("melting_hell", MeltingHellSpell::new);
+        SPELLS.register("slime_contraption", SlimeContraptionSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 TagKey.create(Registries.ITEM, new ResourceLocation(TinkersNewlife.MOD_ID, "artifice_focus")),

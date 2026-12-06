@@ -149,6 +149,12 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.SLIME_CONTRAPTION.get(),
+                com.mofengbaizhi.tinkersnewlife.client.renderer.SlimeContraptionRenderer::new);
+        event.registerEntityRenderer(ModEntities.CONTRAPTION_SHOT.get(),
+                net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
+        event.registerEntityRenderer(ModEntities.SLIME_PUDDLE.get(),
+                com.mofengbaizhi.tinkersnewlife.client.renderer.SlimePuddleRenderer::new);
         event.registerEntityRenderer(com.mofengbaizhi.tinkersnewlife.content.ModEntities.LIVING_FURNACE.get(),
                 com.mofengbaizhi.tinkersnewlife.client.renderer.LivingFurnaceRenderer::new);
         // 呪蔵：笼子里那团会转的能量（方块模型只画笼子，能量走 BER）

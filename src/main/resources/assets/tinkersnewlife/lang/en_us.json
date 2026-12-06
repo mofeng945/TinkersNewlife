@@ -1,4 +1,5 @@
 {
+  "entity.tinkersnewlife.slime_contraption": "Slime Contraption",
   "spell.tinkersnewlife.slime_contraption": "Slime Contraption",
   "spell.tinkersnewlife.slime_contraption.guide": "Summon a slime contraption on the targeted block. It attacks nearby creatures targeting you by throwing and catching your offhand Tinkers' melee tool, firing your offhand ranged tool, or throwing slimeballs if neither is available. Armor reduces its Tinkering damage. Shots from ranged tools deal projectile damage. The contraption vanishes when its lifetime ends.",
   "spell.tinkersnewlife.slime_contraption.stat.health": "Max health %s",
