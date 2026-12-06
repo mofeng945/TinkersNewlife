@@ -107,6 +107,7 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
         }
         LivingEntity target = getTarget();
         if (!valid(target, owner) || !hasLineOfSight(target)) {
+            entityData.set(AIM_PITCH, 0F);
             if (now >= nextIdle && releaseSlimeAt == 0) {
                 nextIdle = now + 80 + random.nextInt(81);
                 triggerAnim("motion", "idle_double_bounce");
@@ -117,7 +118,7 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
         nextIdle = now + 60;
         Vec3 aim = target.getEyePosition().subtract(mountPosition());
         entityData.set(AIM_YAW, (float) Math.toDegrees(Math.atan2(-aim.x, aim.z)));
-        entityData.set(AIM_PITCH, (float) -Math.toDegrees(Math.atan2(aim.y, aim.horizontalDistance())));
+        entityData.set(AIM_PITCH, Mth.clamp((float) -Math.toDegrees(Math.atan2(aim.y, aim.horizontalDistance())), -25F, 25F));
         if (now < nextAttack || entityData.get(AWAY) || releaseSlimeAt != 0 || speedMultiplier <= 0) return;
         ItemStack tool = entityData.get(TOOL);
         double rate = tool.isEmpty() ? 1 : ToolStack.from(tool).getStats().get(ranged(tool) ? ToolStats.DRAW_SPEED : ToolStats.ATTACK_SPEED);

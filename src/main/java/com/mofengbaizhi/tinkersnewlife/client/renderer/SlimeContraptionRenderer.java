@@ -18,7 +18,7 @@ import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
 
 public final class SlimeContraptionRenderer extends GeoEntityRenderer<SlimeContraption> {
     private static final ResourceLocation MODEL = new ResourceLocation("tinkersnewlife", "geo/slime_contraption.geo.json");
-    private static final ResourceLocation ATLAS = new ResourceLocation("tinkersnewlife", "textures/entity/slime_contraption.png");
+    private static final ResourceLocation ATLAS = new ResourceLocation("tinkersnewlife", "textures/entity/slime_contraption_clear.png");
     private static final ResourceLocation MOTION = new ResourceLocation("tinkersnewlife", "animations/slime_contraption.animation.json");
 
     public SlimeContraptionRenderer(EntityRendererProvider.Context context) {
@@ -34,7 +34,7 @@ public final class SlimeContraptionRenderer extends GeoEntityRenderer<SlimeContr
                 var yaw = getAnimationProcessor().getBone("turret_yaw");
                 var pitch = getAnimationProcessor().getBone("slime_pitch");
                 if (yaw != null) yaw.setRotY((float) Math.toRadians(entity.yBodyRot - entity.aimYaw()));
-                if (pitch != null) pitch.setRotX((float) Math.toRadians(entity.aimPitch()));
+                if (pitch != null) pitch.setRotX((float) Math.toRadians(-entity.aimPitch()));
             }
         });
         shadowRadius = .34F;
