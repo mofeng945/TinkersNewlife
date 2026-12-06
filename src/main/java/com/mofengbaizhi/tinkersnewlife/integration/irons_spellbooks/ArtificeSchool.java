@@ -19,6 +19,8 @@ import net.minecraftforge.registries.RegistryObject;
 
 public final class ArtificeSchool {
     public static final ResourceLocation ID = new ResourceLocation(TinkersNewlife.MOD_ID, "artifice");
+    public static final TagKey<net.minecraft.world.item.Item> FOCUS =
+            TagKey.create(Registries.ITEM, TinkersNewlife.prefix("artifice_focus"));
     private static final DeferredRegister<SchoolType> SCHOOLS =
             DeferredRegister.create(SchoolRegistry.SCHOOL_REGISTRY_KEY, TinkersNewlife.MOD_ID);
 
@@ -41,7 +43,7 @@ public final class ArtificeSchool {
         SPELLS.register("clay_double", ClayDoubleSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
-                TagKey.create(Registries.ITEM, new ResourceLocation(TinkersNewlife.MOD_ID, "artifice_focus")),
+                FOCUS,
                 Component.translatable("school.tinkersnewlife.artifice")
                         .withStyle(style -> style.withColor(0x96634B)),
                 SPELL_POWER,

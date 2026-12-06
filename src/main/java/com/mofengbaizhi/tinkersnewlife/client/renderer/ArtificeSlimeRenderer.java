@@ -14,7 +14,9 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.ResourceLocation;
 
 public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, SlimeModel<ArtificeSlime>> {
-    private static final ResourceLocation TEXTURE = TinkersNewlife.prefix("textures/entity/artifice_slime.png");
+    private static final ResourceLocation TEXTURE = TinkersNewlife.prefix("textures/entity/artifice_slime_brick.png");
+
+    private static final ResourceLocation EMBERS = TinkersNewlife.prefix("textures/entity/artifice_slime_embers.png");
 
     public ArtificeSlimeRenderer(EntityRendererProvider.Context context) {
         super(context, new SlimeModel<>(context.bakeLayer(ModelLayers.SLIME)), .25F);
@@ -25,6 +27,9 @@ public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, Slim
                 if (slime.isInvisible()) return;
                 shell.renderToBuffer(pose, buffers.getBuffer(RenderType.entityTranslucent(TEXTURE)),
                         light, LivingEntityRenderer.getOverlayCoords(slime, 0), 1, 1, 1, 1);
+                shell.renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(EMBERS)),
+                        net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
+                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
             }
         });
     }

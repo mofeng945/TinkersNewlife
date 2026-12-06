@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.mixin;
 
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.ArtificeSchool;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LivingFurnaceSpell;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.MeltingHellSpell;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.PortableTankSpell;
@@ -41,7 +42,7 @@ abstract class LivingFurnaceScrollForgeMixin extends AbstractContainerMenu {
                 || spell instanceof TinkeringStrikeSpell || spell instanceof ClayDoubleSpell)) return;
         ItemStack output = ItemStack.EMPTY;
         if (spell.allowCrafting() && isItem(getBlankScrollSlot().getItem(), "silky_cloth")
-                && isItem(getFocusSlot().getItem(), "seared_brick")
+                && getFocusSlot().getItem().is(ArtificeSchool.FOCUS)
                 && getInkSlot().getItem().getItem() instanceof InkItem ink
                 && validInk(spell, ink.getRarity())) {
             output = new ItemStack(ItemRegistry.SCROLL.get());

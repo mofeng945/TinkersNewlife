@@ -60,7 +60,7 @@ public class ModItems {
      */
     public static final DeferredRegister<Item> ENIGMATIC_ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, TinkersNewlife.MOD_ID);
     public static final RegistryObject<Item> ARTIFICE_SLIME =
-            ITEMS.register("artifice_slime", () -> new Item(new Item.Properties()));
+            ITEMS.register("artifice_slime", () -> new com.mofengbaizhi.tinkersnewlife.content.item.ArtificeSlimeItem(new Item.Properties()));
 
     public static final RegistryObject<Item> STELLAR_STEEL = ENIGMATIC_ITEMS.register("stellar_steel", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> SINISTER_GLOW_INGOT =
