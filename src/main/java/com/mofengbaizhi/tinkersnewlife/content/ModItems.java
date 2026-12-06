@@ -59,6 +59,9 @@ public class ModItems {
      * ⇒ 5 × 4 ＝ <b>20 tick ＝ 1 秒**一个循环**</b> ✓（用户口径 ✓）。
      */
     public static final DeferredRegister<Item> ENIGMATIC_ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, TinkersNewlife.MOD_ID);
+    public static final RegistryObject<Item> ARTIFICE_SLIME =
+            ITEMS.register("artifice_slime", () -> new Item(new Item.Properties()));
+
     public static final RegistryObject<Item> STELLAR_STEEL = ENIGMATIC_ITEMS.register("stellar_steel", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> SINISTER_GLOW_INGOT =
             LINKED_ITEMS.register("sinister_glow_ingot",

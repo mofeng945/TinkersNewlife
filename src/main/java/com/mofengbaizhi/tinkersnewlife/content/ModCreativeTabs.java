@@ -98,6 +98,7 @@ public class ModCreativeTabs {
                                 //   用 acceptItemIfPresent ⇒ 未注册时返回 null ⇒ **自动跳过** ✓
                                 acceptItemIfPresent(output, "sinister_glow_ingot");
                                 acceptItemIfPresent(output, "stellar_steel");
+                                acceptItemIfPresent(output, "artifice_slime");
         // 纯合金流体的"物品形态"（浇铸回环的另一半）：物品本身常驻注册，但铁魔法不在场时拿不到流体，
         // 所以在创造栏里只在铁魔法加载时显示 ✓
         if (anyLoaded("irons_spellbooks")) {

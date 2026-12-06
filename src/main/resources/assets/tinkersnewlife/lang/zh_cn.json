@@ -1,4 +1,6 @@
 {
+  "item.tinkersnewlife.artifice_slime": "匠艺史莱姆",
+  "entity.tinkersnewlife.artifice_slime": "匠艺史莱姆",
   "spell.tinkersnewlife.clay_double": "粘土分身",
   "spell.tinkersnewlife.clay_double.guide": "在瞄准的方块上召唤一只粘土怪。它会旋转变成你的样子，继承施法时的盔甲和手持物品，并定期嘲讽附近以你为目标的生物。受击时分身会逃跑。再次施法可收回分身，冷却从分身消失后开始。",
   "spell.tinkersnewlife.clay_double.health": "最大生命 %s",

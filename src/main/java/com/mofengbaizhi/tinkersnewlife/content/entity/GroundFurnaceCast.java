@@ -207,7 +207,8 @@ public final class GroundFurnaceCast {
         ICastingContainer input = new CastInput(emptyCast ? ItemStack.EMPTY : cast, fluid);
         var type = basin ? TinkerRecipeTypes.CASTING_BASIN.get() : TinkerRecipeTypes.CASTING_TABLE.get();
         var recipe = world.getRecipeManager().getRecipeFor(type, input, world).orElse(null);
-        if (recipe == null) return null;
+        if (recipe == null || recipe.getId().equals(
+                com.mofengbaizhi.tinkersnewlife.TinkersNewlife.prefix("casting/artifice_slime"))) return null;
         int amount = recipe.getFluidAmount(input);
         ItemStack output = recipe.assemble(input, world.registryAccess());
         return amount <= 0 || output.isEmpty() ? null : new Pour(amount, output, !emptyCast && recipe.isConsumed(input),

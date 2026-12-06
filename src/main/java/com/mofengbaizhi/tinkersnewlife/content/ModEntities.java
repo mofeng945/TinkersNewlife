@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.content.entity.ArtificeSlime;
 import com.mofengbaizhi.tinkersnewlife.content.entity.SlimeContraption;
 import com.mofengbaizhi.tinkersnewlife.content.entity.ContraptionShot;
 import com.mofengbaizhi.tinkersnewlife.content.entity.SlimePuddle;
@@ -43,6 +44,10 @@ public class ModEntities {
             ENTITIES.register("slime_trap", () -> EntityType.Builder.<com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap>of(
                     com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap::new, MobCategory.MISC)
                     .sized(2F, .16F).clientTrackingRange(8).build("tinkersnewlife:slime_trap"));
+
+    public static final RegistryObject<EntityType<ArtificeSlime>> ARTIFICE_SLIME =
+            ENTITIES.register("artifice_slime", () -> EntityType.Builder.of(ArtificeSlime::new, MobCategory.CREATURE)
+                    .sized(.52F, .52F).clientTrackingRange(8).build("tinkersnewlife:artifice_slime"));
 
     public static final RegistryObject<EntityType<SlimeContraption>> SLIME_CONTRAPTION =
             ENTITIES.register("slime_contraption", () -> EntityType.Builder.<SlimeContraption>of(SlimeContraption::new, MobCategory.MISC)

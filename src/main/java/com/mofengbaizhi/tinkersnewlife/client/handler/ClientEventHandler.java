@@ -154,6 +154,8 @@ public class ClientEventHandler {
                 com.mofengbaizhi.tinkersnewlife.client.renderer.ClayDoubleRenderer::new);
         event.registerEntityRenderer(ModEntities.SLIME_TRAP.get(),
                 com.mofengbaizhi.tinkersnewlife.client.renderer.SlimeTrapRenderer::new);
+        event.registerEntityRenderer(ModEntities.ARTIFICE_SLIME.get(),
+                com.mofengbaizhi.tinkersnewlife.client.renderer.ArtificeSlimeRenderer::new);
         event.registerEntityRenderer(ModEntities.SLIME_CONTRAPTION.get(),
                 com.mofengbaizhi.tinkersnewlife.client.renderer.SlimeContraptionRenderer::new);
         event.registerEntityRenderer(ModEntities.CONTRAPTION_SHOT.get(),

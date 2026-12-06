@@ -1,4 +1,6 @@
 {
+  "item.tinkersnewlife.artifice_slime": "Artifice Slime",
+  "entity.tinkersnewlife.artifice_slime": "Artifice Slime",
   "spell.tinkersnewlife.clay_double": "Clay Double",
   "spell.tinkersnewlife.clay_double.guide": "Summon a clay creature on the targeted block. It spins into your likeness, copies your armor and held items, and periodically taunts nearby mobs targeting you. It flees when attacked. Cast again to recall it. Cooldown begins when the double disappears.",
   "spell.tinkersnewlife.clay_double.health": "Max health %s",
