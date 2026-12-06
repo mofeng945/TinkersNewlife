@@ -93,7 +93,7 @@ public final class ClayDoubleSpell extends AbstractSpell {
         if (caster instanceof ServerPlayer player) {
             if (player.getPersistentData().contains(ACTIVE)) {
                 var doubleEntity = find(player);
-                if (doubleEntity != null) doubleEntity.discard();
+                if (doubleEntity != null) doubleEntity.beginDeparture();
             } else if (data.getAdditionalCastData() instanceof Aim aim && aim.pos() != null) {
                 var pos = aim.pos();
                 if (level.hasChunkAt(pos) && level.isInWorldBounds(pos.above()) && level.getWorldBorder().isWithinBounds(pos)) {

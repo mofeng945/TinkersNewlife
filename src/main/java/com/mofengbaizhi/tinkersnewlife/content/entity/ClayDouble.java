@@ -17,7 +17,10 @@ public final class ClayDouble extends PathfinderMob {
             SynchedEntityData.defineId(ClayDouble.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Integer> GESTURE =
             SynchedEntityData.defineId(ClayDouble.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DEPARTURE =
+            SynchedEntityData.defineId(ClayDouble.class, EntityDataSerializers.INT);
     public static final int MORPH_TICKS = 16;
+    public static final int DEPARTURE_TICKS = 32;
     private int lifetime, interval, count, remainingGesture;
 
     public ClayDouble(EntityType<? extends ClayDouble> type, Level level) { super(type, level); }
@@ -26,6 +29,7 @@ public final class ClayDouble extends PathfinderMob {
         super.defineSynchedData();
         entityData.define(OWNER, Optional.empty());
         entityData.define(GESTURE, 0);
+        entityData.define(DEPARTURE, 0);
     }
 
     public void initialize(Player owner, double health, int duration, int interval, int count) {
@@ -43,7 +47,42 @@ public final class ClayDouble extends PathfinderMob {
 
     public Player owner() { return entityData.get(OWNER).map(level()::getPlayerByUUID).orElse(null); }
     public int gesture() { return entityData.get(GESTURE); }
-    @Override protected void registerGoals() { goalSelector.addGoal(0, new PanicGoal(this, 1.35)); }
+    public int departureTicks() { return entityData.get(DEPARTURE); }
+
+    public void beginDeparture() {
+        if (level().isClientSide || departureTicks() > 0) return;
+        entityData.set(DEPARTURE, 1);
+        entityData.set(GESTURE, 0);
+        setNoAi(true);
+        setInvulnerable(true);
+        getNavigation().stop();
+        setDeltaMovement(0, 0, 0);
+        for (EquipmentSlot slot : EquipmentSlot.values()) setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);
+        if (level() instanceof ServerLevel world) world.sendParticles(ParticleTypes.POOF,
+                getX(), getY() + .8, getZ(), 28, .45, .6, .45, .04);
+    }
+
+    @Override protected void registerGoals() {
+        goalSelector.addGoal(0, new PanicGoal(this, 1.35) {
+            @Override public boolean canUse() {
+                Player owner = owner();
+                return owner != null && departureTicks() == 0 && super.canUse()
+                        && owner.distanceToSqr(posX, posY, posZ) <= 144;
+            }
+            @Override public boolean canContinueToUse() {
+                Player owner = owner();
+                return owner != null && departureTicks() == 0 && distanceToSqr(owner) < 144
+                        && super.canContinueToUse();
+            }
+        });
+    }
+    @Override public void die(net.minecraft.world.damagesource.DamageSource source) {
+        if (!level().isClientSide) {
+            setHealth(1);
+            beginDeparture();
+        }
+    }
+
     @Override protected void dropEquipment() {}
     @Override public boolean canPickUpLoot() { return false; }
 
@@ -51,7 +90,17 @@ public final class ClayDouble extends PathfinderMob {
         super.aiStep();
         if (!(level() instanceof ServerLevel world) || !isAlive()) return;
         Player owner = owner();
-        if (owner == null || !owner.isAlive() || tickCount >= lifetime) { discard(); return; }
+        if (departureTicks() > 0) {
+            int age = departureTicks();
+            if (age >= DEPARTURE_TICKS) discard();
+            else entityData.set(DEPARTURE, age + 1);
+            return;
+        }
+        if (owner == null || !owner.isAlive() || tickCount >= lifetime) { beginDeparture(); return; }
+        restrictTo(owner.blockPosition(), 12);
+        if (distanceToSqr(owner) >= 144) {
+            getNavigation().moveTo(owner, 1.35);
+        }
         if (tickCount < MORPH_TICKS) {
             getNavigation().stop();
             return;

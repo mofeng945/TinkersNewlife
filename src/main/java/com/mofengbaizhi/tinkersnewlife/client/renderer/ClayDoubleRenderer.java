@@ -28,21 +28,34 @@ public final class ClayDoubleRenderer extends HumanoidMobRenderer<ClayDouble, Pl
     }
 
     @Override public void render(ClayDouble entity, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-        model = entity.tickCount >= ClayDouble.MORPH_TICKS && entity.owner() instanceof AbstractClientPlayer owner
+        model = entity.departureTicks() == 0 && entity.tickCount >= ClayDouble.MORPH_TICKS && entity.owner() instanceof AbstractClientPlayer owner
                 && owner.getModelName().equals("slim") ? slim : wide;
+        pose.pushPose();
+        if (entity.departureTicks() > 0) {
+            float age = entity.departureTicks() - 1 + partial;
+            // Drop a compact clay creature, then sink it into the ground.
+            float drop = Math.max(0, 1 - age / 10);
+            float sink = Math.max(0, (age - 16) / 16);
+            pose.translate(0, .7F * drop * drop - .85F * sink, 0);
+            pose.scale(.55F, .55F, .55F);
+        }
         super.render(entity, yaw, partial, pose, buffers, light);
+        pose.popPose();
     }
 
     @Override protected void scale(ClayDouble entity, PoseStack pose, float partial) {
+        if (entity.departureTicks() > 0) return;
         float progress = (entity.tickCount + partial) / ClayDouble.MORPH_TICKS;
         if (progress < 1) {
             pose.mulPose(Axis.YP.rotationDegrees(720 * progress));
-            pose.scale(1.15F - .15F * progress, .78F + .22F * progress, 1.15F - .15F * progress);
+            float growth = .1F + .9F * progress;
+            pose.scale(growth * (1.15F - .15F * progress), growth * (.78F + .22F * progress),
+                    growth * (1.15F - .15F * progress));
         }
     }
 
     @Override public ResourceLocation getTextureLocation(ClayDouble entity) {
-        if (entity.tickCount < ClayDouble.MORPH_TICKS) return CLAY;
+        if (entity.departureTicks() > 0 || entity.tickCount < ClayDouble.MORPH_TICKS) return CLAY;
         return entity.owner() instanceof AbstractClientPlayer owner ? owner.getSkinTextureLocation()
                 : DefaultPlayerSkin.getDefaultSkin();
     }
