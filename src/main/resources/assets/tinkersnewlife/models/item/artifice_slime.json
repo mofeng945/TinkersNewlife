@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "tinkersnewlife:item/artifice_slime_brick_cube"
+    "layer0": "tinkersnewlife:item/artifice_slime_brick_face"
   }
 }
