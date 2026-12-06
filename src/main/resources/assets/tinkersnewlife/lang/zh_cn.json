@@ -1,5 +1,6 @@
 {
   "spell.tinkersnewlife.slime_trap": "粘液陷阱",
+  "spell.tinkersnewlife.slime_trap.stat.duration": "禁锢持续 %s 秒",
   "spell.tinkersnewlife.slime_trap.guide": "在瞄准的方块上放置拟态粘液。足够小的生物踩上去时，粘液弹起并禁锢其下半身。被困玩家可以反复按潜行键挣脱。对自己的陷阱再次施法可收回，也可用法术反制解除。",
   "entity.tinkersnewlife.slime_trap": "粘液陷阱",
   "gui.tinkersnewlife.slime_trap.struggle": "反复按 %s 挣脱",

@@ -1,5 +1,6 @@
 {
   "spell.tinkersnewlife.slime_trap": "Slime Trap",
+  "spell.tinkersnewlife.slime_trap.stat.duration": "Trap duration %s s",
   "spell.tinkersnewlife.slime_trap.guide": "Place camouflaged slime on the targeted block. When a small enough creature steps onto it, the slime springs up and traps its lower body. Players can press Sneak repeatedly to escape sooner. Cast again on your own trap to retrieve it, or dispel it with Counterspell.",
   "entity.tinkersnewlife.slime_trap": "Slime Trap",
   "gui.tinkersnewlife.slime_trap.struggle": "Press %s repeatedly to break free",

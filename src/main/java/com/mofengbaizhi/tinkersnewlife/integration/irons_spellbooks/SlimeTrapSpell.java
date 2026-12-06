@@ -7,6 +7,9 @@ import io.redspace.ironsspellbooks.api.events.CounterSpellEvent;
 import io.redspace.ironsspellbooks.api.events.SpellCooldownAddedEvent;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -16,6 +19,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
+
+import java.util.List;
+import java.util.Locale;
 
 public final class SlimeTrapSpell extends AbstractSpell {
     public static final ResourceLocation ID = new ResourceLocation("tinkersnewlife", "slime_trap");
@@ -94,8 +100,8 @@ public final class SlimeTrapSpell extends AbstractSpell {
                 if (!shape.isEmpty() && level.getWorldBorder().isWithinBounds(pos) && level.hasChunkAt(pos)) {
                     var trap = ModEntities.SLIME_TRAP.get().create(level);
                     if (trap != null) {
-                        int index = Math.max(0, Math.min(rank - 1, WIDTH.length - 1));
-                        int duration = (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(200 * (index + 1) * getEntityPowerMultiplier(player))));
+                        int index = rankIndex(rank);
+                        int duration = durationTicks(index, player);
                         trap.setPos(pos.getX() + .5, pos.getY() + shape.max(Direction.Axis.Y), pos.getZ() + .5);
                         trap.initialize(player, pos, WIDTH[index], duration, STRUGGLE[index]);
                         level.addFreshEntity(trap);
@@ -104,6 +110,21 @@ public final class SlimeTrapSpell extends AbstractSpell {
             }
         }
         super.onCast(level, rank, caster, source, data);
+    }
+
+    @Override public List<MutableComponent> getUniqueInfo(int rank, LivingEntity caster) {
+        int ticks = durationTicks(rankIndex(rank), caster);
+        return List.of(Component.translatable("spell.tinkersnewlife.slime_trap.stat.duration",
+                Component.literal(String.format(Locale.ROOT, "%.2f", ticks / 20.0)).withStyle(ChatFormatting.GREEN)));
+    }
+
+    private static int rankIndex(int rank) {
+        return Math.max(1, Math.min(rank, WIDTH.length)) - 1;
+    }
+
+    private int durationTicks(int index, LivingEntity caster) {
+        long ticks = Math.round(200 * (index + 1) * getEntityPowerMultiplier(caster));
+        return (int) Math.max(1, Math.min(Integer.MAX_VALUE, ticks));
     }
 
     static void suppressRecallCooldown(SpellCooldownAddedEvent.Pre event) {
