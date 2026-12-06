@@ -13,7 +13,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 public final class SlimeTrapRenderer extends EntityRenderer<SlimeTrap> {
-    private static final ResourceLocation FACE = new ResourceLocation("tinkersnewlife", "textures/entity/slime_trap_face.png");
+    private static final ResourceLocation FACE = new ResourceLocation("tinkersnewlife", "textures/entity/slime_trap_sky_face.png");
+    private static final ResourceLocation SKY_SLIME = new ResourceLocation("tconstruct", "sky_slime");
     public SlimeTrapRenderer(EntityRendererProvider.Context context) { super(context); }
 
     @Override public ResourceLocation getTextureLocation(SlimeTrap trap) {
@@ -21,16 +22,19 @@ public final class SlimeTrapRenderer extends EntityRenderer<SlimeTrap> {
     }
 
     @Override public void render(SlimeTrap trap, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
-        float width = trap.width();
-        float height = trap.sprung() ? .65F * Math.min(1F, (trap.springAge() + partial) / 4F) : .025F;
-        var state = trap.sprung() ? Blocks.SLIME_BLOCK.defaultBlockState() : Block.stateById(trap.camouflage());
+        boolean sprung = trap.sprung();
+        float width = sprung ? trap.width() : 1F;
+        float height = sprung ? .65F * Math.min(1F, (trap.springAge() + partial) / 4F) : .025F;
+        var skySlime = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(SKY_SLIME);
+        var state = sprung ? (skySlime == null ? Blocks.SLIME_BLOCK : skySlime).defaultBlockState()
+                : Block.stateById(trap.camouflage());
         if (state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) return;
         pose.pushPose();
         pose.translate(-width / 2, 0, -width / 2);
         pose.scale(width, height, width);
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, pose, buffers, light, OverlayTexture.NO_OVERLAY);
         pose.popPose();
-        if (!trap.sprung()) drawCamouflageFace(pose, buffers, width, height, light);
+        if (!sprung) drawCamouflageFace(pose, buffers, width, height, light);
     }
 
     private static void drawCamouflageFace(PoseStack pose, MultiBufferSource buffers, float width, float height, int light) {
