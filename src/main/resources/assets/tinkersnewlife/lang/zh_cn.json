@@ -1,4 +1,11 @@
 {
+  "spell.tinkersnewlife.clay_double": "粘土分身",
+  "spell.tinkersnewlife.clay_double.guide": "在瞄准的方块上召唤一只粘土怪。它会旋转变成你的样子，继承施法时的盔甲和手持物品，并定期嘲讽附近以你为目标的生物。受击时分身会逃跑。再次施法可收回分身，冷却从分身消失后开始。",
+  "spell.tinkersnewlife.clay_double.health": "最大生命 %s",
+  "spell.tinkersnewlife.clay_double.count": "每次转移仇恨 %s 个目标",
+  "spell.tinkersnewlife.clay_double.interval": "嘲讽间隔 %s 秒",
+  "spell.tinkersnewlife.clay_double.lifetime": "存活 %s 秒",
+  "entity.tinkersnewlife.clay_double": "粘土分身",
   "spell.tinkersnewlife.tinkering_strike": "匠术打击",
   "effect.tinkersnewlife.tinkering_strike": "匠术打击",
   "spell.tinkersnewlife.tinkering_strike.duration": "效果持续 %s 秒",

@@ -150,6 +150,8 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.CLAY_DOUBLE.get(),
+                com.mofengbaizhi.tinkersnewlife.client.renderer.ClayDoubleRenderer::new);
         event.registerEntityRenderer(ModEntities.SLIME_TRAP.get(),
                 com.mofengbaizhi.tinkersnewlife.client.renderer.SlimeTrapRenderer::new);
         event.registerEntityRenderer(ModEntities.SLIME_CONTRAPTION.get(),

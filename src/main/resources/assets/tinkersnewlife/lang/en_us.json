@@ -1,4 +1,11 @@
 {
+  "spell.tinkersnewlife.clay_double": "Clay Double",
+  "spell.tinkersnewlife.clay_double.guide": "Summon a clay creature on the targeted block. It spins into your likeness, copies your armor and held items, and periodically taunts nearby mobs targeting you. It flees when attacked. Cast again to recall it. Cooldown begins when the double disappears.",
+  "spell.tinkersnewlife.clay_double.health": "Max health %s",
+  "spell.tinkersnewlife.clay_double.count": "Targets taunted %s",
+  "spell.tinkersnewlife.clay_double.interval": "Taunt interval %s s",
+  "spell.tinkersnewlife.clay_double.lifetime": "Lifetime %s s",
+  "entity.tinkersnewlife.clay_double": "Clay Double",
   "spell.tinkersnewlife.tinkering_strike": "Tinkering Strike",
   "effect.tinkersnewlife.tinkering_strike": "Tinkering Strike",
   "spell.tinkersnewlife.tinkering_strike.duration": "Effect duration %s s",

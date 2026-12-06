@@ -34,6 +34,11 @@ public class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, TinkersNewlife.MOD_ID);
 
+    public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.ClayDouble>> CLAY_DOUBLE =
+            ENTITIES.register("clay_double", () -> EntityType.Builder.<com.mofengbaizhi.tinkersnewlife.content.entity.ClayDouble>of(
+                    com.mofengbaizhi.tinkersnewlife.content.entity.ClayDouble::new, MobCategory.MISC)
+                    .sized(.65F, 1.8F).noSave().clientTrackingRange(10).build("tinkersnewlife:clay_double"));
+
     public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap>> SLIME_TRAP =
             ENTITIES.register("slime_trap", () -> EntityType.Builder.<com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap>of(
                     com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap::new, MobCategory.MISC)
