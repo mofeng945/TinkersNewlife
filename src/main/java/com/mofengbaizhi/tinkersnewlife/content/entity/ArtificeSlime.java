@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Items;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -49,6 +50,7 @@ public final class ArtificeSlime extends Slime {
     public ArtificeSlime(EntityType<? extends ArtificeSlime> type, Level level) {
         super(type, level);
         setPersistenceRequired();
+        xpReward = 1;
     }
 
     @Override protected void registerGoals() {
@@ -80,8 +82,18 @@ public final class ArtificeSlime extends Slime {
     public int shakeTicks() { return entityData.get(SHAKE); }
     public CompoundTag digestion() { return entityData.get(DIGESTION); }
 
+    private void applyStage(int stage, boolean heal) {
+        entityData.set(STAGE, stage);
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(stage * stage);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.2F + .1F * stage);
+        xpReward = stage;
+        setHealth(heal ? getMaxHealth() : Math.min(getHealth(), getMaxHealth()));
+    }
+
+    @Override protected float getSoundVolume() { return .4F * stage(); }
+
     @Override public EntityDimensions getDimensions(Pose pose) {
-        return super.getDimensions(pose).scale(stage());
+        return EntityType.SLIME.getDimensions().scale(.255F * stage());
     }
 
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
@@ -139,7 +151,7 @@ public final class ArtificeSlime extends Slime {
         var source = findSlimeSource(server, pos, kind);
         if (source != null && server.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState())) {
             growth = 0;
-            entityData.set(STAGE, stage() + 1);
+            applyStage(stage() + 1, true);
         }
     }
 
@@ -180,8 +192,11 @@ public final class ArtificeSlime extends Slime {
             for (int i = 0; i < 4; i++) {
                 var child = getType().create(server);
                 if (!(child instanceof ArtificeSlime slime)) continue;
-                slime.entityData.set(STAGE, stage() - 1);
-                double offset = stage() * .24;
+                slime.applyStage(stage() - 1, true);
+                slime.setCustomName(getCustomName());
+                slime.setNoAi(isNoAi());
+                slime.setInvulnerable(isInvulnerable());
+                double offset = stage() / 4.0;
                 slime.moveTo(getX() + ((i & 1) == 0 ? -offset : offset), getY() + .25,
                         getZ() + (i < 2 ? -offset : offset), random.nextFloat() * 360, 0);
                 server.addFreshEntity(slime);
@@ -218,7 +233,7 @@ public final class ArtificeSlime extends Slime {
 
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        entityData.set(STAGE, Mth.clamp(tag.getInt("ArtificeStage"), 1, 4));
+        applyStage(Mth.clamp(tag.getInt("ArtificeStage"), 1, 4), false);
         growth = Mth.clamp(tag.getInt("ArtificeGrowth"), 0, 99);
         soakedTicks = Mth.clamp(tag.getInt("ArtificeSoaked"), 0, 19);
         variantRolled = tag.getBoolean("ArtificeVariantRolled");

@@ -626,7 +626,7 @@ public class TinkersNewlife {
     public static void onRegisterEntityAttributes(net.minecraftforge.event.entity.EntityAttributeCreationEvent event) {
         event.put(ModEntities.LIVING_FURNACE.get(), com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace.attributes().build());
         event.put(ModEntities.ARTIFICE_SLIME.get(), net.minecraft.world.entity.Mob.createMobAttributes()
-                .add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 4)
+                .add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 1)
                 .add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, .3).build());
         event.put(ModEntities.SLIME_CONTRAPTION.get(), net.minecraft.world.entity.Mob.createMobAttributes().build());
         event.put(ModEntities.CLAY_DOUBLE.get(), net.minecraft.world.entity.Mob.createMobAttributes()
