@@ -34,7 +34,8 @@ abstract class LivingFurnaceScrollForgeMixin extends AbstractContainerMenu {
     @Inject(method = "setupResultSlot", at = @At("HEAD"), cancellable = true)
     private void tnl$writeFurnaceScroll(AbstractSpell spell, CallbackInfo ci) {
         if (!(spell instanceof LivingFurnaceSpell || spell instanceof PortableTankSpell || spell instanceof MeltingHellSpell
-                || spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeContraptionSpell)) return;
+                || spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeContraptionSpell
+                || spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeTrapSpell)) return;
         ItemStack output = ItemStack.EMPTY;
         if (spell.allowCrafting() && isItem(getBlankScrollSlot().getItem(), "silky_cloth")
                 && isItem(getFocusSlot().getItem(), "seared_brick")
@@ -53,6 +54,7 @@ abstract class LivingFurnaceScrollForgeMixin extends AbstractContainerMenu {
 
     private static boolean validInk(AbstractSpell spell, SpellRarity rarity) {
         if (spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeContraptionSpell) return true;
+        if (spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeTrapSpell) return true;
         if (spell instanceof PortableTankSpell) return rarity == SpellRarity.RARE;
         if (spell instanceof MeltingHellSpell) return rarity == SpellRarity.RARE
                 || rarity == SpellRarity.EPIC || rarity == SpellRarity.LEGENDARY;

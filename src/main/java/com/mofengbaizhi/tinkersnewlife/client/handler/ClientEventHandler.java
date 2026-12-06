@@ -131,6 +131,7 @@ public class ClientEventHandler {
     /** 注册咒力 HUD 覆盖层 + 傀儡血条 HUD + 构筑拟造进度条 + 咒言咏唱读条 */
     @SubscribeEvent
     public static void registerOverlays(RegisterGuiOverlaysEvent event) {
+        event.registerAboveAll("slime_trap_struggle", com.mofengbaizhi.tinkersnewlife.client.hud.SlimeTrapHud::render);
         event.registerAboveAll("curse_hud", ClientCurseData::render);
         // 十字光标对准呪蔵时显示其咒力量
         event.registerAboveAll("curse_vault_hud",
@@ -149,6 +150,8 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.SLIME_TRAP.get(),
+                com.mofengbaizhi.tinkersnewlife.client.renderer.SlimeTrapRenderer::new);
         event.registerEntityRenderer(ModEntities.SLIME_CONTRAPTION.get(),
                 com.mofengbaizhi.tinkersnewlife.client.renderer.SlimeContraptionRenderer::new);
         event.registerEntityRenderer(ModEntities.CONTRAPTION_SHOT.get(),

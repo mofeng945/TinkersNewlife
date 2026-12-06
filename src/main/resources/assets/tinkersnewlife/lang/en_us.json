@@ -1,4 +1,8 @@
 {
+  "spell.tinkersnewlife.slime_trap": "Slime Trap",
+  "spell.tinkersnewlife.slime_trap.guide": "Place camouflaged slime on the targeted block. When a small enough creature steps onto it, the slime springs up and traps its lower body. Players can press Sneak repeatedly to escape sooner. Cast again on your own trap to retrieve it, or dispel it with Counterspell.",
+  "entity.tinkersnewlife.slime_trap": "Slime Trap",
+  "gui.tinkersnewlife.slime_trap.struggle": "Press %s repeatedly to break free",
   "entity.tinkersnewlife.slime_contraption": "Slime Contraption",
   "spell.tinkersnewlife.slime_contraption": "Slime Contraption",
   "spell.tinkersnewlife.slime_contraption.guide": "Summon a slime contraption on the targeted block. It attacks nearby creatures targeting you by throwing and catching your offhand Tinkers' melee tool, firing your offhand ranged tool, or throwing slimeballs if neither is available. Armor reduces its Tinkering damage. Shots from ranged tools deal projectile damage. The contraption vanishes when its lifetime ends.",

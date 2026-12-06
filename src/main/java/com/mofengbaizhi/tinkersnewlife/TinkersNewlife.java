@@ -581,6 +581,10 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::encode,
                 com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::new,
                 com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::handle);
+        registerPacket(com.mofengbaizhi.tinkersnewlife.network.SlimeTrapStruggle.class,
+                com.mofengbaizhi.tinkersnewlife.network.SlimeTrapStruggle::encode,
+                com.mofengbaizhi.tinkersnewlife.network.SlimeTrapStruggle::new,
+                com.mofengbaizhi.tinkersnewlife.network.SlimeTrapStruggle::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 

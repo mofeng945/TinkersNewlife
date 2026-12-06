@@ -34,6 +34,11 @@ public class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, TinkersNewlife.MOD_ID);
 
+    public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap>> SLIME_TRAP =
+            ENTITIES.register("slime_trap", () -> EntityType.Builder.<com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap>of(
+                    com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap::new, MobCategory.MISC)
+                    .sized(2F, .16F).clientTrackingRange(8).build("tinkersnewlife:slime_trap"));
+
     public static final RegistryObject<EntityType<SlimeContraption>> SLIME_CONTRAPTION =
             ENTITIES.register("slime_contraption", () -> EntityType.Builder.<SlimeContraption>of(SlimeContraption::new, MobCategory.MISC)
                     .sized(.9F, 1F).clientTrackingRange(8).build("tinkersnewlife:slime_contraption"));

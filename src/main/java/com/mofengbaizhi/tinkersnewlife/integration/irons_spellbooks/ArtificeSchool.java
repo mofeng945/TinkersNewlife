@@ -36,6 +36,7 @@ public final class ArtificeSchool {
         SPELLS.register("portable_tank", PortableTankSpell::new);
         SPELLS.register("melting_hell", MeltingHellSpell::new);
         SPELLS.register("slime_contraption", SlimeContraptionSpell::new);
+        SPELLS.register("slime_trap", SlimeTrapSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 TagKey.create(Registries.ITEM, new ResourceLocation(TinkersNewlife.MOD_ID, "artifice_focus")),
@@ -57,6 +58,9 @@ public final class ArtificeSchool {
         SPELLS.register(bus);
         bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, ArtificeSchool::orderScrolls);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LivingFurnaceSpell::suppressAutomaticCooldown);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(SlimeTrapSpell::suppressRecallCooldown);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(SlimeTrapSpell::counter);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap::preventDismount);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::tick);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::logout);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::suppressKnockback);
