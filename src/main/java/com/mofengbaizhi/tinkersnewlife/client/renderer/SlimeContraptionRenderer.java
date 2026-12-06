@@ -97,7 +97,7 @@ public final class SlimeContraptionRenderer extends GeoEntityRenderer<SlimeContr
                 boolean bow = SlimeContraption.ranged(stack) && !crossbow;
                 pose.translate(0, bow ? .19 : .24, 0);
                 pose.scale(.62F, .62F, .62F);
-                pose.mulPose(Axis.YP.rotationDegrees(crossbow ? -90 : 90));
+                pose.mulPose(Axis.YP.rotationDegrees(crossbow || bow ? -90 : 90));
                 if (bow) {
                     pose.mulPose(Axis.ZP.rotationDegrees(45));
                 }
