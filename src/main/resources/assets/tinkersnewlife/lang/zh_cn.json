@@ -1,4 +1,8 @@
 {
+  "spell.tinkersnewlife.tinkering_strike": "匠术打击",
+  "effect.tinkersnewlife.tinkering_strike": "匠术打击",
+  "spell.tinkersnewlife.tinkering_strike.duration": "效果持续 %s 秒",
+  "spell.tinkersnewlife.tinkering_strike.guide": "效果持续期间，每次造成伤害时，追加一段基于原伤害一半的匠艺法术伤害，并应用施法时主副手匠魂工具的攻击词条。效果结束后才开始冷却。",
   "spell.tinkersnewlife.slime_trap": "黏液陷阱",
   "spell.tinkersnewlife.slime_trap.stat.duration": "禁锢持续 %s 秒",
   "spell.tinkersnewlife.slime_trap.guide": "在瞄准的方块上放置拟态黏液。足够小的生物踩上去时，黏液弹起并禁锢其下半身。被困玩家可以反复按潜行键挣脱。对自己的陷阱再次施法可收回，也可用法术反制解除。",

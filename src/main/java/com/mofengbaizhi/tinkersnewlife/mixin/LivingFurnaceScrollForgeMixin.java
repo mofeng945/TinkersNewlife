@@ -3,6 +3,7 @@ package com.mofengbaizhi.tinkersnewlife.mixin;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LivingFurnaceSpell;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.MeltingHellSpell;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.PortableTankSpell;
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.TinkeringStrikeSpell;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
@@ -35,7 +36,8 @@ abstract class LivingFurnaceScrollForgeMixin extends AbstractContainerMenu {
     private void tnl$writeFurnaceScroll(AbstractSpell spell, CallbackInfo ci) {
         if (!(spell instanceof LivingFurnaceSpell || spell instanceof PortableTankSpell || spell instanceof MeltingHellSpell
                 || spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeContraptionSpell
-                || spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeTrapSpell)) return;
+                || spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeTrapSpell
+                || spell instanceof TinkeringStrikeSpell)) return;
         ItemStack output = ItemStack.EMPTY;
         if (spell.allowCrafting() && isItem(getBlankScrollSlot().getItem(), "silky_cloth")
                 && isItem(getFocusSlot().getItem(), "seared_brick")
@@ -56,7 +58,7 @@ abstract class LivingFurnaceScrollForgeMixin extends AbstractContainerMenu {
         if (spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeContraptionSpell) return true;
         if (spell instanceof com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeTrapSpell) return true;
         if (spell instanceof PortableTankSpell) return rarity == SpellRarity.RARE;
-        if (spell instanceof MeltingHellSpell) return rarity == SpellRarity.RARE
+        if (spell instanceof MeltingHellSpell || spell instanceof TinkeringStrikeSpell) return rarity == SpellRarity.RARE
                 || rarity == SpellRarity.EPIC || rarity == SpellRarity.LEGENDARY;
         return rarity != SpellRarity.COMMON;
     }
