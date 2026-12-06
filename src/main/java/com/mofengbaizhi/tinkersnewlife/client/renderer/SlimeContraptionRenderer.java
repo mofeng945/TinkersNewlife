@@ -46,8 +46,10 @@ public final class SlimeContraptionRenderer extends GeoEntityRenderer<SlimeContr
                 var pitch = getAnimationProcessor().getBone("slime_pitch");
                 // GeckoLib mirrors model X and applies a 180-degree body yaw offset.
                 // The baked face points along -Z; positive bone X raises that face.
-                if (yaw != null) yaw.setRotY((float) Math.toRadians(entity.yBodyRot - entity.aimYaw()));
-                if (pitch != null) pitch.setRotX((float) Math.toRadians(-entity.aimPitch()));
+                float partial = state.getPartialTick();
+                float bodyYaw = net.minecraft.util.Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+                if (yaw != null) yaw.setRotY((float) Math.toRadians(bodyYaw - entity.aimYaw(partial)));
+                if (pitch != null) pitch.setRotX((float) Math.toRadians(-entity.aimPitch(partial)));
             }
         });
         shadowRadius = .34F;

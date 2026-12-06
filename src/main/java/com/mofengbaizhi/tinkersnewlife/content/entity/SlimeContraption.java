@@ -43,6 +43,7 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
     private long expires;
     private double damageMultiplier, speedMultiplier;
     private long nextAttack;
+    private float previousVisualYaw, visualYaw, previousVisualPitch, visualPitch;
     private long releaseSlimeAt;
     private LivingEntity slimeTarget;
     private long nextIdle;
@@ -78,8 +79,8 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
 
     public ItemStack displayTool() { return entityData.get(AWAY) ? ItemStack.EMPTY : entityData.get(TOOL); }
     public void setToolAway(boolean away) { entityData.set(AWAY, away); }
-    public float aimYaw() { return entityData.get(AIM_YAW); }
-    public float aimPitch() { return entityData.get(AIM_PITCH); }
+    public float aimYaw(float partialTick) { return Mth.rotLerp(partialTick, previousVisualYaw, visualYaw); }
+    public float aimPitch(float partialTick) { return Mth.lerp(partialTick, previousVisualPitch, visualPitch); }
     public Vec3 mountPosition() { return position().add(0, .96, 0); }
     public static boolean ranged(ItemStack tool) {
         return !tool.isEmpty() && ToolStack.from(tool).getStats().getContainedStats().contains(ToolStats.DRAW_SPEED);
@@ -90,6 +91,13 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
 
     @Override public void aiStep() {
         super.aiStep();
+        if (level().isClientSide) {
+            previousVisualYaw = visualYaw;
+            previousVisualPitch = visualPitch;
+            visualYaw = Mth.approachDegrees(visualYaw, entityData.get(AIM_YAW), 12F);
+            visualPitch = Mth.approach(visualPitch, entityData.get(AIM_PITCH), 8F);
+            return;
+        }
         if (!(level() instanceof ServerLevel world) || !isAlive()) return;
         long now = world.getGameTime();
         Player owner = ownerId == null ? null : world.getPlayerByUUID(ownerId);
