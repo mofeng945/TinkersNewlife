@@ -42,7 +42,7 @@ public class ModEntities {
                     .sized(.2F, .2F).clientTrackingRange(8).updateInterval(1).noSave().build("tinkersnewlife:contraption_shot"));
     public static final RegistryObject<EntityType<SlimePuddle>> SLIME_PUDDLE =
             ENTITIES.register("slime_puddle", () -> EntityType.Builder.<SlimePuddle>of(SlimePuddle::new, MobCategory.MISC)
-                    .sized(1F, .05F).clientTrackingRange(8).noSave().build("tinkersnewlife:slime_puddle"));
+                    .sized(1F, .05F).clientTrackingRange(8).updateInterval(1).noSave().build("tinkersnewlife:slime_puddle"));
 
     public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace>> LIVING_FURNACE =
             ENTITIES.register("living_furnace", () -> EntityType.Builder.<com.mofengbaizhi.tinkersnewlife.content.entity.LivingFurnace>of(

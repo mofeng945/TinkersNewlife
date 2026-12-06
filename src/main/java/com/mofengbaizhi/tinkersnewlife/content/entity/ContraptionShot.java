@@ -58,11 +58,13 @@ public final class ContraptionShot extends ThrowableItemProjectile {
             float impact = ranged ? damage * (float) getDeltaMovement().length() : damage;
             hit.getEntity().hurt(spell.shotDamage(this, owner, ranged), impact);
         }
-        finish(hit.getLocation());
+        Vec3 contact = hit.getEntity().getBoundingBox().clip(position(), position().add(getDeltaMovement()))
+                .orElseGet(() -> hit.getEntity().getBoundingBox().getCenter());
+        finish(contact, hit.getEntity());
     }
 
     @Override protected void onHitBlock(BlockHitResult hit) {
-        if (!level().isClientSide) finish(hit.getLocation());
+        if (!level().isClientSide) finish(hit.getLocation(), null);
     }
 
     private SlimeContraption contraption(ServerLevel world) {
@@ -95,12 +97,12 @@ public final class ContraptionShot extends ThrowableItemProjectile {
         super.remove(reason);
     }
 
-    private void finish(Vec3 point) {
+    private void finish(Vec3 point, Entity target) {
         if (thrownTool) { returning = true; return; }
         if (!ranged && level() instanceof ServerLevel world) {
             world.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.SLIME_BALL)),
                     point.x, point.y, point.z, 9, .15, .09, .15, .025);
-            SlimePuddle.spawn(world, point);
+            SlimePuddle.spawn(world, point, target, getDeltaMovement());
             playSound(SoundEvents.SLIME_SQUISH, .75F, 1.1F);
         }
         discard();

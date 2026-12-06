@@ -2,6 +2,8 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.content.entity.SlimePuddle;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.util.Mth;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -19,7 +21,12 @@ public final class SlimePuddleRenderer extends EntityRenderer<SlimePuddle> {
                                  MultiBufferSource buffers, int light) {
         float age = (puddle.tickCount + partial) / SlimePuddle.LIFETIME;
         float size = .31F + .19F * Math.min(1, age * 5);
-        int alpha = (int) (210 * Math.max(0, Math.min(1, (1 - age) * 4)));
+        int alpha = (int) (210 * Mth.clamp(puddle.attached() ? 1 - age : (1 - age) * 4, 0, 1));
+        pose.pushPose();
+        if (puddle.attached()) {
+            pose.mulPose(Axis.YP.rotationDegrees(yaw));
+            pose.mulPose(Axis.XP.rotationDegrees(90));
+        }
         var vertices = buffers.getBuffer(RenderType.entityTranslucent(TEXTURE));
         var transform = pose.last();
         for (int i = 0; i < 4; i++) {
@@ -29,5 +36,6 @@ public final class SlimePuddleRenderer extends EntityRenderer<SlimePuddle> {
                     .color(255, 255, 255, alpha).uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY)
                     .uv2(light).normal(transform.normal(), 0, 1, 0).endVertex();
         }
+        pose.popPose();
     }
 }
