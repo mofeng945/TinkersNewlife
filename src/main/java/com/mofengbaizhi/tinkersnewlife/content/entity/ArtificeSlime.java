@@ -22,6 +22,8 @@ import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 
 import java.util.Arrays;
 import java.util.Comparator;
@@ -112,16 +114,21 @@ public final class ArtificeSlime extends Slime {
 
     private void tickGrowth(ServerLevel server) {
         if (stage() >= 4) return;
-        var fluid = server.getFluidState(blockPosition());
+        var pos = blockPosition();
+        var state = server.getBlockState(pos);
+        var fluid = state.getFluidState();
         var kind = ArtificeSlimeCrystal.fromFluid(fluid);
-        if (kind == null || getY() >= blockPosition().getY() + fluid.getHeight(server, blockPosition())) {
+        if (kind == null || !(state.getBlock() instanceof LiquidBlock)
+                || getY() >= pos.getY() + fluid.getHeight(server, pos)) {
             soakedTicks = 0;
             return;
         }
         if (++soakedTicks < 20) return;
         soakedTicks = 0;
-        growth += kind.growth();
-        if (growth >= 100) {
+        int nextGrowth = growth + kind.growth();
+        if (nextGrowth < 100) {
+            growth = nextGrowth;
+        } else if (server.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState())) {
             growth = 0;
             entityData.set(STAGE, stage() + 1);
         }
