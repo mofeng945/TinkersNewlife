@@ -65,12 +65,17 @@ public final class SlimeTrapSpell extends AbstractSpell {
         if (!result.isSuccess() && result.message != null
                 && result.message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents message
                 && message.getKey().equals("ui.irons_spellbooks.cast_error_cooldown")
-                && aim(player) instanceof Aim target && target.trap() != null
+                && isRecall(player)
                 && (data.getMana() >= getManaCost(rank) || player.isCreative()
                     && !io.redspace.ironsspellbooks.config.ServerConfigs.CREATIVE_MANA_COST.get())) {
             return new CastResult(CastResult.Type.SUCCESS);
         }
         return result;
+    }
+
+    private static boolean isRecall(Player player) {
+        Aim target = aim(player);
+        return target != null && target.trap() != null;
     }
 
     @Override public void onServerPreCast(Level level, int rank, LivingEntity caster, MagicData data) {
