@@ -1,4 +1,10 @@
 {
+  "spell.tinkersnewlife.slime_contraption": "匠造机巧",
+  "spell.tinkersnewlife.slime_contraption.guide": "在瞄准的方块上召唤史莱姆机巧，自动攻击附近以你为目标的敌对生物。它会投掷并收回你副手的匠魂近战工具，或用匠魂远程工具射击。副手没有适用工具时，它会投掷粘液球。机巧的攻击造成可被护甲减免的匠艺伤害，远程工具射击带有弹射物伤害标签。持续时间结束后机巧消失。",
+  "spell.tinkersnewlife.slime_contraption.stat.health": "最大生命 %s",
+  "spell.tinkersnewlife.slime_contraption.stat.damage": "伤害倍率 %s",
+  "spell.tinkersnewlife.slime_contraption.stat.speed": "速度倍率 %s",
+  "spell.tinkersnewlife.slime_contraption.stat.lifetime": "存活 %s 秒",
   "gui.tinkersnewlife.portable_tank.waste": "废液",
   "spell.tinkersnewlife.melting_hell.target": "已选定 %s 作为目标",
   "spell.tinkersnewlife.melting_hell": "熔炼地狱",
