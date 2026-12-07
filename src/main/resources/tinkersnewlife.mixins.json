@@ -46,6 +46,8 @@
     "SuperTierEffectMixin",
     "EldritchLearningMixin",
     "MagmaClusterAnvilMixin",
+    "MagmaClusterScrollMixin",
+    "MagmaClusterCreativeScrollMixin",
     "ArtificeLearnSpellPacketMixin",
     "ServerPlayerDeathMixin",
     "ManaShieldEffectMixin",

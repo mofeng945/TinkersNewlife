@@ -32,6 +32,7 @@ import java.util.WeakHashMap;
 
 public final class MagmaClusterSpell extends LearnableArtificeSpell {
     public static final ResourceLocation ID = TinkersNewlife.prefix("magma_cluster");
+    public static final int MAX_SCROLL_LEVEL = 8;
     private static final DefaultConfig CONFIG = new DefaultConfig().setSchoolResource(ArtificeSchool.ID)
             .setMinRarity(SpellRarity.COMMON).setMaxLevel(12).setCooldownSeconds(10).setAllowCrafting(true).build();
     private static final SpellRarity[] INKS = {SpellRarity.COMMON, SpellRarity.UNCOMMON, SpellRarity.RARE,

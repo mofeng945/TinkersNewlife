@@ -14,6 +14,6 @@ abstract class MagmaClusterAnvilMixin {
             target = "Lio/redspace/ironsspellbooks/api/spells/AbstractSpell;getMaxLevel()I"))
     private int tnl$limitClusterScroll(AbstractSpell spell) {
         int limit = spell.getMaxLevel();
-        return spell instanceof MagmaClusterSpell ? Math.min(8, limit) : limit;
+        return spell instanceof MagmaClusterSpell ? Math.min(MagmaClusterSpell.MAX_SCROLL_LEVEL, limit) : limit;
     }
 }
