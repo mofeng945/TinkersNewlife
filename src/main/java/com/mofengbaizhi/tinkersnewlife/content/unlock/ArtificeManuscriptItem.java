@@ -1,6 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.unlock;
 
-import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LearnableArtificeSpell;
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.ArtificeSchool;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.network.OpenEldritchScreenPacket;
 import io.redspace.ironsspellbooks.setup.PacketDistributor;
@@ -21,9 +21,9 @@ public final class ArtificeManuscriptItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
-            boolean hasUnlearnedSpell = SpellRegistry.getEnabledSpells().stream()
-                    .anyMatch(spell -> spell instanceof LearnableArtificeSpell && !spell.isLearned(player));
-            if (hasUnlearnedSpell) {
+            boolean hasArtificeSpell = SpellRegistry.getEnabledSpells().stream()
+                    .anyMatch(spell -> ArtificeSchool.ID.equals(spell.getSchoolType().getId()));
+            if (hasArtificeSpell) {
                 PacketDistributor.sendToPlayer(serverPlayer, new OpenEldritchScreenPacket(hand));
             } else {
                 player.displayClientMessage(Component.translatable("message.tinkersnewlife.artifice.no_unlearned_spells"), true);
