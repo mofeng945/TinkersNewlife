@@ -2,6 +2,8 @@ package com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks;
 
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -113,7 +115,9 @@ public final class ArtificeWardState {
     }
 
     private static void burst(ServerPlayer player, Vec3 center) {
-        player.serverLevel().sendParticles(BROWN, center.x, center.y, center.z, 16, .22, .32, .22, .09);
+        var level = player.serverLevel();
+        level.sendParticles(BROWN, center.x, center.y, center.z, 16, .22, .32, .22, .09);
+        level.playSound(null, center.x, center.y, center.z, SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, .8F, 1F);
     }
 
     private static final class Ring {
