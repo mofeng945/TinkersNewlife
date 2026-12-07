@@ -21,7 +21,7 @@ abstract class LivingFurnaceSpellIconMixin {
         } else if ((Object) this instanceof MeltingHellSpell) {
             result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/melting_hell_silhouettes.png"));
         } else if ((Object) this instanceof MagmaClusterSpell) {
-            result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/magma_cluster_burst.png"));
+            result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/magma_cluster_burst_filled.png"));
         } else if ((Object) this instanceof SlimeTrapSpell) {
             result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/slime_trap_creeper_offset.png"));
         }
