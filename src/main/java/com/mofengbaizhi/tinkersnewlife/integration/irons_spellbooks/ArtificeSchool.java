@@ -42,6 +42,7 @@ public final class ArtificeSchool {
         SPELLS.register("tinkering_strike", TinkeringStrikeSpell::new);
         SPELLS.register("clay_double", ClayDoubleSpell::new);
         SPELLS.register("artifice_ward", ArtificeWardSpell::new);
+        SPELLS.register("magma_cluster", MagmaClusterSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 FOCUS,
@@ -81,6 +82,9 @@ public final class ArtificeSchool {
         forgeBus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, ArtificeWardState::effect);
         forgeBus.addListener(ArtificeWardState::tick);
         forgeBus.addListener(ArtificeWardState::logout);
+        forgeBus.addListener(MagmaClusterSpell::suppressCooldown);
+        forgeBus.addListener(MagmaClusterSpell::tick);
+        forgeBus.addListener(MagmaClusterSpell::logout);
         bus.addListener(ArtificeSchool::addAttributes);
     }
 

@@ -1,4 +1,10 @@
 {
+  "spell.tinkersnewlife.magma_cluster": "Magma Cube Cluster Bomb",
+  "spell.tinkersnewlife.magma_cluster.guide": "Launch a magma cube bomb. Cast again to detonate it and scatter smaller bombs that explode after 1.5 seconds. Blast victims burn for 5 seconds. Cooldown begins after the smaller bombs explode.",
+  "spell.tinkersnewlife.magma_cluster.speed": "Launch speed %s blocks/s",
+  "spell.tinkersnewlife.magma_cluster.damage": "Core blast damage %s",
+  "spell.tinkersnewlife.magma_cluster.radius": "Blast radius %s blocks",
+  "spell.tinkersnewlife.magma_cluster.count": "Secondary bombs %s",
   "spell.tinkersnewlife.artifice_ward": "Tinker's Ward",
   "spell.tinkersnewlife.artifice_ward.guide": "Draw liquid soul from your portable tank to form orbiting shields. They intercept damage before armor and absorb the entire blow that breaks them. Blocking a newly applied harmful effect consumes one shield.",
   "spell.tinkersnewlife.artifice_ward.fluid": "Liquid soul cost %s",

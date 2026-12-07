@@ -1,4 +1,10 @@
 {
+  "spell.tinkersnewlife.magma_cluster": "岩浆怪集束炸弹",
+  "spell.tinkersnewlife.magma_cluster.guide": "向视线方向发射岩浆怪炸弹。再次施法引爆主弹，向四周抛出小炸弹，1.5 秒后引爆。受到爆炸伤害的生物燃烧 5 秒。小炸弹引爆后开始冷却。",
+  "spell.tinkersnewlife.magma_cluster.speed": "发射速度 %s 格/秒",
+  "spell.tinkersnewlife.magma_cluster.damage": "爆炸核心伤害 %s",
+  "spell.tinkersnewlife.magma_cluster.radius": "爆炸半径 %s 格",
+  "spell.tinkersnewlife.magma_cluster.count": "分裂数量 %s",
   "spell.tinkersnewlife.artifice_ward": "匠魂庇护",
   "spell.tinkersnewlife.artifice_ward.guide": "消耗随身储罐中的液态灵魂，凝聚环绕自身的护盾。护盾先于盔甲承受伤害，击碎护盾的一击也会被完全挡下。驱散一次新施加的负面效果会消耗一面盾。",
   "spell.tinkersnewlife.artifice_ward.fluid": "液态灵魂消耗 %s",

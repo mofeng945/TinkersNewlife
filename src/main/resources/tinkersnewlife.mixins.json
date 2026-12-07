@@ -45,6 +45,7 @@
     "SpellInterruptFocusMixin",
     "SuperTierEffectMixin",
     "EldritchLearningMixin",
+    "MagmaClusterAnvilMixin",
     "ArtificeLearnSpellPacketMixin",
     "ServerPlayerDeathMixin",
     "ManaShieldEffectMixin",
