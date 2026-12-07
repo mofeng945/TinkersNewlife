@@ -1,9 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.mixin;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import com.mofengbaizhi.tinkersnewlife.content.unlock.ArtificeManuscriptItem;
 import com.mofengbaizhi.tinkersnewlife.client.screen.ArtificeResearchLayout;
@@ -33,10 +31,6 @@ import java.util.function.Predicate;
 abstract class ArtificeResearchScreenMixin {
     @Unique private boolean tnl$artifice;
     @Unique private int tnl$extraNodes;
-    @Shadow @org.spongepowered.asm.mixin.Final private static ResourceLocation WINDOW_LOCATION;
-    @Shadow @org.spongepowered.asm.mixin.Final private static ResourceLocation FRAME_LOCATION;
-    @Unique private static final ResourceLocation TNL_WINDOW = TinkersNewlife.prefix("textures/gui/artifice_research/window.png");
-    @Unique private static final ResourceLocation TNL_FRAME = TinkersNewlife.prefix("textures/gui/artifice_research/spell_frame.png");
     @Shadow @org.spongepowered.asm.mixin.Final private static ResourceLocation WINDOW_LOCATION;
     @Shadow @org.spongepowered.asm.mixin.Final private static ResourceLocation FRAME_LOCATION;
     @Unique private static final ResourceLocation TNL_WINDOW = TinkersNewlife.prefix("textures/gui/artifice_research/window.png");
@@ -76,25 +70,6 @@ abstract class ArtificeResearchScreenMixin {
             at = @At(value = "INVOKE", target = "Lio/redspace/ironsspellbooks/api/spells/AbstractSpell;isLearned(Lnet/minecraft/world/entity/player/Player;)Z"))
     private boolean tnl$isUnlocked(AbstractSpell spell, Player player) {
         return (tnl$artifice && !spell.requiresLearning()) || spell.isLearned(player);
-    }
-
-    @Redirect(method = "buildTooltip", require = 1,
-            at = @At(value = "INVOKE", target = "Lio/redspace/ironsspellbooks/api/spells/AbstractSpell;isLearned(Lnet/minecraft/world/entity/player/Player;)Z"))
-    private static boolean tnl$tooltipUnlocked(AbstractSpell spell, Player player) {
-        return (!spell.requiresLearning() && ArtificeSchool.ID.equals(spell.getSchoolType().getId()))
-                || spell.isLearned(player);
-    }
-
-    @Redirect(method = {"render", "m_88315_"}, require = 1,
-            at = @At(value = "FIELD", target = "Lio/redspace/ironsspellbooks/gui/EldritchResearchScreen;WINDOW_LOCATION:Lnet/minecraft/resources/ResourceLocation;"))
-    private ResourceLocation tnl$windowTexture() {
-        return tnl$artifice ? TNL_WINDOW : WINDOW_LOCATION;
-    }
-
-    @Redirect(method = "drawNode", require = 1,
-            at = @At(value = "FIELD", target = "Lio/redspace/ironsspellbooks/gui/EldritchResearchScreen;FRAME_LOCATION:Lnet/minecraft/resources/ResourceLocation;"))
-    private ResourceLocation tnl$nodeTexture() {
-        return tnl$artifice ? TNL_FRAME : FRAME_LOCATION;
     }
 
     @Redirect(method = "buildTooltip", require = 1,
