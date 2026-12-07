@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
@@ -64,6 +65,9 @@ public final class ArtificeWardState {
         ring.durability[index] -= event.getAmount() * (1 - ring.reduction);
         if (ring.durability[index] <= 0) breakShield(player, ring, index);
         event.setCanceled(true);
+        if (event.getSource().getDirectEntity() instanceof Projectile projectile) {
+            projectile.discard();
+        }
     }
 
     static void effect(MobEffectEvent.Applicable event) {
