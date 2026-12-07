@@ -10,6 +10,8 @@ import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Shadow;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.registries.RegistryObject;
@@ -23,7 +25,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 @Pseudo
@@ -33,7 +37,9 @@ abstract class ArtificeResearchScreenMixin {
     @Unique private int tnl$extraNodes;
     @Unique private int tnl$nodeIndex;
     @Unique private ArtificeResearchLayout.Position tnl$nodePosition;
+    @Unique private final Map<ResourceLocation, AbstractSpell> tnl$layoutSpells = new HashMap<>();
     @Shadow List<AbstractSpell> learnableSpells;
+    @Shadow Vec2 viewportOffset;
     @Shadow @org.spongepowered.asm.mixin.Final private static ResourceLocation WINDOW_LOCATION;
     @Shadow @org.spongepowered.asm.mixin.Final private static ResourceLocation FRAME_LOCATION;
     @Unique private static final ResourceLocation TNL_WINDOW = TinkersNewlife.prefix("textures/gui/artifice_research/window.png");
@@ -57,13 +63,16 @@ abstract class ArtificeResearchScreenMixin {
     private void tnl$resetLayout(CallbackInfo ci) {
         tnl$extraNodes = 0;
         tnl$nodeIndex = 0;
+        tnl$layoutSpells.clear();
     }
 
     @ModifyVariable(method = {"init", "m_7856_"}, at = @At(value = "STORE", ordinal = 0), index = 8, require = 1)
     private int tnl$positionNodeX(int original) {
         if (!tnl$artifice) return original;
         AbstractSpell spell = learnableSpells.get(tnl$nodeIndex++);
-        tnl$nodePosition = ArtificeResearchLayout.position(spell.getSpellResource());
+        ResourceLocation id = spell.getSpellResource();
+        tnl$layoutSpells.put(id, spell);
+        tnl$nodePosition = ArtificeResearchLayout.position(id);
         if (tnl$nodePosition == null) tnl$nodePosition = ArtificeResearchLayout.extension(tnl$extraNodes++);
         return leftPos + tnl$nodePosition.x() - 8;
     }
@@ -73,7 +82,17 @@ abstract class ArtificeResearchScreenMixin {
         return tnl$artifice ? topPos + tnl$nodePosition.y() - 8 : original;
     }
 
-    @Redirect(method = {"render", "m_88315_", "drawNode", "handleConnections"}, require = 1,
+    @Inject(method = "handleConnections", at = @At("HEAD"), cancellable = true, require = 1)
+    private void tnl$drawArtificeLinks(GuiGraphics gui, float partialTick, CallbackInfo ci) {
+        if (!tnl$artifice) return;
+        var player = Minecraft.getInstance().player;
+        if (player != null) {
+            ArtificeResearchLayout.drawLinks(gui, tnl$layoutSpells, player, leftPos, topPos, viewportOffset, partialTick);
+        }
+        ci.cancel();
+    }
+
+    @Redirect(method = {"render", "m_88315_", "drawNode"}, require = 1,
             at = @At(value = "INVOKE", target = "Lio/redspace/ironsspellbooks/api/spells/AbstractSpell;isLearned(Lnet/minecraft/world/entity/player/Player;)Z"))
     private boolean tnl$isUnlocked(AbstractSpell spell, Player player) {
         return (tnl$artifice && !spell.requiresLearning()) || spell.isLearned(player);
