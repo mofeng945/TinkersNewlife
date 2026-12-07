@@ -135,7 +135,8 @@ public final class SlimeTrapSpell extends LearnableArtificeSpell {
 
     static void counter(CounterSpellEvent event) {
         if (event.target.level().isClientSide) return;
-        if (event.target.getVehicle() instanceof SlimeTrap trap) trap.discard();
+        if (event.target instanceof SlimeTrap trap) trap.discard();
+        else if (event.target.getVehicle() instanceof SlimeTrap trap) trap.discard();
         else if (event.caster.getVehicle() instanceof SlimeTrap trap) trap.discard();
     }
 

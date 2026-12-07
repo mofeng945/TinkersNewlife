@@ -12,7 +12,7 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.UUID;
 
-public final class SlimeTrap extends Entity implements io.redspace.ironsspellbooks.entity.mobs.AntiMagicSusceptible {
+public final class SlimeTrap extends Entity {
     private static final EntityDataAccessor<Float> WIDTH =
             SynchedEntityData.defineId(SlimeTrap.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> TOTAL =
@@ -62,10 +62,6 @@ public final class SlimeTrap extends Entity implements io.redspace.ironsspellboo
 
     @Override public boolean isPickable() { return true; }
 
-    @Override
-    public void onAntiMagic(io.redspace.ironsspellbooks.api.magic.MagicData casterData) {
-        if (!level().isClientSide) discard();
-    }
     @Override public EntityDimensions getDimensions(Pose pose) {
         return entityData == null ? super.getDimensions(pose) : EntityDimensions.fixed(width(), .16F);
     }

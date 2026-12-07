@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class SlimeTrapCounterspellMixin {
     @Inject(method = "validAntiMagicTarget", at = @At("RETURN"), cancellable = true)
     private static void tnl$allowTrappedTargets(Entity target, CallbackInfoReturnable<Boolean> result) {
-        if (!target.isSpectator() && target.getVehicle() instanceof SlimeTrap) result.setReturnValue(true);
+        if (!target.isSpectator() && (target instanceof SlimeTrap || target.getVehicle() instanceof SlimeTrap)) result.setReturnValue(true);
     }
 }
