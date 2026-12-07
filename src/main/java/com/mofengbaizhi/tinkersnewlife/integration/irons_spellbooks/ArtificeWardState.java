@@ -21,7 +21,7 @@ public final class ArtificeWardState {
     private static final Map<ServerPlayer, Ring> FORMING = new WeakHashMap<>();
     private static final Map<ServerPlayer, Ring> ACTIVE = new WeakHashMap<>();
     private static final DustParticleOptions BROWN = dust(.53F, .28F, .14F, .85F);
-    public static final double ORBIT_RADIUS = 1.12;
+    public static final double ORBIT_RADIUS = .82;
 
     public static double orbitHeight(net.minecraft.world.entity.player.Player player) {
         return player.getEyeHeight() - .16;
@@ -37,7 +37,7 @@ public final class ArtificeWardState {
 
     static void form(ServerPlayer player, float progress) {
         Ring ring = FORMING.get(player);
-        if (ring != null && player.tickCount % 3 == 0) ring.sync(player, progress);
+        if (ring != null && player.tickCount % 3 == 0) ring.sync(player, Math.min(progress, .99F));
     }
 
     static void interrupt(ServerPlayer player) {

@@ -66,6 +66,7 @@
   ],
   "client": [
     "ArtificeResearchScreenMixin",
+    "ArtificeWardOutlineMixin",
     "MomoBossMusicMixin",
     "LivingFurnaceSpellIconMixin",
     "StarwellIntroBeaconMixin",

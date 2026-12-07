@@ -36,6 +36,12 @@ public final class ArtificeWardRenderer {
         else VIEWS.put(packet.entity(), new WardView(packet, level.getGameTime()));
     }
 
+    public static boolean isProtected(Player player) {
+        if (!player.isAlive() || player.level() != world) return false;
+        WardView view = VIEWS.get(player.getId());
+        return view != null && view.packet().progress() >= 1F && world.getGameTime() - view.received() <= 40;
+    }
+
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
