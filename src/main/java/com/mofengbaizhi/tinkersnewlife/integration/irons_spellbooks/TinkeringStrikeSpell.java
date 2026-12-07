@@ -30,7 +30,7 @@ import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 
 import java.util.*;
 
-public final class TinkeringStrikeSpell extends AbstractSpell {
+public final class TinkeringStrikeSpell extends LearnableArtificeSpell {
     public static final ResourceLocation ID = new ResourceLocation("tinkersnewlife", "tinkering_strike");
     private static final DefaultConfig CONFIG = new DefaultConfig().setSchoolResource(ArtificeSchool.ID)
             .setMinRarity(SpellRarity.RARE).setMaxLevel(3).setCooldownSeconds(30).setAllowCrafting(true).build();

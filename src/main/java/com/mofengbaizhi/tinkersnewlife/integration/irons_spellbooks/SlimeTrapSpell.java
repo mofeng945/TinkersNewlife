@@ -23,7 +23,7 @@ import net.minecraft.world.phys.*;
 import java.util.List;
 import java.util.Locale;
 
-public final class SlimeTrapSpell extends AbstractSpell {
+public final class SlimeTrapSpell extends LearnableArtificeSpell {
     public static final ResourceLocation ID = new ResourceLocation("tinkersnewlife", "slime_trap");
     private static final DefaultConfig CONFIG = new DefaultConfig().setSchoolResource(ArtificeSchool.ID)
             .setMinRarity(SpellRarity.COMMON).setMaxLevel(6).setCooldownSeconds(20).setAllowCrafting(true).build();

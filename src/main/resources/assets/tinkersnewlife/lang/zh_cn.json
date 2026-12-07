@@ -1,5 +1,8 @@
 {
   "item.tinkersnewlife.artifice_slime_spawn_egg": "匠艺史莱姆刷怪蛋",
+  "item.tinkersnewlife.artifice_manuscript": "工匠手稿",
+  "message.tinkersnewlife.artifice.no_unlearned_spells": "没有可学习的匠艺法术。",
+  "commands.tinkersnewlife.artifice.learnall": "已为 %s 补学匠艺法术（新增 %s 个）。",
   "item.tinkersnewlife.artifice_slime": "匠艺史莱姆",
   "entity.tinkersnewlife.artifice_slime": "匠艺史莱姆",
   "spell.tinkersnewlife.clay_double": "粘土分身",

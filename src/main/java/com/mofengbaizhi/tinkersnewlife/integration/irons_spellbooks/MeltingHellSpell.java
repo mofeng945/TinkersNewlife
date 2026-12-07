@@ -22,7 +22,7 @@ import net.minecraft.world.level.Level;
 import java.util.List;
 import java.util.Locale;
 
-public final class MeltingHellSpell extends AbstractSpell {
+public final class MeltingHellSpell extends LearnableArtificeSpell {
     public static final ResourceLocation ID = new ResourceLocation("tinkersnewlife", "melting_hell");
     private static final double RANGE = 12;
     private static final DefaultConfig CONFIG = new DefaultConfig()

@@ -26,7 +26,7 @@ import net.minecraftforge.event.TickEvent;
 import java.util.List;
 import java.util.Locale;
 
-public final class ClayDoubleSpell extends AbstractSpell {
+public final class ClayDoubleSpell extends LearnableArtificeSpell {
     public static final ResourceLocation ID = new ResourceLocation("tinkersnewlife", "clay_double");
     private static final String ACTIVE = "tnl_clay_double";
     private static final DefaultConfig CONFIG = new DefaultConfig().setSchoolResource(ArtificeSchool.ID)

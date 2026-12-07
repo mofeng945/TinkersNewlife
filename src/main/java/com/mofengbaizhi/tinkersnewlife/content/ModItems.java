@@ -59,6 +59,12 @@ public class ModItems {
      * ⇒ 5 × 4 ＝ <b>20 tick ＝ 1 秒**一个循环**</b> ✓（用户口径 ✓）。
      */
     public static final DeferredRegister<Item> ENIGMATIC_ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, TinkersNewlife.MOD_ID);
+    public static final DeferredRegister<Item> IRON_SPELLBOOKS_ITEMS =
+            DeferredRegister.create(ForgeRegistries.ITEMS, TinkersNewlife.MOD_ID);
+    public static final RegistryObject<Item> ARTIFICE_MANUSCRIPT =
+            IRON_SPELLBOOKS_ITEMS.register("artifice_manuscript",
+                    () -> new com.mofengbaizhi.tinkersnewlife.content.unlock.ArtificeManuscriptItem(new Item.Properties()));
+
     public static final RegistryObject<Item> ARTIFICE_SLIME =
             ITEMS.register("artifice_slime", () -> new com.mofengbaizhi.tinkersnewlife.content.item.ArtificeSlimeItem(new Item.Properties()));
 

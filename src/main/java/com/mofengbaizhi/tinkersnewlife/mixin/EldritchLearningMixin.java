@@ -2,6 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.mixin;
 
 import com.mofengbaizhi.tinkersnewlife.content.modifier.OriginMagicModifier;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsSpellAccess;
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LearnableArtificeSpell;
 import com.mofengbaizhi.tinkersnewlife.util.IronSpellsReflector;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,7 +27,7 @@ public class EldritchLearningMixin {
     @Inject(method = "isLearned", at = @At("HEAD"), cancellable = true)
     private void tinkersnewlife$originMagicAllowsEldritch(Player player, CallbackInfoReturnable<Boolean> cir) {
         try {
-            if (player == null) return;
+            if (player == null || (Object) this instanceof LearnableArtificeSpell) return;
             // TNL1323 用户反馈：「法杖右键无法释放身上穿戴的法术容器里的法术」
             //   铁魔法 canBeCastedBy 会查 requiresLearning()/isLearned() ✗
             //   只"刻进法术容器"（奥术铁砧/超位魔法/魔导…）而没"学会"的法术会被这道门拦死 ✗

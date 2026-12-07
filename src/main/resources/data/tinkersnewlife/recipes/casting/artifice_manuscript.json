@@ -1,0 +1,11 @@
+{
+  "type": "tconstruct:casting_table",
+  "cast": { "item": "tconstruct:silky_cloth" },
+  "cast_consumed": true,
+  "fluid": { "fluid": "tconstruct:molten_manyullyn", "amount": 90 },
+  "result": "tinkersnewlife:artifice_manuscript",
+  "cooling_time": 60,
+  "conditions": [
+    { "type": "forge:mod_loaded", "modid": "irons_spellbooks" }
+  ]
+}

@@ -45,6 +45,7 @@
     "SpellInterruptFocusMixin",
     "SuperTierEffectMixin",
     "EldritchLearningMixin",
+    "ArtificeLearnSpellPacketMixin",
     "ServerPlayerDeathMixin",
     "ManaShieldEffectMixin",
     "AllPathsOneSoulMixin",
@@ -64,6 +65,7 @@
     "ServerBossEventMixin"
   ],
   "client": [
+    "ArtificeResearchScreenMixin",
     "MomoBossMusicMixin",
     "LivingFurnaceSpellIconMixin",
     "StarwellIntroBeaconMixin",

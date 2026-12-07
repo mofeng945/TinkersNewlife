@@ -57,6 +57,7 @@ public final class ArtificeSchool {
     private ArtificeSchool() {}
 
     public static void register(IEventBus bus) {
+        com.mofengbaizhi.tinkersnewlife.content.unlock.ArtificeLearning.register(bus);
         ATTRIBUTES.register(bus);
         SCHOOLS.register(bus);
         SPELLS.register(bus);

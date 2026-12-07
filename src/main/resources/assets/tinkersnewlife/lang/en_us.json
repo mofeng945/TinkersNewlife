@@ -1,5 +1,8 @@
 {
   "item.tinkersnewlife.artifice_slime_spawn_egg": "Artifice Slime Spawn Egg",
+  "item.tinkersnewlife.artifice_manuscript": "Artisan's Manuscript",
+  "message.tinkersnewlife.artifice.no_unlearned_spells": "There are no Tinkering spells left to learn.",
+  "commands.tinkersnewlife.artifice.learnall": "Granted all Tinkering spells to %s (%s newly learned).",
   "item.tinkersnewlife.artifice_slime": "Artifice Slime",
   "entity.tinkersnewlife.artifice_slime": "Artifice Slime",
   "spell.tinkersnewlife.clay_double": "Clay Double",

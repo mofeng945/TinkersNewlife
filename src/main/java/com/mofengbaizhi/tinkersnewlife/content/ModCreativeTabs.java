@@ -139,6 +139,7 @@ public class ModCreativeTabs {
 
                                 // ----- 咒言术残卷（学习咒言词条）-----
                                 output.accept(ModItems.ANCIENT_CURSED_SCROLL.get());
+                                acceptItemIfPresent(output, "artifice_manuscript");
 
                                 // ----- 封呪瓶（咒力容器饰品）+ 其专属流体「咒力残秽」的桶 -----
                                 output.accept(ModItems.CURSE_BOTTLE.get());

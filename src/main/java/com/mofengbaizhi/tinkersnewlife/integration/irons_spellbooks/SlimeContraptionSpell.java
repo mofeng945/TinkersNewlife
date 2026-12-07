@@ -1,7 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks;
 
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
-import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
@@ -28,7 +27,7 @@ import net.minecraft.world.entity.LivingEntity;
 import java.util.List;
 import java.util.Locale;
 
-public final class SlimeContraptionSpell extends AbstractSpell {
+public final class SlimeContraptionSpell extends LearnableArtificeSpell {
     public static final ResourceLocation ID = new ResourceLocation("tinkersnewlife", "slime_contraption");
     private static final DefaultConfig CONFIG = new DefaultConfig()
             .setSchoolResource(ArtificeSchool.ID).setMinRarity(SpellRarity.COMMON)

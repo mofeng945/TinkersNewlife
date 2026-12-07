@@ -589,6 +589,10 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback::encode,
                 com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback::new,
                 com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback::handle);
+        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.PacketArtificeLearningConfig.class,
+                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeLearningConfig::encode,
+                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeLearningConfig::new,
+                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeLearningConfig::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 

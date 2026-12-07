@@ -415,9 +415,15 @@ public final class ModConfig {
         }
     }
 
+    public static final ForgeConfigSpec.BooleanValue ARTIFICE_REQUIRES_LEARNING;
     public static final ForgeConfigSpec SPEC;
     static {
         ForgeConfigSpec.Builder b = new ChineseConfigBuilder();
+
+        b.push("artifice");
+        ARTIFICE_REQUIRES_LEARNING = b.comment("匠艺进阶法术须通过工匠手稿学习；关闭时可直接施放。")
+                .define("requires_learning", true);
+        b.pop();
 
         // 古神事件
         b.push("elder_events").comment(
