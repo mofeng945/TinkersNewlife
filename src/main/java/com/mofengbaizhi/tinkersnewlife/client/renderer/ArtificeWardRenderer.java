@@ -2,6 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.network.PacketArtificeWard;
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.ArtificeWardState;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -55,14 +56,15 @@ public final class ArtificeWardRenderer {
             float progress = Mth.clamp(ward.progress(), 0, 1);
             float half = .44F * (.72F + progress * .28F);
             int alpha = (int) (255 * (.28F + progress * .72F));
-            float bottom = -half + 2 * half * progress;
+            float bottom = half - 2 * half * progress;
             var consumer = buffers.getBuffer(SHIELD);
             for (int i = 0; i < ward.slots(); i++) {
                 if ((ward.mask() & (1 << i)) == 0) continue;
                 double angle = (time - ward.started() + partial) * .055 + 2 * Math.PI * i / ward.slots();
                 pose.pushPose();
-                pose.translate(origin.x + 1.12 * Math.cos(angle), origin.y + player.getBbHeight() * .59,
-                        origin.z + 1.12 * Math.sin(angle));
+                pose.translate(origin.x + ArtificeWardState.ORBIT_RADIUS * Math.cos(angle),
+                        origin.y + ArtificeWardState.orbitHeight(player),
+                        origin.z + ArtificeWardState.ORBIT_RADIUS * Math.sin(angle));
                 pose.mulPose(Axis.YP.rotation((float) (Math.PI / 2 - angle)));
                 var matrix = pose.last().pose();
                 var normal = pose.last().normal();

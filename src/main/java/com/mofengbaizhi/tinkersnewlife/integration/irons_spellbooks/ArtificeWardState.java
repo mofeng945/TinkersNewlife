@@ -20,6 +20,12 @@ public final class ArtificeWardState {
     private static final Map<ServerPlayer, Ring> FORMING = new WeakHashMap<>();
     private static final Map<ServerPlayer, Ring> ACTIVE = new WeakHashMap<>();
     private static final DustParticleOptions BROWN = dust(.53F, .28F, .14F, .85F);
+    public static final double ORBIT_RADIUS = 1.12;
+
+    public static double orbitHeight(net.minecraft.world.entity.player.Player player) {
+        return player.getEyeHeight() - .16;
+    }
+
     private ArtificeWardState() {}
 
     static void begin(ServerPlayer player, int count) {
@@ -150,7 +156,7 @@ public final class ArtificeWardState {
 
         private Vec3 center(ServerPlayer player, int index) {
             double angle = angle(player, index);
-            return player.position().add(1.12 * Math.cos(angle), player.getBbHeight() * .59, 1.12 * Math.sin(angle));
+            return player.position().add(ORBIT_RADIUS * Math.cos(angle), orbitHeight(player), ORBIT_RADIUS * Math.sin(angle));
         }
 
         private void sync(ServerPlayer player, float progress) {
