@@ -41,6 +41,7 @@ public final class ArtificeSchool {
         SPELLS.register("slime_trap", SlimeTrapSpell::new);
         SPELLS.register("tinkering_strike", TinkeringStrikeSpell::new);
         SPELLS.register("clay_double", ClayDoubleSpell::new);
+        SPELLS.register("artifice_ward", ArtificeWardSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 FOCUS,
@@ -75,6 +76,11 @@ public final class ArtificeSchool {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::tick);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::logout);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(MeltingHellDomain::suppressKnockback);
+        var forgeBus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        forgeBus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, ArtificeWardState::attack);
+        forgeBus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, ArtificeWardState::effect);
+        forgeBus.addListener(ArtificeWardState::tick);
+        forgeBus.addListener(ArtificeWardState::logout);
         bus.addListener(ArtificeSchool::addAttributes);
     }
 

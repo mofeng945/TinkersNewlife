@@ -1,4 +1,12 @@
 {
+  "spell.tinkersnewlife.artifice_ward": "Tinker's Ward",
+  "spell.tinkersnewlife.artifice_ward.guide": "Draw liquid soul from your portable tank to form orbiting shields. They intercept damage before armor and absorb the entire blow that breaks them. Blocking a newly applied harmful effect consumes one shield.",
+  "spell.tinkersnewlife.artifice_ward.fluid": "Liquid soul cost %s",
+  "spell.tinkersnewlife.artifice_ward.durability": "Durability per shield %s",
+  "spell.tinkersnewlife.artifice_ward.count": "Shields %s",
+  "spell.tinkersnewlife.artifice_ward.reduction": "Shield damage reduction %s",
+  "spell.tinkersnewlife.artifice_ward.duration": "Duration %s s",
+  "spell.tinkersnewlife.artifice_ward.insufficient": "Not enough liquid soul in your portable tank",
   "item.tinkersnewlife.artifice_slime_spawn_egg": "Artifice Slime Spawn Egg",
   "item.tinkersnewlife.artifice_manuscript": "Artisan's Manuscript",
   "message.tinkersnewlife.artifice.no_unlearned_spells": "There are no Tinkering spells left to learn.",

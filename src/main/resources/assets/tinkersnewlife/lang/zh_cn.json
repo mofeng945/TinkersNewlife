@@ -1,4 +1,12 @@
 {
+  "spell.tinkersnewlife.artifice_ward": "匠魂庇护",
+  "spell.tinkersnewlife.artifice_ward.guide": "消耗随身储罐中的液态灵魂，凝聚环绕自身的护盾。护盾先于盔甲承受伤害，击碎护盾的一击也会被完全挡下。驱散一次新施加的负面效果会消耗一面盾。",
+  "spell.tinkersnewlife.artifice_ward.fluid": "液态灵魂消耗 %s",
+  "spell.tinkersnewlife.artifice_ward.durability": "单盾耐久 %s",
+  "spell.tinkersnewlife.artifice_ward.count": "护盾数量 %s",
+  "spell.tinkersnewlife.artifice_ward.reduction": "护盾减伤 %s",
+  "spell.tinkersnewlife.artifice_ward.duration": "持续 %s 秒",
+  "spell.tinkersnewlife.artifice_ward.insufficient": "随身储罐中的液态灵魂不足",
   "item.tinkersnewlife.artifice_slime_spawn_egg": "匠艺史莱姆刷怪蛋",
   "item.tinkersnewlife.artifice_manuscript": "工匠手稿",
   "message.tinkersnewlife.artifice.no_unlearned_spells": "没有可学习的匠艺法术。",

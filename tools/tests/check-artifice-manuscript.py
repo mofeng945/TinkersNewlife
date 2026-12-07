@@ -35,7 +35,7 @@ class ArtificeManuscriptCheck(unittest.TestCase):
             parents[spell_id] = declaration.group(1)
         self.assertEqual(
             {spell_id for spell_id, parent in parents.items() if parent == "LearnableArtificeSpell"},
-            {"melting_hell", "slime_contraption", "slime_trap", "tinkering_strike", "clay_double"},
+            {"melting_hell", "slime_contraption", "slime_trap", "tinkering_strike", "clay_double", "artifice_ward"},
         )
         self.assertEqual(parents["living_furnace"], "AbstractSpell")
         self.assertEqual(parents["portable_tank"], "AbstractSpell")

@@ -46,6 +46,15 @@ public final class PortableTankMenu extends HeatingStructureContainerMenu {
         }
     }
 
+    public static boolean drainExact(ServerPlayer player, FluidStack request, FluidAction action) {
+        if (request.isEmpty()) return false;
+        TankView source = player.containerMenu instanceof PortableTankMenu menu
+                ? menu.view : new TankView(player, 1);
+        var tank = source.getTank();
+        if (tank.drain(request, FluidAction.SIMULATE).getAmount() != request.getAmount()) return false;
+        return !action.execute() || tank.drain(request, FluidAction.EXECUTE).getAmount() == request.getAmount();
+    }
+
     public static void open(ServerPlayer player, int capacity) {
         NetworkHooks.openScreen(player, new SimpleMenuProvider(
                 (id, inventory, ignored) -> new PortableTankMenu(id, inventory, new TankView(player, capacity)),

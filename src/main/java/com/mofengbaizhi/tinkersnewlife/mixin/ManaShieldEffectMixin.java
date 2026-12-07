@@ -54,4 +54,16 @@ public class ManaShieldEffectMixin {
     private MobEffectInstance tnManaShieldHalveDurationForced(MobEffectInstance instance) {
         return ManaShieldTrait.halveDurationIfShielded((LivingEntity) (Object) this, instance);
     }
+    @org.spongepowered.asm.mixin.injection.Inject(method = {
+            "forceAddEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)V",
+            "m_147215_(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)V"
+    }, at = @At("HEAD"), cancellable = true, remap = false)
+    private void tnl$wardBlocksForcedEffect(MobEffectInstance effect, net.minecraft.world.entity.Entity source,
+                                            org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if ((Object) this instanceof net.minecraft.server.level.ServerPlayer player
+                && effect.getEffect().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL
+                && com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.ArtificeWardState.absorbEffect(player)) {
+            ci.cancel();
+        }
+    }
 }
