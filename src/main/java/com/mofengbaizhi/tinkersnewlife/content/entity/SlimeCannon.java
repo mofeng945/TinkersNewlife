@@ -1,18 +1,14 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
-import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -125,13 +121,11 @@ public final class SlimeCannon extends Entity {
         ((ServerLevel) level()).sendParticles(TRAIL, getX(), getY() + .65, getZ(), 3, .15, .12, .15, .015);
         if (target != null || blockHit || tickCount >= 240 || getY() < level().getMinBuildHeight() - 8) {
             discard();
-            if (target != null || blockHit) {
-                var registry = level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
-                var type = registry.getHolderOrThrow(ResourceKey.create(Registries.DAMAGE_TYPE, TinkersNewlife.prefix("slime_cannon_impact")));
+            if ((target != null || blockHit) && net.minecraftforge.fml.ModList.get().isLoaded("irons_spellbooks")) {
                 Entity victim = target != null ? target.getEntity() : player;
-                DamageSource source = target != null ? new DamageSource(type, player) : new DamageSource(type);
                 if (!(victim instanceof Player protectedPlayer) || !protectedPlayer.getAbilities().invulnerable) {
-                    victim.hurt(source, (float) (4 * velocity.lengthSqr()));
+                    com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeCannonSpell.applyImpact(
+                            this, player, victim, (float) (4 * velocity.lengthSqr()));
                 }
             }
             return;

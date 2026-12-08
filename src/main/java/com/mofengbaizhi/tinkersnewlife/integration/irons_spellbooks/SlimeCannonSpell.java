@@ -84,6 +84,13 @@ public final class SlimeCannonSpell extends LearnableArtificeSpell {
         super.onCast(level, rank, caster, source, data);
     }
 
+    public static void applyImpact(com.mofengbaizhi.tinkersnewlife.content.entity.SlimeCannon cannon,
+                                   ServerPlayer rider, net.minecraft.world.entity.Entity victim, float damage) {
+        if (io.redspace.ironsspellbooks.api.registry.SpellRegistry.getSpell(ID) instanceof SlimeCannonSpell spell) {
+            victim.hurt(new io.redspace.ironsspellbooks.damage.SpellDamageSource(cannon, rider, null, spell), damage);
+        }
+    }
+
     private record Target(net.minecraft.core.BlockPos pos) implements ICastData {
         @Override public void reset() {}
     }
