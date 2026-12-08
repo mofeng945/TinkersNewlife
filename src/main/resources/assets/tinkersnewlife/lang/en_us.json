@@ -1,4 +1,5 @@
 {
+  "entity.tinkersnewlife.slime_cannon": "Slime Cannon",
   "spell.tinkersnewlife.slime_cannon": "Slime Cannon",
   "spell.tinkersnewlife.slime_cannon.guide": "Summon an Ender Slime cannon on the targeted block. Use to enter, look to aim, attack to launch, and sneak to exit. Impacts deal kinetic damage based on speed. Elytra flight capability lets you steer in midair.",
   "spell.tinkersnewlife.slime_cannon.duration": "Duration %s s",

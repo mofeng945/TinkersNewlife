@@ -42,7 +42,11 @@ public final class SlimeCannonSpell extends LearnableArtificeSpell {
         return (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(1200D * (Float.isFinite(power) ? power : 1))));
     }
 
-    private int speed(int rank) { return 40 + 5 * (Math.max(1, Math.min(8, rank)) - 1); }
+    private static final int[] LAUNCH_SPEED = {40, 65, 90, 115, 140, 165, 190, 210};
+
+    private int speed(int rank) {
+        return LAUNCH_SPEED[Math.max(0, Math.min(LAUNCH_SPEED.length - 1, rank - 1))];
+    }
 
     @Override public List<MutableComponent> getUniqueInfo(int rank, LivingEntity caster) {
         return List.of(Component.translatable("spell.tinkersnewlife.slime_cannon.duration", Component.literal(

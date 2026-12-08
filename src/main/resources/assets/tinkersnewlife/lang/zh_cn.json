@@ -1,4 +1,5 @@
 {
+  "entity.tinkersnewlife.slime_cannon": "黏液大炮",
   "spell.tinkersnewlife.slime_cannon": "黏液大炮",
   "spell.tinkersnewlife.slime_cannon.guide": "在瞄准的方块上召唤末影史莱姆炮台。右键装填，视线瞄准，左键发射，潜行键退出。飞行碰撞时按速度结算动能伤害。具备鞘翅飞行能力时可在空中转向。",
   "spell.tinkersnewlife.slime_cannon.duration": "持续时间 %s 秒",
