@@ -22,12 +22,12 @@ public final class PortableTankSpell extends AbstractSpell {
 
     public PortableTankSpell() {
         baseManaCost = 10;
-        castTime = 20;
+        castTime = 0;
     }
 
     @Override public ResourceLocation getSpellResource() { return ID; }
     @Override public DefaultConfig getDefaultConfig() { return CONFIG; }
-    @Override public CastType getCastType() { return CastType.LONG; }
+    @Override public CastType getCastType() { return CastType.INSTANT; }
     @Override public SpellRarity getRarity(int rank) { return SpellRarity.RARE; }
 
     int capacity(LivingEntity caster) {
