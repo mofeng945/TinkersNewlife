@@ -87,7 +87,7 @@ public final class SlimeCannonSpell extends LearnableArtificeSpell {
     public static void applyImpact(com.mofengbaizhi.tinkersnewlife.content.entity.SlimeCannon cannon,
                                    ServerPlayer rider, net.minecraft.world.entity.Entity victim, float damage) {
         if (io.redspace.ironsspellbooks.api.registry.SpellRegistry.getSpell(ID) instanceof SlimeCannonSpell spell) {
-            victim.hurt(new io.redspace.ironsspellbooks.damage.SpellDamageSource(cannon, rider, null, spell), damage);
+            victim.hurt(spell.getDamageSource(cannon, rider), damage);
         }
     }
 
