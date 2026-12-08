@@ -44,7 +44,11 @@ public final class SlimeCannonRenderer extends EntityRenderer<SlimeCannon> {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-aim));
         carriage(parts);
+        pose.pushPose();
+        pose.translate(0, 0, -.40);
+        seat(parts);
         drawOperator(parts);
+        pose.popPose();
         pose.pushPose();
         pose.translate(0, .68, .04);
         pose.mulPose(Axis.XP.rotationDegrees(pitch));
@@ -55,8 +59,8 @@ public final class SlimeCannonRenderer extends EntityRenderer<SlimeCannon> {
 
     private static void carriage(Parts p) {
         for (int side : new int[]{-1, 1}) {
-            p.box(CAST_IRON, side * .49, .12, -.19, .20, .24, 1.52);
-            p.box(WOOD, side * .49, .055, -.19, .28, .11, 1.58);
+            p.box(CAST_IRON, side * .49, .12, -.39, .20, .24, 1.92);
+            p.box(WOOD, side * .49, .055, -.39, .28, .11, 1.98);
             p.box(CAST_IRON, side * .44, .38, .04, .21, .47, .64);
             p.box(CAST_IRON, side * .41, .59, .04, .24, .28, .39);
             p.box(STEEL, side * .56, .68, .04, .15, .25, .25);
@@ -66,6 +70,9 @@ public final class SlimeCannonRenderer extends EntityRenderer<SlimeCannon> {
             }
         }
         p.box(CAST_IRON, 0, .17, .38, 1.14, .16, .24);
+    }
+
+    private static void seat(Parts p) {
         p.box(CAST_IRON, 0, .20, -.83, 1.08, .16, .22);
         p.box(CAST_IRON, 0, .35, -.94, .60, .17, .54);
         p.box(WOOD, 0, .455, -.94, .59, .08, .50);
