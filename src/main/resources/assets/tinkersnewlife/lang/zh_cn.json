@@ -760,6 +760,7 @@
   "item.tinkersnewlife.slingshot": "弹弓",
   "recipe.tinkersnewlife.not_be_witched": "以下配方需要妖刀的升级形态(含有附魔与自定名称)",
   "recipe.tinkersnewlife.required_enchanted_book": "需要一本附魔书",
+  "death.attack.tinkersnewlife.slime_cannon_impact": "%1$s 在黏液大炮的撞击中丧生",
   "death.attack.tinkersnewlife.kinetic": "%1$s 被砸中了",
   "item.tinkersnewlife.rapier.description": "移植自匠魂2的刺剑：伤害偏低但攻速更快，攻击无视目标护甲；右键后跳闪避，手持时副手盾牌无法使用。",
   "item.tinkersnewlife.wizard_armor_boots": "巫师靴子",

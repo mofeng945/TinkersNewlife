@@ -17,8 +17,6 @@ import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.List;
 
@@ -54,6 +52,16 @@ public final class SlimeCannonClient {
     public static double zoom(Entity camera, double normal) {
         return inSequence && camera == Minecraft.getInstance().player
                 ? normal * Mth.lerp(Minecraft.getInstance().getFrameTime(), oldZoom, zoom) : normal;
+    }
+
+    public static double cameraHeight(Entity entity, double height) {
+        if (entity != Minecraft.getInstance().player || !(entity.getVehicle() instanceof SlimeCannon cannon)
+                || cannon.inFlight()) return height;
+        Vec3 eye = entity.getEyePosition();
+        Vec3 raised = eye.add(0, zoom(entity, 1.05), 0);
+        var hit = entity.level().clip(new net.minecraft.world.level.ClipContext(eye, raised,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, entity));
+        return height + Math.max(0, hit.getLocation().y - eye.y - .12);
     }
 
     @SubscribeEvent public static void attack(InputEvent.InteractionKeyMappingTriggered event) {
@@ -127,7 +135,10 @@ public final class SlimeCannonClient {
         if (velocity.lengthSqr() < 1E-8) return;
         var pose = event.getPoseStack();
         pose.translate(0, .9, 0);
-        pose.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), velocity.normalize().toVector3f()));
+        float yaw = (float) Math.atan2(velocity.x, velocity.z);
+        float tilt = (float) Math.atan2(velocity.horizontalDistance(), velocity.y);
+        pose.mulPose(Axis.YP.rotation(yaw));
+        pose.mulPose(Axis.XP.rotation(tilt));
         pose.mulPose(Axis.YP.rotation((cannon.tickCount + event.getPartialTick()) * .38F));
         pose.translate(0, -.9, 0);
     }

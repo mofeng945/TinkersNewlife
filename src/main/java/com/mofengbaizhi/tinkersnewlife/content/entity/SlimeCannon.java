@@ -85,7 +85,7 @@ public final class SlimeCannon extends Entity {
         seat.positionRider(player);
         setRot(player.getYRot(), player.getXRot());
         level().broadcastEntityEvent(this, FIRE_EVENT);
-        playSound(SoundEvents.FIREWORK_ROCKET_BLAST, 1, .65F);
+        playSound(SoundEvents.GENERIC_EXPLODE, 1.5F, .9F);
     }
 
     public static Vec3 nextVelocity(Vec3 velocity) { return velocity.scale(.95).add(0, -.04, 0); }
@@ -127,10 +127,12 @@ public final class SlimeCannon extends Entity {
             discard();
             if (target != null || blockHit) {
                 var registry = level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
-                var type = registry.getHolderOrThrow(ResourceKey.create(Registries.DAMAGE_TYPE, TinkersNewlife.prefix("kinetic")));
+                var type = registry.getHolderOrThrow(ResourceKey.create(Registries.DAMAGE_TYPE, TinkersNewlife.prefix("slime_cannon_impact")));
                 Entity victim = target != null ? target.getEntity() : player;
                 DamageSource source = target != null ? new DamageSource(type, player) : new DamageSource(type);
-                victim.hurt(source, (float) (4 * velocity.lengthSqr()));
+                if (!(victim instanceof Player protectedPlayer) || !protectedPlayer.getAbilities().invulnerable) {
+                    victim.hurt(source, (float) (4 * velocity.lengthSqr()));
+                }
             }
             return;
         }

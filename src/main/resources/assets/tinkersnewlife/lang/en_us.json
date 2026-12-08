@@ -759,6 +759,7 @@
   "pattern.tinkersnewlife.sheath": "Sheath",
   "item.tinkersnewlife.slingshot": "Slingshot",
   "recipe.tinkersnewlife.required_enchanted_book": "An enchanted book is required",
+  "death.attack.tinkersnewlife.slime_cannon_impact": "%1$s died in a Slime Cannon collision",
   "death.attack.tinkersnewlife.kinetic": "%1$s was smashed",
   "item.tinkersnewlife.rapier.description": "A port of the Tinkers' Construct 2 rapier: lower damage but a faster swing, and its strikes ignore the target's armor. Right-click to backstep; offhand shields cannot be used while held.",
   "item.tinkersnewlife.wizard_armor_boots": "Wizard Boots",

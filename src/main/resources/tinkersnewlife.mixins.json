@@ -69,6 +69,7 @@
   ],
   "client": [
     "SlimeCannonCameraMixin",
+    "SlimeCannonFlightPoseMixin",
     "SlimeCannonElytraMixin",
     "ArtificeResearchScreenMixin",
     "ArtificeWardOutlineMixin",
