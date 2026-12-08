@@ -24,6 +24,10 @@ import java.util.List;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class SlimeCannonClient {
+    private static final double TRAJECTORY_LENGTH = 20;
+    private static final double DASH_PERIOD = .85;
+    private static final double DASH_LENGTH = .49;
+
     private static float zoom;
     private static float oldZoom;
     private static boolean inSequence;
@@ -68,21 +72,35 @@ public final class SlimeCannonClient {
         var origin = event.getCamera().getPosition();
         var matrix = event.getPoseStack().last();
         var buffers = mc.renderBuffers().bufferSource();
-        var type = RenderType.lines();
+        var type = RenderType.debugQuads();
         var vertices = buffers.getBuffer(type);
         var box = player.getBoundingBox();
         Vec3 point = box.getCenter();
         Vec3 velocity = cannon.launchVelocity(player);
-        for (int i = 0; i < 80; i++) {
+        double phase = ((player.level().getGameTime() % 17 + event.getPartialTick()) * .10) % DASH_PERIOD;
+        double distance = 0;
+        for (int i = 0; i < 80 && distance < TRAJECTORY_LENGTH; i++) {
             Vec3 step = Entity.collideBoundingBox(player, velocity, box, player.level(), List.of());
-            if (step.lengthSqr() > 1E-8) {
-                var normal = step.normalize().toVector3f();
-                Vec3 from = point.subtract(origin);
-                Vec3 to = from.add(step);
-                vertices.vertex(matrix.pose(), (float) from.x, (float) from.y, (float) from.z)
-                        .color(205, 119, 255, 210).normal(matrix.normal(), normal.x, normal.y, normal.z).endVertex();
-                vertices.vertex(matrix.pose(), (float) to.x, (float) to.y, (float) to.z)
-                        .color(205, 119, 255, 210).normal(matrix.normal(), normal.x, normal.y, normal.z).endVertex();
+            double length = step.length();
+            if (length > 1E-4) {
+                double end = Math.min(distance + length, TRAJECTORY_LENGTH);
+                Vec3 direction = step.scale(1 / length);
+                Vec3 start = point.subtract(origin);
+                Vec3 side = direction.cross(start.add(step.scale(.5))).normalize().scale(.045);
+                if (side.lengthSqr() < 1E-8) side = direction.cross(new Vec3(0, 1, 0)).normalize().scale(.045);
+                double firstDash = phase + Math.floor((distance - phase) / DASH_PERIOD) * DASH_PERIOD;
+                for (double dash = firstDash; dash < end; dash += DASH_PERIOD) {
+                    double from = Math.max(distance, dash);
+                    double to = Math.min(end, dash + DASH_LENGTH);
+                    if (from >= to) continue;
+                    Vec3 front = start.add(direction.scale(from - distance));
+                    Vec3 back = start.add(direction.scale(to - distance));
+                    ribbonVertex(vertices, matrix.pose(), front.subtract(side), 155, 76, 227);
+                    ribbonVertex(vertices, matrix.pose(), front.add(side), 155, 76, 227);
+                    ribbonVertex(vertices, matrix.pose(), back.add(side), 234, 178, 255);
+                    ribbonVertex(vertices, matrix.pose(), back.subtract(side), 234, 178, 255);
+                }
+                distance = end;
             }
             if (step.distanceToSqr(velocity) > 1E-8) break;
             point = point.add(step);
@@ -90,6 +108,12 @@ public final class SlimeCannonClient {
             velocity = SlimeCannon.nextVelocity(velocity);
         }
         buffers.endBatch(type);
+    }
+
+    private static void ribbonVertex(com.mojang.blaze3d.vertex.VertexConsumer vertices, org.joml.Matrix4f matrix,
+                                     Vec3 point, int red, int green, int blue) {
+        vertices.vertex(matrix, (float) point.x, (float) point.y, (float) point.z)
+                .color(red, green, blue, 215).endVertex();
     }
 
     @SubscribeEvent public static void pose(RenderPlayerEvent.Pre event) {

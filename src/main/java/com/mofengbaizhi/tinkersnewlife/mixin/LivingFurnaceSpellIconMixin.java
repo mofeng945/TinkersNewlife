@@ -4,6 +4,7 @@ import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LivingFurnac
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.MeltingHellSpell;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeTrapSpell;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.MagmaClusterSpell;
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeCannonSpell;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -22,6 +23,8 @@ abstract class LivingFurnaceSpellIconMixin {
             result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/melting_hell_silhouettes.png"));
         } else if ((Object) this instanceof MagmaClusterSpell) {
             result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/magma_cluster_burst_filled.png"));
+        } else if ((Object) this instanceof SlimeCannonSpell) {
+            result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/slime_cannon_artillery.png"));
         } else if ((Object) this instanceof SlimeTrapSpell) {
             result.setReturnValue(new ResourceLocation("tinkersnewlife", "textures/gui/spell_icons/slime_trap_creeper_offset.png"));
         }
