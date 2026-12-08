@@ -597,6 +597,10 @@ public class TinkersNewlife {
                 com.mofengbaizhi.tinkersnewlife.network.PacketArtificeWard::encode,
                 com.mofengbaizhi.tinkersnewlife.network.PacketArtificeWard::new,
                 com.mofengbaizhi.tinkersnewlife.network.PacketArtificeWard::handle);
+        registerPacket(com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch.class,
+                com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch::encode,
+                com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch::new,
+                com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 

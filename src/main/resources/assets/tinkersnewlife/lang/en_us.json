@@ -1,4 +1,8 @@
 {
+  "spell.tinkersnewlife.slime_cannon": "Slime Cannon",
+  "spell.tinkersnewlife.slime_cannon.guide": "Summon an Ender Slime cannon on the targeted block. Use to enter, look to aim, attack to launch, and sneak to exit. Impacts deal kinetic damage based on speed. Elytra flight capability lets you steer in midair.",
+  "spell.tinkersnewlife.slime_cannon.duration": "Duration %s s",
+  "spell.tinkersnewlife.slime_cannon.speed": "Launch speed %s blocks/s",
   "spell.tinkersnewlife.magma_cluster": "Magma Cube Cluster Bomb",
   "spell.tinkersnewlife.magma_cluster.guide": "Launch a magma cube bomb. Cast again to detonate it and scatter smaller bombs that explode after 1.5 seconds. Blast victims burn for 5 seconds. Cooldown begins after the smaller bombs explode.",
   "spell.tinkersnewlife.magma_cluster.speed": "Launch speed %s blocks/s",

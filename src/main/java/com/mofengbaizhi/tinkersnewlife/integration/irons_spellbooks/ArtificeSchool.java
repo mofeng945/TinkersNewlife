@@ -43,6 +43,7 @@ public final class ArtificeSchool {
         SPELLS.register("clay_double", ClayDoubleSpell::new);
         SPELLS.register("artifice_ward", ArtificeWardSpell::new);
         SPELLS.register("magma_cluster", MagmaClusterSpell::new);
+        SPELLS.register("slime_cannon", SlimeCannonSpell::new);
         SCHOOLS.register(ID.getPath(), () -> new SchoolType(
                 ID,
                 FOCUS,
@@ -85,6 +86,7 @@ public final class ArtificeSchool {
         forgeBus.addListener(MagmaClusterSpell::suppressCooldown);
         forgeBus.addListener(MagmaClusterSpell::tick);
         forgeBus.addListener(MagmaClusterSpell::logout);
+        forgeBus.addListener(com.mofengbaizhi.tinkersnewlife.content.entity.SlimeCannon::preventFlightDismount);
         bus.addListener(ArtificeSchool::addAttributes);
     }
 

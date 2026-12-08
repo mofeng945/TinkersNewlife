@@ -68,6 +68,8 @@
     "ServerBossEventMixin"
   ],
   "client": [
+    "SlimeCannonCameraMixin",
+    "SlimeCannonElytraMixin",
     "ArtificeResearchScreenMixin",
     "ArtificeWardOutlineMixin",
     "MomoBossMusicMixin",

@@ -1,4 +1,8 @@
 {
+  "spell.tinkersnewlife.slime_cannon": "黏液大炮",
+  "spell.tinkersnewlife.slime_cannon.guide": "在瞄准的方块上召唤末影史莱姆炮台。右键装填，视线瞄准，左键发射，潜行键退出。飞行碰撞时按速度结算动能伤害。具备鞘翅飞行能力时可在空中转向。",
+  "spell.tinkersnewlife.slime_cannon.duration": "持续时间 %s 秒",
+  "spell.tinkersnewlife.slime_cannon.speed": "发射初速度 %s 格/秒",
   "spell.tinkersnewlife.magma_cluster": "岩浆怪集束炸弹",
   "spell.tinkersnewlife.magma_cluster.guide": "向视线方向发射岩浆怪炸弹。再次施法引爆主弹，向四周抛出小炸弹，1.5 秒后引爆。受到爆炸伤害的生物燃烧 5 秒。小炸弹引爆后开始冷却。",
   "spell.tinkersnewlife.magma_cluster.speed": "发射速度 %s 格/秒",

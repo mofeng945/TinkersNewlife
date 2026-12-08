@@ -51,6 +51,11 @@ public class ModEntities {
                     .sized(.65F, .65F).fireImmune().noSave().clientTrackingRange(12)
                     .updateInterval(1).build("tinkersnewlife:magma_cluster_bomb"));
 
+    public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.SlimeCannon>> SLIME_CANNON =
+            ENTITIES.register("slime_cannon", () -> EntityType.Builder.of(
+                    com.mofengbaizhi.tinkersnewlife.content.entity.SlimeCannon::new, MobCategory.MISC)
+                    .sized(1.05F, .92F).noSave().clientTrackingRange(10).updateInterval(1).build("tinkersnewlife:slime_cannon"));
+
     public static final RegistryObject<EntityType<ArtificeSlime>> ARTIFICE_SLIME =
             ENTITIES.register("artifice_slime", () -> EntityType.Builder.of(ArtificeSlime::new, MobCategory.CREATURE)
                     .sized(.52F, .52F).clientTrackingRange(8).build("tinkersnewlife:artifice_slime"));

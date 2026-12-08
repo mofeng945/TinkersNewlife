@@ -23,7 +23,8 @@ public final class ArtificeResearchLayout {
             TinkersNewlife.prefix("living_furnace"), new Position(98, 120),
             TinkersNewlife.prefix("portable_tank"), new Position(154, 120),
             TinkersNewlife.prefix("artifice_ward"), new Position(154, 58),
-            TinkersNewlife.prefix("magma_cluster"), new Position(44, 58));
+            TinkersNewlife.prefix("magma_cluster"), new Position(44, 58),
+            TinkersNewlife.prefix("slime_cannon"), new Position(208, 58));
 
     private static final List<Link> LINKS = List.of(
             new Link("living_furnace", "portable_tank"),
@@ -33,7 +34,8 @@ public final class ArtificeResearchLayout {
             new Link("portable_tank", "slime_contraption"),
             new Link("portable_tank", "clay_double"),
             new Link("portable_tank", "artifice_ward"),
-            new Link("melting_hell", "magma_cluster"));
+            new Link("melting_hell", "magma_cluster"),
+            new Link("slime_contraption", "slime_cannon"));
 
     private ArtificeResearchLayout() {}
 
