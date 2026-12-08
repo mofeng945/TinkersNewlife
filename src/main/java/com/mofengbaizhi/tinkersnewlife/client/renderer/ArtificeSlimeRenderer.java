@@ -85,6 +85,18 @@ public final class ArtificeSlimeRenderer extends MobRenderer<ArtificeSlime, Slim
         float squish = Mth.lerp(partial, slime.oSquish, slime.squish) / 1.5F;
         float width = 1 / (1 + squish);
         float stage = slime.stage();
+        int swallow = slime.swallowAge();
+        if (swallow >= 0) {
+            float age = swallow + partial;
+            float windup = ArtificeSlime.SWALLOW_WINDUP;
+            float height = age <= windup ? Mth.lerp(age / windup, 1F, .20F)
+                    : Mth.lerp(Mth.clamp((age - windup) / 4F, 0, 1), .20F, 1.12F);
+            float dive = Mth.clamp((age - ArtificeSlime.SWALLOW_DIVE) / 3F, 0, 1);
+            height = Mth.lerp(dive, height, .68F);
+            float spread = 1F + (1F - height) * .28F;
+            pose.scale(stage * spread, stage * height, stage * spread);
+            return;
+        }
         float shake = Math.max(0, slime.shakeTicks() - partial);
         if (shake > 0) pose.mulPose(Axis.ZP.rotationDegrees(Mth.sin(shake * 2.3F) * shake * .8F));
         pose.scale(width * stage, stage / width, width * stage);

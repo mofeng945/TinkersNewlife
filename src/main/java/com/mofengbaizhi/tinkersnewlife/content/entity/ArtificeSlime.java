@@ -47,6 +47,13 @@ public final class ArtificeSlime extends Slime {
     // Model-local coordinates measured from the center, in thousandths of a block at stage one.
     private final int[] crystalAnchors = {-83, 85, -250, 83, 85, -250, -83, -25, -250, 83, -25, -250};
     private static final EntityDataAccessor<Integer> GROWTH = SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.INT);
+    public static final int SWALLOW_WINDUP = 8;
+    public static final int SWALLOW_DIVE = 20;
+    private static final EntityDataAccessor<Integer> SWALLOW_AGE =
+            SynchedEntityData.defineId(ArtificeSlime.class, EntityDataSerializers.INT);
+    private Slime swallowTarget;
+    private double swallowApex;
+    private int swallowRetry;
     private int soakedTicks;
     private boolean variantRolled;
 
@@ -79,7 +86,10 @@ public final class ArtificeSlime extends Slime {
         entityData.define(PINK, false);
         entityData.define(DIGESTION, new CompoundTag());
         entityData.define(SHAKE, 0);
+        entityData.define(SWALLOW_AGE, -1);
     }
+
+    public int swallowAge() { return entityData.get(SWALLOW_AGE); }
 
     public int growth() { return entityData.get(GROWTH); }
     public int stage() { return entityData.get(STAGE); }
@@ -144,6 +154,19 @@ public final class ArtificeSlime extends Slime {
         }
         if (finished || digesting && tickCount % 20 == 0) syncDigestion();
         if (server.getGameTime() % 20 == 0) ArtificeSlimeAuras.tick(this, server);
+        if (swallowTarget != null) {
+            tickSwallow();
+            return;
+        }
+        if (getTarget() instanceof Slime prey && canSwallow(prey) && onGround() && !isLeashed()
+                && !isNoAi() && tickCount >= swallowRetry && distanceToSqr(prey) <= 9) {
+            swallowTarget = prey;
+            swallowApex = Math.max(getY() + 1.5, prey.getBoundingBox().maxY + .7);
+            entityData.set(SWALLOW_AGE, 0);
+            getNavigation().stop();
+            setDeltaMovement(Vec3.ZERO);
+            return;
+        }
         if (tickCount % 20 == 0) {
             Slime prey = stage() >= 3 && !isLeashed() ? server.getEntitiesOfClass(Slime.class, getBoundingBox().inflate(8), this::canSwallow)
                     .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null) : null;
@@ -198,12 +221,51 @@ public final class ArtificeSlime extends Slime {
         return !(slime instanceof ArtificeSlime) && slime.isAlive() && slime.getSize() < stage();
     }
 
-    @Override public void push(Entity entity) {
-        super.push(entity);
-        if (!level().isClientSide && isAlive() && stage() >= 3 && entity instanceof Slime slime && canSwallow(slime)) {
-            slime.discard();
-            playSound(SoundEvents.SLIME_SQUISH, .7F, 1);
+    @Override public void travel(Vec3 input) {
+        if (swallowTarget != null && !level().isClientSide) return;
+        super.travel(input);
+    }
+
+    private void tickSwallow() {
+        Slime prey = swallowTarget;
+        int age = swallowAge() + 1;
+        if (!canSwallow(prey) || prey.level() != level() || isLeashed() || isNoAi()
+                || distanceToSqr(prey) > 36 || age > SWALLOW_DIVE + 18) {
+            finishSwallow();
+            return;
         }
+        entityData.set(SWALLOW_AGE, age);
+        fallDistance = 0;
+        getLookControl().setLookAt(prey, 40, 30);
+        if (age <= SWALLOW_WINDUP) return;
+
+        Vec3 horizontal = new Vec3(prey.getX() - getX(), 0, prey.getZ() - getZ());
+        boolean diving = age >= SWALLOW_DIVE;
+        double limit = diving ? .28 : .47;
+        if (horizontal.lengthSqr() > limit * limit) horizontal = horizontal.normalize().scale(limit);
+        double vertical = diving ? -.57 : Mth.clamp(swallowApex - getY(), -.15, .46);
+        move(net.minecraft.world.entity.MoverType.SELF, horizontal.add(0, vertical, 0));
+        setDeltaMovement(Vec3.ZERO);
+
+        if (diving) {
+            if (getBoundingBox().inflate(.03, .10, .03).intersects(prey.getBoundingBox())) {
+                prey.discard();
+                playSound(SoundEvents.SLIME_SQUISH, .7F, 1);
+                finishSwallow();
+            } else if (onGround()) {
+                finishSwallow();
+            }
+        } else if (vertical > .15 && verticalCollision) {
+            finishSwallow();
+        }
+    }
+
+    private void finishSwallow() {
+        swallowTarget = null;
+        entityData.set(SWALLOW_AGE, -1);
+        swallowRetry = tickCount + 20;
+        setDeltaMovement(Vec3.ZERO);
+        fallDistance = 0;
     }
 
     @Override public void remove(RemovalReason reason) {
