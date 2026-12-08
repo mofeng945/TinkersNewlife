@@ -28,7 +28,16 @@ public final class SlimeCannon extends Entity {
     private static final EntityDataAccessor<Boolean> GLIDING = SynchedEntityData.defineId(SlimeCannon.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(SlimeCannon.class, EntityDataSerializers.FLOAT);
     private static final DustParticleOptions TRAIL = new DustParticleOptions(new Vector3f(.53F, .22F, .71F), 1.25F);
+    private static final byte FIRE_EVENT = 61;
     private int lifetime;
+    private int clientFireTick = -100;
+
+    public float recoilAge(float partialTick) { return tickCount - clientFireTick + partialTick; }
+
+    @Override public void handleEntityEvent(byte event) {
+        if (event == FIRE_EVENT) clientFireTick = tickCount;
+        else super.handleEntityEvent(event);
+    }
 
     public SlimeCannon(EntityType<? extends SlimeCannon> type, Level level) { super(type, level); }
 
@@ -74,6 +83,8 @@ public final class SlimeCannon extends Entity {
         }
         seat.setPos(launchPosition);
         seat.positionRider(player);
+        setRot(player.getYRot(), player.getXRot());
+        level().broadcastEntityEvent(this, FIRE_EVENT);
         playSound(SoundEvents.FIREWORK_ROCKET_BLAST, 1, .65F);
     }
 

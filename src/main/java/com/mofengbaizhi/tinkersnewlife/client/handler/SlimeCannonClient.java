@@ -93,7 +93,11 @@ public final class SlimeCannonClient {
     }
 
     @SubscribeEvent public static void pose(RenderPlayerEvent.Pre event) {
-        if (!(event.getEntity().getVehicle() instanceof SlimeCannon cannon) || !cannon.inFlight()) return;
+        if (!(event.getEntity().getVehicle() instanceof SlimeCannon cannon)) return;
+        if (!cannon.inFlight()) {
+            event.setCanceled(true);
+            return;
+        }
         Vec3 velocity = cannon.position().subtract(cannon.xOld, cannon.yOld, cannon.zOld);
         if (velocity.lengthSqr() < 1E-8) velocity = cannon.getDeltaMovement();
         if (velocity.lengthSqr() < 1E-8) return;

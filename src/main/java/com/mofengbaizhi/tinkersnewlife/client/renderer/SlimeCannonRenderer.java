@@ -6,6 +6,8 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.SlimeModel;
 import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -25,11 +27,16 @@ public final class SlimeCannonRenderer extends EntityRenderer<SlimeCannon> {
 
     private final SlimeModel<?> operator;
     private final SlimeModel<?> shell;
+    private final ModelPart passengerHead;
+    private final ModelPart passengerHat;
 
     public SlimeCannonRenderer(EntityRendererProvider.Context context) {
         super(context);
         operator = new SlimeModel<>(context.bakeLayer(ModelLayers.SLIME));
         shell = new SlimeModel<>(context.bakeLayer(ModelLayers.SLIME_OUTER));
+        var playerModel = context.bakeLayer(ModelLayers.PLAYER);
+        passengerHead = playerModel.getChild("head");
+        passengerHat = playerModel.getChild("hat");
     }
 
     @Override public ResourceLocation getTextureLocation(SlimeCannon cannon) { return SLIME; }
@@ -40,6 +47,10 @@ public final class SlimeCannonRenderer extends EntityRenderer<SlimeCannon> {
         var rider = cannon.getFirstPassenger();
         float aim = rider == null ? yaw : rider.getViewYRot(partial);
         float pitch = rider == null ? cannon.getXRot() : rider.getViewXRot(partial);
+        float recoilAge = cannon.recoilAge(partial);
+        float recoil = recoilAge < 12 ? (float) (Math.cos(recoilAge * .66) * Math.pow(1 - recoilAge / 12, 2)) : 0F;
+        float operatorBounce = recoilAge < 16
+                ? (float) (Math.sin(recoilAge * .55) * Math.pow(1 - recoilAge / 16, 2)) : 0F;
         Parts parts = new Parts(pose, buffers, light);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-aim));
@@ -47,13 +58,39 @@ public final class SlimeCannonRenderer extends EntityRenderer<SlimeCannon> {
         pose.pushPose();
         pose.translate(0, 0, -.40);
         seat(parts);
+        pose.pushPose();
+        pose.translate(0, Math.abs(operatorBounce) * .13, -.29 * operatorBounce);
+        pose.translate(0, .49, -.94);
+        pose.scale(1F + .16F * Math.abs(operatorBounce), 1F - .23F * Math.abs(operatorBounce),
+                1F + .19F * Math.abs(operatorBounce));
+        pose.translate(0, -.49, .94);
         drawOperator(parts);
+        pose.popPose();
         pose.popPose();
         pose.pushPose();
         pose.translate(0, .68, .04);
         pose.mulPose(Axis.XP.rotationDegrees(pitch));
+        pose.translate(0, 0, -.23 * recoil);
+        pose.scale(1 + .24F * recoil, 1 + .24F * recoil, 1 - .35F * recoil);
         barrel(parts);
+        if (rider instanceof AbstractClientPlayer passenger) drawPassengerHead(parts, passenger);
         pose.popPose();
+        pose.popPose();
+    }
+
+    private void drawPassengerHead(Parts p, AbstractClientPlayer passenger) {
+        var pose = p.pose();
+        pose.pushPose();
+        pose.translate(0, -.20, .94);
+        pose.mulPose(Axis.YP.rotationDegrees(180));
+        pose.scale(-.82F, -.82F, .82F);
+        ResourceLocation skin = passenger.getSkinTextureLocation();
+        passengerHead.render(pose, p.buffers().getBuffer(RenderType.entityCutoutNoCull(skin)),
+                p.light(), OverlayTexture.NO_OVERLAY);
+        if (passenger.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)) {
+            passengerHat.render(pose, p.buffers().getBuffer(RenderType.entityTranslucent(skin)),
+                    p.light(), OverlayTexture.NO_OVERLAY);
+        }
         pose.popPose();
     }
 
