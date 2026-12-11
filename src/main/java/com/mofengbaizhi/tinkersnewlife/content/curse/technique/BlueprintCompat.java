@@ -133,6 +133,10 @@ public final class BlueprintCompat {
         Item item = target.getItem();
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
         if (id == null) return null;
+        return riskReason(item, id);
+    }
+
+    private static String riskReason(Item item, ResourceLocation id) {
         // 1) 已知接口（内置 + 配置追加）；内置项要求归属模组在场
         for (String[] entry : KNOWN_INTERFACES) {
             if (entry.length > 2 && !IntegrationLoader.isLoaded(entry[2])) continue;
@@ -314,20 +318,25 @@ public final class BlueprintCompat {
 
         for (Item item : ForgeRegistries.ITEMS) {
             total.incrementAndGet();
-            ItemStack probe = new ItemStack(item);
-            String reason = effectiveReason(probe);
+            ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(item);
+            String reason = null;
+            if (item != net.minecraft.world.item.Items.AIR && itemId != null) {
+                if (matchesAny(exemptPatterns(), itemId, item)) {
+                    reason = "配置豁免（blueprint_exempt）";
+                } else if (riskyLegacyEnabled()) {
+                    reason = riskReason(item, itemId);
+                }
+            }
             if (reason == null) {
                 blueprint.incrementAndGet();
             } else {
                 legacy.incrementAndGet();
                 reasons.merge(reason, 1, Integer::sum);
-                ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
-                if (id != null) riskyMods.merge(id.getNamespace(), 1, Integer::sum);
+                riskyMods.merge(itemId.getNamespace(), 1, Integer::sum);
                 if (legacySamples.size() < 400) {
-                    legacySamples.add(String.valueOf(id) + "    <- " + reason);
+                    legacySamples.add(String.valueOf(itemId) + "    <- " + reason);
                 }
             }
-            ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(item);
             if (itemId != null) namespaces.add(itemId.getNamespace().toLowerCase(Locale.ROOT));
         }
         // ⭐ 自检：清单条目"匹配不到任何已注册物品命名空间"，**但去下划线/忽略大小写后能对上某个已加载模组**
@@ -336,20 +345,14 @@ public final class BlueprintCompat {
         //    ⚠ 必须带上"模组已加载"这个前提：开发环境/精简包里那些模组根本没装，
         //    无条件报"匹配不到命名空间"会刷出一整屏误报（实测 dev 里刷了 43 条）。
         List<String> deadEntries = new ArrayList<>();
+        var loadedMods = loadedModIdsNormalized();
         for (String mod : riskyMods()) {
             if (mod == null || mod.isBlank()) continue;
             String m = mod.trim().toLowerCase(Locale.ROOT);
             if (m.startsWith("@")) m = m.substring(1);
             if (namespaces.contains(m)) continue;
             String normalized = m.replace("_", "");
-            boolean typo = false;
-            for (var info : loadedModIdsNormalized().entrySet()) {
-                if (info.getKey().equals(normalized)) {
-                    typo = true;
-                    break;
-                }
-            }
-            if (typo) deadEntries.add(mod.trim());
+            if (loadedMods.containsKey(normalized)) deadEntries.add(mod.trim());
         }
         if (!deadEntries.isEmpty()) {
             TinkersNewlife.LOGGER.warn("[构筑] blueprint_risky_mods 里有 {} 条 id 写错了"

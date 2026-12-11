@@ -2942,7 +2942,7 @@ public final class ConstructTechnique extends BaseTechnique {
                     return;
                 }
             } catch (Throwable ignored) {
-                // 配置不可用时默认生成
+                return;
             }
             try {
                 BlueprintCompat.Report r = BlueprintCompat.generateReport();
@@ -3070,6 +3070,7 @@ public final class ConstructTechnique extends BaseTechnique {
 
         @net.minecraftforge.eventbus.api.SubscribeEvent
         public static void onSweepServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+            ConstructLootIndex.clearSession();
             LOADED_CHUNKS.clear();
             GLOBAL_QUEUES.clear();
             clearNearSweep();

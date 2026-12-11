@@ -619,7 +619,7 @@ public final class ModConfig {
                 "无配方物品（采矿、采集、掉落）：tag_values 按标签叠加估值，内置 #forge:ores=12、#forge:raw_materials=8、#forge:ingots=10、#forge:gems=25、#forge:dusts=6、#forge:nuggets=2、#forge:storage_blocks=20、#minecraft:coals=5。",
                 "tag_value_cap 限制单物品标签加分；unique_item_bonus 是不可堆叠物品加分；hardness_cap 限制硬度估值（如黑曜石 50 → 25、远古残骸 30 → 15）。",
                 "运行 /tinkersnewlife construct lootsuggest 扫描实体掉落与箱子战利品；缓存写入 config/mofengbaizhi/construct/loot_index.json，建议写入同目录 loot_suggestions.toml，可复制进 value_overrides。",
-                "loot_source_enabled 允许扫描和自动查表。loot_source_auto_apply 默认关闭；开启后只影响无配方、非方块、可堆叠、没有估值覆盖或标签估值且不在黑名单内的物品。",
+                "loot_source_enabled 控制自动估值查表。手动扫描由命令触发。loot_source_auto_apply 默认关闭；开启后只影响无配方、非方块、可堆叠、没有估值覆盖或标签估值且不在黑名单内的物品。",
                 "loot_source_cap 限制战利品估值；loot_source_blacklist 排除可大量刷取的杂物；entity_value_overrides / structure_value_overrides 覆盖难度基础值。",
                 "fluid_value_enabled：计入配方的流体原料，每毫桶依次尝试按桶物品价值 / 1000、fluid_tag_values、产出配方估值；兼容匠魂、机械动力和通用流体配方字段及方法。",
                 "fluid_tag_values 例：#forge:inks=15 表示每桶 15 点；fluid_value_cap 限制每桶价值。物品和流体通过四轮迭代估值，以处理木板与原木一类循环。",
@@ -712,7 +712,7 @@ public final class ModConfig {
                         // 想放开某个模组：删掉对应条目即可（或整体 blueprint_risky_legacy=false）
                         "@nonexistent_placeholder")),
                 o -> o instanceof String);
-        CONSTRUCT_BLUEPRINT_REPORT_ON_START = b.define("blueprint_report_on_start", true);
+        CONSTRUCT_BLUEPRINT_REPORT_ON_START = b.define("blueprint_report_on_start", false);
         CONSTRUCT_BLUEPRINT_CAPABILITY_LEGACY = b.define("blueprint_capability_legacy", true);
         CONSTRUCT_VANISH_ON_DROP = b.define("vanish_on_drop", true);
         CONSTRUCT_CONTAINER_INSTANT_PURGE = b.define("container_instant_purge", true);

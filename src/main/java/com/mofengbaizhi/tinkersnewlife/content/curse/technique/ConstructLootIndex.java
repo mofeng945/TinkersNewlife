@@ -98,6 +98,7 @@ public final class ConstructLootIndex {
 
     // ---- 扫描进度状态 ----
     private static boolean running = false;
+    private static boolean cacheReadAttempted;
     private static List<ResourceLocation> queue = List.of();
     private static int cursor = 0;
     private static ServerLevel scanLevel;
@@ -141,6 +142,7 @@ public final class ConstructLootIndex {
         scanLevel = level;
         scanPlayer = player;
         INDEX.clear();
+        cacheReadAttempted = true;
         running = true;
         TinkersNewlife.LOGGER.info("[构筑/掉落扫描] 开始：共 {} 张掉落表，每表模拟 {} 次", queue.size(), SCAN_ROLLS);
         return true;
@@ -154,8 +156,25 @@ public final class ConstructLootIndex {
         }
         if (cursor >= queue.size()) {
             running = false;
-            finish(server);
+            try {
+                finish(server);
+            } finally {
+                releaseScan();
+            }
         }
+    }
+
+    private static void releaseScan() {
+        running = false;
+        queue = List.of();
+        scanLevel = null;
+        scanPlayer = null;
+    }
+
+    static void clearSession() {
+        releaseScan();
+        INDEX.clear();
+        cacheReadAttempted = false;
     }
 
     private static void scanTable(ResourceLocation tableId) {
@@ -471,7 +490,8 @@ public final class ConstructLootIndex {
 
     /** 供 auto_apply 使用：从缓存文件读回索引（不存在或版本不符则忽略） */
     public static void loadCachedIndex() {
-        if (!INDEX.isEmpty()) return;
+        if (cacheReadAttempted || running || !INDEX.isEmpty()) return;
+        cacheReadAttempted = true;
         try {
             Path p = indexFile();
             if (!Files.exists(p)) return;
@@ -481,6 +501,7 @@ public final class ConstructLootIndex {
                 return;
             }
             JsonObject items = root.getAsJsonObject("items");
+            Map<String, Entry> loaded = new LinkedHashMap<>();
             for (var e : items.entrySet()) {
                 JsonObject o = e.getValue().getAsJsonObject();
                 List<Source> sources = new ArrayList<>();
@@ -492,9 +513,10 @@ public final class ConstructLootIndex {
                                 so.get("base").getAsDouble(), so.get("score").getAsDouble()));
                     }
                 }
-                INDEX.put(e.getKey(), new Entry(sources, o.get("score").getAsDouble(),
+                loaded.put(e.getKey(), new Entry(sources, o.get("score").getAsDouble(),
                         o.has("auto_eligible") && o.get("auto_eligible").getAsBoolean()));
             }
+            INDEX.putAll(loaded);
             TinkersNewlife.LOGGER.info("[构筑/掉落扫描] 已载入缓存索引：{} 个物品", INDEX.size());
         } catch (Throwable t) {
             TinkersNewlife.LOGGER.warn("[构筑/掉落扫描] 读取缓存索引失败: {}", t.toString());
