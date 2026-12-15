@@ -146,7 +146,7 @@ public class CharmHandler {
         CharmData data = CHARMED_ENTITIES.get(event.getEntity().getUUID());
         if (data == null) return;
         if (newTarget.getUUID().equals(data.casterUUID)) {
-            event.setNewTarget(null);            // ⭐ 不能把施术者设为目标 ✓
+            event.setCanceled(true);            // ⭐ 不能把施术者设为目标 ✓
         }
     }
 

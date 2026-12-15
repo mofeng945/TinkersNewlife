@@ -145,7 +145,7 @@ public final class HivePrideModifier extends Modifier {
         if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide) return;
         var order = ORDERS.get(mob);
         if (order != null && valid(mob, order)) event.setNewTarget(order.target);
-        if (protectedFromMyrmex(mob, event.getNewTarget())) event.setNewTarget(null);
+        if (protectedFromMyrmex(mob, event.getNewTarget())) event.setCanceled(true);
     }
 
     @SubscribeEvent public static void maintainOrder(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {

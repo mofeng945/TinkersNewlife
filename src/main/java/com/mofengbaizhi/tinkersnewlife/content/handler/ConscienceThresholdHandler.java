@@ -272,7 +272,7 @@ public final class ConscienceThresholdHandler {
             if (!(event.getNewTarget() instanceof ServerPlayer sp)) return;
             if (ConscienceHandler.getAlignment(sp) < FULL) return;
             if (event.getEntity().getLastHurtByMob() == sp) return;      // 还手 ✓ 放行 ✓
-            event.setNewTarget(null);
+            event.setCanceled(true);
         } catch (Throwable ignored) {
         }
     }
