@@ -5,8 +5,7 @@ import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(Camera.class)
 abstract class SlimeCannonCameraMixin {
@@ -22,7 +21,9 @@ abstract class SlimeCannonCameraMixin {
         return tnl$raiseCannonAim(height);
     }
 
-    @ModifyConstant(method = {"setup", "m_90575_"}, constant = @Constant(doubleValue = 4D), remap = false, require = 1)
+    // Scale the requested distance before collision checks, even when another mod replaces the default zoom.
+    @ModifyVariable(method = {"getMaxZoom(D)D", "m_90566_(D)D"}, at = @At("HEAD"),
+            argsOnly = true, index = 1, remap = false, require = 0)
     private double tnl$cannonCameraDistance(double distance) {
         return SlimeCannonClient.zoom(((Camera) (Object) this).getEntity(), distance);
     }
