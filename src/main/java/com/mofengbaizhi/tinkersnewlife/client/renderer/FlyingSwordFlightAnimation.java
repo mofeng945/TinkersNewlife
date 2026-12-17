@@ -145,9 +145,13 @@ public final class FlyingSwordFlightAnimation {
                 -local.x * Math.sin(angle) + local.z * Math.cos(angle));
     }
 
-    public static boolean isFlying(Player player) {
+    public static boolean hasFlightSession(Player player) {
         checkWorld();
-        return FLIGHTS.containsKey(player.getUUID()) && FlyingSwordFlight.canRide(player);
+        return FLIGHTS.containsKey(player.getUUID());
+    }
+
+    public static boolean isFlying(Player player) {
+        return hasFlightSession(player) && FlyingSwordFlight.canRide(player);
     }
 
     public static float stance(Player player, float partial) {

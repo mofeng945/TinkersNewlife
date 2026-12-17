@@ -336,7 +336,7 @@ public class DreadsteelSlashEntity extends Projectile {
                     .dovahkiinTrueStrike(this.level(),
                             owner instanceof net.minecraft.world.entity.LivingEntity le ? le : null, living, damage);
             if (!hurt) {
-                hurt = living.hurt(this.damageSources().magic(), damage);
+                hurt = living.hurt(this.damageSources().indirectMagic(this, owner), damage);
             }
             if (hurt) {
                 living.invulnerableTime = 0;

@@ -136,6 +136,10 @@ public class FlyingSwordCuriosHandler {
 
     /** 授予飞行权限：只在"本会话第一次由飞剑授予"时记快照 ✓（绝不覆盖 ✓） */
     public static boolean mayFlyWithoutSword(Player player) {
+        if (player.level().isClientSide) {
+            return net.minecraftforge.fml.DistExecutor.unsafeCallWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordFlightInput.mayFlyBeforeSword(player));
+        }
         return PREV_MAYFLY.getOrDefault(player.getUUID(), player.getAbilities().mayfly);
     }
 
@@ -159,7 +163,7 @@ public class FlyingSwordCuriosHandler {
         Boolean prev = PREV_MAYFLY.remove(player.getUUID());
         if (!player.isCreative() && !player.isSpectator() && !AstralProjection.active(player)) {
             player.getAbilities().mayfly = prev != null && prev;   // 快照缺失时保守收回 ✓
-            player.getAbilities().flying = false;
+            if (!player.getAbilities().mayfly) player.getAbilities().flying = false;
             player.onUpdateAbilities();
             TinkersNewlife.LOGGER.info("[飞剑] 撤销飞行能力：玩家={}", player.getName().getString());
         }
@@ -264,7 +268,8 @@ public class FlyingSwordCuriosHandler {
         if (tickCounter % 100 != 0) return;
 
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
-            if (!player.isAlive() || !player.getAbilities().flying || AstralProjection.active(player)) continue;
+            if (!player.isAlive() || !player.getAbilities().flying || AstralProjection.active(player)
+                    || !FlyingSwordFlight.isActive(player)) continue;
             // ⭐ 只有飞剑饰品槽的飞剑才消耗耐久（手持的不消耗）
             ItemStack stack = getEquippedSword(player);
             if (stack.isEmpty()) continue;

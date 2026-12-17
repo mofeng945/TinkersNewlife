@@ -35,7 +35,10 @@ public final class FlyingSwordFlight {
         if (AstralProjection.active(player) || !player.isAlive() || player.isSpectator() || player.isPassenger() || player.isSleeping()
                 || player.isFallFlying() || player.isSwimming()) return false;
         var tool = ToolHelper.getToolStack(FlyingSwordCuriosHandler.equippedSwordOf(player));
-        return tool != null && !tool.isBroken();
+        return tool != null && !tool.isBroken()
+                && (!FlyingSwordCuriosHandler.mayFlyWithoutSword(player)
+                    || ToolHelper.getActiveModifierLevel(tool,
+                        com.mofengbaizhi.tinkersnewlife.content.Modifiers.QI_CONTROL.getId()) > 0);
     }
 
     public static boolean isActive(Player player) {

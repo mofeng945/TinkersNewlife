@@ -9,6 +9,7 @@ import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordFlight.Stage;
 import com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -21,6 +22,13 @@ public final class FlyingSwordFlightInput {
     private static Boolean previousMayfly;
 
     private FlyingSwordFlightInput() {}
+
+    public static boolean mayFlyBeforeSword(Player player) {
+        if (player == Minecraft.getInstance().player) {
+            return previousMayfly != null ? previousMayfly : player.getAbilities().mayfly;
+        }
+        return !FlyingSwordFlightAnimation.hasFlightSession(player) && player.getAbilities().mayfly;
+    }
 
     public static void reset() {
         heldTicks = 0;
