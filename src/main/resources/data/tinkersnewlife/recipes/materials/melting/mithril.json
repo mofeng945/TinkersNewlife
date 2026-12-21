@@ -3,9 +3,9 @@
   "input": "tinkersnewlife:mithril",
   "result": {
     "fluid": "tinkersnewlife:molten_mithril_still",
-    "amount": 90
+    "amount": 360
   },
-  "temperature": 1100,
+  "temperature": 1500,
   "conditions": [
     {
       "type": "forge:mod_loaded",

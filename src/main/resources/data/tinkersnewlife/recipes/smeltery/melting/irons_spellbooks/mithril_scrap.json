@@ -5,12 +5,14 @@
   },
   "result": {
     "fluid": "tinkersnewlife:molten_mithril_still",
-    "amount": 20
+    "amount": 90
   },
-  "temperature": 1100,
-  "time": 30,    "conditions": [
-        {
-            "type": "forge:mod_loaded",
-            "modid": "irons_spellbooks"
-        }
-    ]}
+  "temperature": 1500,
+  "time": 30,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

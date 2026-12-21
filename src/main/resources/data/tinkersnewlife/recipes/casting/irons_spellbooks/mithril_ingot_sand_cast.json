@@ -5,7 +5,7 @@
   },
   "cast_consumed": true,
   "fluid": {
-    "amount": 90,
+    "amount": 360,
     "fluid": "tinkersnewlife:molten_mithril_still"
   },
   "result": "irons_spellbooks:mithril_ingot",
