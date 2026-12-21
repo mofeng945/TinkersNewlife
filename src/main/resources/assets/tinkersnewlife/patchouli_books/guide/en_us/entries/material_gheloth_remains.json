@@ -7,7 +7,7 @@
     {
       "type": "patchouli:spotlight",
       "item": "tinkersnewlife:gheloth_remains",
-      "text": "$(bold)How to obtain$():$(li)Mine $(bold)Gheloth Ore$() on the $(bold)roof of the Nether$() (Y 110-127) without Silk Touch - 1-3 pieces, boosted by Fortune$(li)At the Casting Table, combine the $(bold)Iron$() material with $(bold)100 mB$() of $(bold)Gheloth Blood$() to craft the Remains material - the blood comes from smelting remains (15 mB each) or from the ore$(br2)Tier: $(bold)T4$()."
+      "text": "$(bold)How to obtain$():$(li)Mine $(bold)Gheloth Ore$() on the $(bold)roof of the Nether$() (Y 110-127) without Silk Touch - 1-3 pieces, boosted by Fortune$(li)At the Casting Table, combine the $(bold)Iron$() material with $(bold)100 mB$() of $(bold)Gheloth Blood$() to craft the Remains material - the blood comes from smelting remains (100 mB each) or ore (200 mB per block)$(br2)Tier: $(bold)T4$()."
     },
     {
       "type": "patchouli:text",

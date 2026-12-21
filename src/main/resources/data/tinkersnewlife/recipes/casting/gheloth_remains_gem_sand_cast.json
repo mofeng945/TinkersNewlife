@@ -6,7 +6,7 @@
   "cast_consumed": true,
   "fluid": {
     "fluid": "tinkersnewlife:gheloth_blood_still",
-    "amount": 15
+    "amount": 100
   },
   "result": "tinkersnewlife:gheloth_remains",
   "cooling_time": 40
