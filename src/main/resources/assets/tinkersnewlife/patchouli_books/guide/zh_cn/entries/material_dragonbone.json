@@ -7,7 +7,7 @@
                   {
                       "type":  "patchouli:spotlight",
                       "item":  "minecraft:bone",
-                      "text":  "$(bold)获取方式$()：$(li)$(bold)可锻造$()（craftable）基础材料——可直接在部件制作台用骨骼类原料制作，无需先合成材料物品$(li)也可从$(bold)冰火传说$()的龙类生物身上获得（击杀掉落的龙骨等）$(br2)等级：$(bold)T1$()。"
+                      "text":  "$(bold)获取方式$()：$(li)$(bold)可锻造$()（craftable）基础材料——可直接在部件制造台用骨骼类原料制作，无需先合成材料物品$(li)也可从$(bold)冰火传说$()的龙类生物身上获得（击杀掉落的龙骨等）$(br2)等级：$(bold)T1$()。"
                   },
                   {
                       "type":  "patchouli:text",
