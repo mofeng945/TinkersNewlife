@@ -6,6 +6,7 @@ import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.LearnableArt
 import com.mofengbaizhi.tinkersnewlife.util.IronSpellsReflector;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -19,9 +20,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *
  * <p>仅对<b>邪术</b>（{@code irons_spellbooks:eldritch}）放开 ✓，其它学派仍然要正常学习 ✓。
  *
- * <p>⚠ 字符串 target（不需要把铁魔法加进编译期依赖 ✓）；铁魔法不在场时只是"未应用" ✓。
+ * <p>⚠ 字符串 target（不需要把铁魔法加进编译期依赖 ✓）；铁魔法不在场时由 `@Pseudo` 允许目标缺席，这个联动会跳过 ✓。
  */
-@Mixin(targets = "io.redspace.ironsspellbooks.api.spells.AbstractSpell")
+@Pseudo
+@Mixin(targets = "io.redspace.ironsspellbooks.api.spells.AbstractSpell", remap = false)
 public class EldritchLearningMixin {
 
     @Inject(method = "isLearned", at = @At("HEAD"), cancellable = true)
