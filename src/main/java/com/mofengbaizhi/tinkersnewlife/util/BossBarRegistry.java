@@ -1,8 +1,8 @@
 package com.mofengbaizhi.tinkersnewlife.util;
 
-import java.util.Map;
+import com.mofengbaizhi.starall_lib.api.RecentKeys;
+import java.time.Duration;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * TNL987 ★★ 用户：★"写上血条兜底" ✓
@@ -17,44 +17,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class BossBarRegistry {
 
-    /** ★UUID → 最后一次看到血条的时间（★毫秒 ✓） */
-    private static final Map<UUID, Long> SEEN = new ConcurrentHashMap<>();
+    private static final RecentKeys<UUID> SEEN = new RecentKeys<>(Duration.ofMinutes(10));
 
-    /** ★超过这么久没再看到就忘掉（★避免泄漏 ✓） */
-    private static final long TTL_MS = 600_000L;
+    private BossBarRegistry() {}
 
-    private BossBarRegistry() {
-    }
-
-    /** ★看到一条血条（★服务端创建 / ★客户端渲染 ✓） */
     public static void mark(UUID id) {
-        if (id == null) {
-            return;
-        }
-        SEEN.put(id, System.currentTimeMillis());
-        if (SEEN.size() > 256) {
-            prune();
-        }
+        SEEN.mark(id);
     }
 
-    /** ★这个 UUID 最近有过血条吗 ✓ */
     public static boolean isBoss(UUID id) {
-        if (id == null) {
-            return false;
-        }
-        Long t = SEEN.get(id);
-        if (t == null) {
-            return false;
-        }
-        if (System.currentTimeMillis() - t > TTL_MS) {
-            SEEN.remove(id);
-            return false;
-        }
-        return true;
-    }
-
-    private static void prune() {
-        long now = System.currentTimeMillis();
-        SEEN.entrySet().removeIf(e -> now - e.getValue() > TTL_MS);
+        return SEEN.contains(id);
     }
 }

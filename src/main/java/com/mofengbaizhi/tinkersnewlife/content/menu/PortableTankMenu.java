@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.menu;
 
+import com.mofengbaizhi.starall_lib.api.PlayerData;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModMenus;
 import net.minecraft.core.BlockPos;
@@ -60,7 +61,7 @@ public final class PortableTankMenu extends HeatingStructureContainerMenu {
                 (id, inventory, ignored) -> new PortableTankMenu(id, inventory, new TankView(player, capacity)),
                 Component.translatable("spell.tinkersnewlife.portable_tank")), buf -> {
             buf.writeVarInt(capacity);
-            buf.writeNbt(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(KEY));
+            buf.writeNbt(PlayerData.read(player).getCompound(KEY));
         });
     }
 
@@ -142,7 +143,7 @@ public final class PortableTankMenu extends HeatingStructureContainerMenu {
             setLevel(owner.level());
             getMeltingInventory().resize(1, stack -> {});
             if (owner instanceof ServerPlayer) {
-                readSnapshot(owner.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(KEY));
+                readSnapshot(PlayerData.read(owner).getCompound(KEY));
             } else {
                 tank.setCapacity(capacity);
             }
@@ -157,10 +158,7 @@ public final class PortableTankMenu extends HeatingStructureContainerMenu {
             if (!(owner instanceof ServerPlayer player)) return;
             tank.setCapacity(Math.max(capacity, tank.getFluids().stream().mapToInt(FluidStack::getAmount).sum()));
             CompoundTag snapshot = tank.write(new CompoundTag());
-            var data = player.getPersistentData();
-            var persisted = data.getCompound(Player.PERSISTED_NBT_TAG);
-            persisted.put(KEY, snapshot);
-            data.put(Player.PERSISTED_NBT_TAG, persisted);
+            PlayerData.getOrCreate(player).put(KEY, snapshot);
             if (player.containerMenu instanceof PortableTankMenu menu && menu.view == this) {
                 TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
                         new com.mofengbaizhi.tinkersnewlife.network.PacketPortableTank(menu.containerId, snapshot));

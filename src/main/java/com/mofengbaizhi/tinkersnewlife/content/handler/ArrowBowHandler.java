@@ -3,7 +3,7 @@ package com.mofengbaizhi.tinkersnewlife.content.handler;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.util.ProjectileWeaponHelper;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
-import net.minecraft.nbt.CompoundTag;
+import com.mofengbaizhi.starall_lib.api.ProjectileWeapons;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
@@ -35,7 +35,7 @@ public class ArrowBowHandler {
         if (bow.isEmpty()) return;
 
         // 写入箭矢持久数据：发射它的弓（完整 ItemStack，含匠魂 NBT）
-        arrow.getPersistentData().put(ProjectileWeaponHelper.KEY_FIRING_BOW, bow.save(new CompoundTag()));
+        ProjectileWeapons.remember(arrow, ProjectileWeaponHelper.KEY_FIRING_BOW, bow);
     }
 
     /** 从玩家主手/副手查找发射用的匠魂弓/弩（可修改工具且未损坏） */

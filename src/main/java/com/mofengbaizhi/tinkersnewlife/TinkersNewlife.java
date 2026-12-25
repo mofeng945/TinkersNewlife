@@ -1,15 +1,5 @@
 package com.mofengbaizhi.tinkersnewlife;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiDisguise;
-import com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBuy;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketBlackBirdInput;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketProjectionStun;
-import com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoOpen;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiOpenGui;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiSelect;
-import com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHire;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenWuWeiScreen;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketUseReverseTechnique;
-import com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHireState;
+import com.mofengbaizhi.tinkersnewlife.network.ModPackets;
 import com.mofengbaizhi.tinkersnewlife.content.curse.technique.WuWeiTechnique;
 
 import com.mofengbaizhi.tinkersnewlife.content.*;
@@ -30,22 +20,11 @@ import com.mofengbaizhi.tinkersnewlife.content.curse.domain.ZuoShaBoTuDomain;
 import com.mofengbaizhi.tinkersnewlife.content.loot.LootModifierSerializers;
 import com.mofengbaizhi.tinkersnewlife.content.storage.SilentGloveHandler;
 import com.mofengbaizhi.tinkersnewlife.content.storage.StorageManager;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketBlackBirdCamera;
-import com.mofengbaizhi.tinkersnewlife.network.tools.PacketDragonStaffUse;
-import com.mofengbaizhi.tinkersnewlife.network.tools.PacketOpenBag;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenShikigamiScreen;
-import com.mofengbaizhi.tinkersnewlife.network.tools.PacketSortBag;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketSummonShikigami;
 import net.minecraft.world.item.ItemStack;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketSwitchTechnique;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCurse;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketToggleDomain;
-import com.mofengbaizhi.tinkersnewlife.network.curse.PacketUseTechnique;
 import com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraft.network.FriendlyByteBuf;
 
 import java.nio.file.Path;
 import net.minecraftforge.common.MinecraftForge;
@@ -55,17 +34,11 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
-import net.minecraftforge.network.NetworkEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Optional;
-import java.util.function.BiConsumer;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 @Mod(TinkersNewlife.MOD_ID)
 public class TinkersNewlife {
@@ -78,30 +51,6 @@ public class TinkersNewlife {
             s -> true,
             s -> true
     );
-
-    private static int packetId = 0;
-
-    /**
-     * 注册客户端→服务端（C2S）网络包。
-     * ⭐ 显式声明 {@code NetworkDirection.PLAY_TO_SERVER}：5 参 registerMessage 的方向为
-     * Optional.empty()（无方向校验），显式声明后 Forge 会拒绝服务端误发的包。
-     */
-    private static <T> void registerPacket(Class<T> clazz,
-                                           BiConsumer<T, FriendlyByteBuf> encoder,
-                                           Function<FriendlyByteBuf, T> decoder,
-                                           BiConsumer<T, Supplier<NetworkEvent.Context>> handler) {
-        CHANNEL.registerMessage(packetId++, clazz, encoder, decoder, handler,
-                Optional.of(NetworkDirection.PLAY_TO_SERVER));
-    }
-
-    /** 注册服务端→客户端（S2C）网络包 */
-    private static <T> void registerClientPacket(Class<T> clazz,
-                                                 BiConsumer<T, FriendlyByteBuf> encoder,
-                                                 Function<FriendlyByteBuf, T> decoder,
-                                                 BiConsumer<T, Supplier<NetworkEvent.Context>> handler) {
-        CHANNEL.registerMessage(packetId++, clazz, encoder, decoder, handler,
-                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-    }
 
     public TinkersNewlife() {
         // ⭐ 通用配置（古神事件开关 / 咒力核心开关 / 术式与领域公式缩放系数）——config/mofengbaizhi/ 子路径
@@ -250,357 +199,8 @@ public class TinkersNewlife {
         TechniqueHandler.register(com.mofengbaizhi.tinkersnewlife.content.curse.technique.AntiGravityTechnique.INSTANCE);
         TechniqueHandler.register(com.mofengbaizhi.tinkersnewlife.content.curse.technique.TenDivideTechnique.INSTANCE);
 
-        // 注册网络包
-        registerPacket(PacketDragonStaffUse.class, PacketDragonStaffUse::toBytes, PacketDragonStaffUse::new, PacketDragonStaffUse::handle);
-        registerPacket(PacketOpenBag.class, PacketOpenBag::toBytes, PacketOpenBag::new, PacketOpenBag::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.tools.PacketVaultAction.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketVaultAction::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketVaultAction::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketVaultAction::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.PacketVaultSync.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketVaultSync::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketVaultSync::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketVaultSync::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.PacketAeonianTicks.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketAeonianTicks::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketAeonianTicks::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketAeonianTicks::handle);
-        // 呪蔵存量查询（C2S）与回包（S2C）：准星对准时显示
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketQueryCurseVault.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketQueryCurseVault::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketQueryCurseVault::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketQueryCurseVault::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCurseVault.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCurseVault::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCurseVault::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCurseVault::handle);
-        registerPacket(PacketSortBag.class, PacketSortBag::toBytes, PacketSortBag::new, PacketSortBag::handle);
-        // 保留已删除的飞剑切换包编号，避免现有通道将新旧版本的后续包解码成不同类型。
-        packetId++;
-        registerPacket(PacketToggleDomain.class, PacketToggleDomain::toBytes, PacketToggleDomain::new, PacketToggleDomain::handle);
-        registerPacket(PacketUseTechnique.class, PacketUseTechnique::toBytes, PacketUseTechnique::new, PacketUseTechnique::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSync.class, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSync::toBytes, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSync::new, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSync::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSelect.class, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSelect::toBytes, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSelect::new, com.mofengbaizhi.tinkersnewlife.network.curse.PacketTitlesSelect::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketScrollCast.class, com.mofengbaizhi.tinkersnewlife.network.curse.PacketScrollCast::toBytes, com.mofengbaizhi.tinkersnewlife.network.curse.PacketScrollCast::new, com.mofengbaizhi.tinkersnewlife.network.curse.PacketScrollCast::handle);
-        // §744 工业开拓之证：客户端"刷新产率界面"的请求（每 5 秒一次；服务端会复核玩家是否真带着绑定该维度的饰品 ✓）
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.rate.PacketRequestPioneerRates.class,
-                com.mofengbaizhi.tinkersnewlife.network.rate.PacketRequestPioneerRates::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.rate.PacketRequestPioneerRates::new,
-                com.mofengbaizhi.tinkersnewlife.network.rate.PacketRequestPioneerRates::handle);        // §742 工业开拓之证：服务端把"绑定维度的物品产率"发过来并开屏（只读列表 ✓）
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.rate.PacketOpenPioneerRates.class,
-                com.mofengbaizhi.tinkersnewlife.network.rate.PacketOpenPioneerRates::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.rate.PacketOpenPioneerRates::new,
-                com.mofengbaizhi.tinkersnewlife.network.rate.PacketOpenPioneerRates::handle);
-        // 墨默菜单三选项（自建显式包，不走容器按钮包）
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoMenuAction.class, com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoMenuAction::toBytes, com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoMenuAction::new, com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoMenuAction::handle);
-        // §910 百宝书吞噬一本书（客户端识别【拖着百宝书 + 右键帕秋莉书】的手势后发过来 ✓ 服务端校验后写 NBT ✓）
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.compendium.PacketCompendiumAbsorb.class,
-                com.mofengbaizhi.tinkersnewlife.network.compendium.PacketCompendiumAbsorb::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.compendium.PacketCompendiumAbsorb::new,
-                com.mofengbaizhi.tinkersnewlife.network.compendium.PacketCompendiumAbsorb::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoSoldState.class,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoSoldState::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoSoldState::new,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoSoldState::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoMenuOpen.class,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoMenuOpen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoMenuOpen::new,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoMenuOpen::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketUseReverseTechnique.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketUseReverseTechnique::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketUseReverseTechnique::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketUseReverseTechnique::handle);
-        registerPacket(PacketSwitchTechnique.class, PacketSwitchTechnique::toBytes, PacketSwitchTechnique::new, PacketSwitchTechnique::handle);
-        registerPacket(PacketSummonShikigami.class, PacketSummonShikigami::toBytes, PacketSummonShikigami::new, PacketSummonShikigami::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketBlackBirdInput.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketBlackBirdInput::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketBlackBirdInput::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketBlackBirdInput::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketPuppetInput.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPuppetInput::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPuppetInput::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPuppetInput::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketNueInput.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketNueInput::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketNueInput::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketNueInput::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketPuppetSelect.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPuppetSelect::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPuppetSelect::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPuppetSelect::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketPlantSelect.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPlantSelect::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPlantSelect::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketPlantSelect::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketSpiritSelect.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSpiritSelect::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSpiritSelect::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSpiritSelect::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiSelect.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiSelect::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiSelect::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiSelect::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiOpenGui.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiOpenGui::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiOpenGui::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiOpenGui::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBuy.class,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBuy::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBuy::new,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBuy::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHire.class,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHire::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHire::new,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHire::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketConstructSelect.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketConstructSelect::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketConstructSelect::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketConstructSelect::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketCursedSpeechSelect.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketCursedSpeechSelect::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketCursedSpeechSelect::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketCursedSpeechSelect::handle);
-        // 服务端→客户端
-        registerClientPacket(PacketSyncCurse.class, PacketSyncCurse::toBytes, PacketSyncCurse::new, PacketSyncCurse::handle);
-        registerClientPacket(PacketOpenShikigamiScreen.class, PacketOpenShikigamiScreen::toBytes, PacketOpenShikigamiScreen::new, PacketOpenShikigamiScreen::handle);
-        registerClientPacket(PacketBlackBirdCamera.class, PacketBlackBirdCamera::toBytes, PacketBlackBirdCamera::new, PacketBlackBirdCamera::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenWuWeiScreen.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenWuWeiScreen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenWuWeiScreen::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenWuWeiScreen::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenPuppetScreen.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenPuppetScreen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenPuppetScreen::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenPuppetScreen::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenPlantScreen.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenPlantScreen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenPlantScreen::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenPlantScreen::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenSpiritScreen.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenSpiritScreen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenSpiritScreen::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenSpiritScreen::handle);
-        // 咒灵操术回执：个体"是否在场上"的权威状态（服务端决定成败后同步，客户端只照着改 UI）
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketSpiritState.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSpiritState::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSpiritState::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSpiritState::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiDisguise.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiDisguise::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiDisguise::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketWuWeiDisguise::handle);
-        // 猸?鏃犱负杞彉锛氬彲鎿嶆帶鍗曚綅锛堝個鍎℃搷鏈殑鍌€鍎?/ 榛戦笩鎿嶆湳鐨勯粦楦燂級"鍘熷湴鎹㈠舰鎬?鐨勫鎴风娓叉煋鍚屾
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketMobDisguise.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketMobDisguise::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketMobDisguise::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketMobDisguise::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketDropWardenBars.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketDropWardenBars::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketDropWardenBars::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketDropWardenBars::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoOpen.class,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoOpen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoOpen::new,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoOpen::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHireState.class,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHireState::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHireState::new,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoHireState::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketProjectionStun.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketProjectionStun::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketProjectionStun::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketProjectionStun::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenConstructScreen.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenConstructScreen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenConstructScreen::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenConstructScreen::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncForge.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncForge::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncForge::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncForge::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenCursedSpeechScreen.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenCursedSpeechScreen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenCursedSpeechScreen::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketOpenCursedSpeechScreen::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCursedChant.class,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCursedChant::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCursedChant::new,
-                com.mofengbaizhi.tinkersnewlife.network.curse.PacketSyncCursedChant::handle);
+        ModPackets.register(CHANNEL);
 
-        // §660 伟大白色空间：C2S 确认开门 / S2C 打开「选维度 + 填坐标」界面
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.portal.PacketCreatePortal.class,
-                com.mofengbaizhi.tinkersnewlife.network.portal.PacketCreatePortal::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.portal.PacketCreatePortal::new,
-                com.mofengbaizhi.tinkersnewlife.network.portal.PacketCreatePortal::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.portal.PacketOpenDimensionPassScreen.class,
-                com.mofengbaizhi.tinkersnewlife.network.portal.PacketOpenDimensionPassScreen::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.portal.PacketOpenDimensionPassScreen::new,
-                com.mofengbaizhi.tinkersnewlife.network.portal.PacketOpenDimensionPassScreen::handle);
-        // ⭐ §1135 长短刃「交替挥动 —— 副手那一挥」：⚠ 物品 NBT 大约每秒才同步一次 ✗
-        //   ⇒ 改用**只发给本人**的 S2C 空包 ✓（收包即播左臂 ✓ 零延迟 ✓）
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.PacketSwingOffhand.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketSwingOffhand::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketSwingOffhand::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketSwingOffhand::handle);
-        // ⭐ §1166 突刺残影：服务端每 2 tick 广播位置＋朝向（位置＋朝向 ✗ 客户端据此画残影 ✓）
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.PacketThrustGhost.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketThrustGhost::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketThrustGhost::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketThrustGhost::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.PacketPortableRecipe.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketPortableRecipe::toBytes,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketPortableRecipe::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.PacketPortableRecipe::handle);   // TNL831
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.starfall.PacketStarfallHit.class, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketStarfallHit::encode, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketStarfallHit::new, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketStarfallHit::handle);   // TNL879
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.starfall.PacketStarfallShoot.class, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketStarfallShoot::encode, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketStarfallShoot::new, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketStarfallShoot::handle);   // TNL891
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.starfall.PacketKtuluShieldFlash.class, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketKtuluShieldFlash::encode, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketKtuluShieldFlash::new, com.mofengbaizhi.tinkersnewlife.network.starfall.PacketKtuluShieldFlash::handle);   // TNL907
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.stuck.PacketStuckArrow.class, com.mofengbaizhi.tinkersnewlife.network.stuck.PacketStuckArrow::encode, com.mofengbaizhi.tinkersnewlife.network.stuck.PacketStuckArrow::new, com.mofengbaizhi.tinkersnewlife.network.stuck.PacketStuckArrow::handle);   // TNL927
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.stuck.PacketPullArrow.class, com.mofengbaizhi.tinkersnewlife.network.stuck.PacketPullArrow::encode, com.mofengbaizhi.tinkersnewlife.network.stuck.PacketPullArrow::new, com.mofengbaizhi.tinkersnewlife.network.stuck.PacketPullArrow::handle);   // TNL927
-
-        registerPacket(com.mofengbaizhi.tinkersnewlife.content.modifier.SoulBodyModifier.Swing.class,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.SoulBodyModifier.Swing::encode,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.SoulBodyModifier.Swing::new,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.SoulBodyModifier.Swing::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.content.modifier.events.DreadsteelHandler.EmptySwing.class,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.events.DreadsteelHandler.EmptySwing::encode,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.events.DreadsteelHandler.EmptySwing::new,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.events.DreadsteelHandler.EmptySwing::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection.Sync.class,
-                com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection.Sync::encode,
-                com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection.Sync::new,
-                com.mofengbaizhi.tinkersnewlife.content.astral.AstralProjection.Sync::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.content.modifier.SandSeaHunterModifier.Sync.class,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.SandSeaHunterModifier.Sync::encode,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.SandSeaHunterModifier.Sync::new,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.SandSeaHunterModifier.Sync::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.content.modifier.WitherGazeModifier.Sync.class,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.WitherGazeModifier.Sync::encode,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.WitherGazeModifier.Sync::new,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.WitherGazeModifier.Sync::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBossMusic.class,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBossMusic::encode,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBossMusic::new,
-                com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoBossMusic::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.content.modifier.PixieTreasureModifier.Glow.class,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.PixieTreasureModifier.Glow::encode,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.PixieTreasureModifier.Glow::new,
-                com.mofengbaizhi.tinkersnewlife.content.modifier.PixieTreasureModifier.Glow::handle);
-
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.PacketWhipLash.class,
-                com.mofengbaizhi.tinkersnewlife.network.PacketWhipLash::encode,
-                com.mofengbaizhi.tinkersnewlife.network.PacketWhipLash::new,
-                com.mofengbaizhi.tinkersnewlife.network.PacketWhipLash::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.content.unlock.FlyingSwordUnlock.Sync.class,
-                com.mofengbaizhi.tinkersnewlife.content.unlock.FlyingSwordUnlock.Sync::encode,
-                com.mofengbaizhi.tinkersnewlife.content.unlock.FlyingSwordUnlock.Sync::new,
-                com.mofengbaizhi.tinkersnewlife.content.unlock.FlyingSwordUnlock.Sync::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.DragonTameVisual.class,
-                com.mofengbaizhi.tinkersnewlife.network.DragonTameVisual::encode,
-                com.mofengbaizhi.tinkersnewlife.network.DragonTameVisual::new,
-                com.mofengbaizhi.tinkersnewlife.network.DragonTameVisual::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Open.class,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Open::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Open::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Open::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Release.class,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Release::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Release::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Release::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.PitView.class,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.PitView::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.PitView::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.PitView::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.StartPit.class,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.StartPit::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.StartPit::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.StartPit::handle);
-
-        registerPacket(com.mofengbaizhi.tinkersnewlife.content.handler.DragonViltrum.Use.class,
-                com.mofengbaizhi.tinkersnewlife.content.handler.DragonViltrum.Use::encode,
-                com.mofengbaizhi.tinkersnewlife.content.handler.DragonViltrum.Use::new,
-                com.mofengbaizhi.tinkersnewlife.content.handler.DragonViltrum.Use::handle);
-
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Begin.class, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Begin::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Begin::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Begin::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Command.class, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Command::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Command::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.Command::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.View.class, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.View::encode, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.View::new, com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.View::handle);
-
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu.class,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::encode,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::new,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonWar.SpellMenu::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction.class,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction::encode,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction::new,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonStaffAction::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView.class,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView::encode,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView::new,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonManualStudyView::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Rename.class,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Rename::encode,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Rename::new,
-                com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.Rename::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView.class,
-                com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView::encode,
-                com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView::new,
-                com.mofengbaizhi.tinkersnewlife.network.CultivationManualStudyView::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.Request.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.Request::encode,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.Request::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.Request::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::encode,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordFlightPackets.View::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordMeleeView.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordMeleeView::encode,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordMeleeView::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordMeleeView::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordGuardView.class,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordGuardView::encode,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordGuardView::new,
-                com.mofengbaizhi.tinkersnewlife.network.tools.FlyingSwordGuardView::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.PacketSpearLunge.class,
-                com.mofengbaizhi.tinkersnewlife.network.PacketSpearLunge::encode,
-                com.mofengbaizhi.tinkersnewlife.network.PacketSpearLunge::new,
-                com.mofengbaizhi.tinkersnewlife.network.PacketSpearLunge::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.PacketSpearHitFeedback.class,
-                com.mofengbaizhi.tinkersnewlife.network.PacketSpearHitFeedback::encode,
-                com.mofengbaizhi.tinkersnewlife.network.PacketSpearHitFeedback::new,
-                com.mofengbaizhi.tinkersnewlife.network.PacketSpearHitFeedback::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.PacketStarwellIntro.class,
-                com.mofengbaizhi.tinkersnewlife.network.PacketStarwellIntro::encode,
-                com.mofengbaizhi.tinkersnewlife.network.PacketStarwellIntro::new,
-                com.mofengbaizhi.tinkersnewlife.network.PacketStarwellIntro::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.PacketPortableTank.class,
-                com.mofengbaizhi.tinkersnewlife.network.PacketPortableTank::encode,
-                com.mofengbaizhi.tinkersnewlife.network.PacketPortableTank::new,
-                com.mofengbaizhi.tinkersnewlife.network.PacketPortableTank::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell.class,
-                com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::encode,
-                com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::new,
-                com.mofengbaizhi.tinkersnewlife.network.PacketMeltingHell::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.SlimeTrapStruggle.class,
-                com.mofengbaizhi.tinkersnewlife.network.SlimeTrapStruggle::encode,
-                com.mofengbaizhi.tinkersnewlife.network.SlimeTrapStruggle::new,
-                com.mofengbaizhi.tinkersnewlife.network.SlimeTrapStruggle::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback.class,
-                com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback::encode,
-                com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback::new,
-                com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.PacketArtificeLearningConfig.class,
-                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeLearningConfig::encode,
-                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeLearningConfig::new,
-                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeLearningConfig::handle);
-        registerClientPacket(com.mofengbaizhi.tinkersnewlife.network.PacketArtificeWard.class,
-                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeWard::encode,
-                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeWard::new,
-                com.mofengbaizhi.tinkersnewlife.network.PacketArtificeWard::handle);
-        registerPacket(com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch.class,
-                com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch::encode,
-                com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch::new,
-                com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch::handle);
         // 实体属性（式神等生物实体）
         modEventBus.addListener(TinkersNewlife::onRegisterEntityAttributes);
 

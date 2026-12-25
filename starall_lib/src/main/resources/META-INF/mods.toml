@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="starall_lib"
+version="${libraryVersion}"
+displayName="Starall Lib"
+authors="mofengbaizhi"
+description="Shared Forge APIs for registries, combat, player data and transient state."
+
+[[dependencies.starall_lib]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.starall_lib]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"

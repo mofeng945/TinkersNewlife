@@ -13,4 +13,4 @@ plugins {
 }
 
 rootProject.name = 'tinkersnewlife'
-include 'optimization'
+include 'optimization', 'starall_lib'

@@ -3,12 +3,8 @@ package com.mofengbaizhi.tinkersnewlife.util;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 
@@ -36,53 +32,45 @@ public final class SafeRegistry {
     /** 物品；不存在返回 null（而不是 {@code Items.AIR}） */
     @Nullable
     public static Item item(@Nullable ResourceLocation id) {
-        if (id == null) return null;
-        Item item = ForgeRegistries.ITEMS.containsKey(id) ? ForgeRegistries.ITEMS.getValue(id) : null;
-        return item == null || item == Items.AIR ? null : item;
+        return com.mofengbaizhi.starall_lib.api.SafeRegistry.item(id);
     }
 
     @Nullable
     public static Item item(String namespace, String path) {
-        return item(ResourceLocation.tryParse(namespace + ":" + path));
+        return com.mofengbaizhi.starall_lib.api.SafeRegistry.item(namespace, path);
     }
 
     /** 流体；不存在返回 null（而不是 {@code Fluids.EMPTY}） */
     @Nullable
     public static Fluid fluid(@Nullable ResourceLocation id) {
-        if (id == null) return null;
-        Fluid fluid = ForgeRegistries.FLUIDS.containsKey(id) ? ForgeRegistries.FLUIDS.getValue(id) : null;
-        return fluid == null || fluid == Fluids.EMPTY ? null : fluid;
+        return com.mofengbaizhi.starall_lib.api.SafeRegistry.fluid(id);
     }
 
     @Nullable
     public static Fluid fluid(String namespace, String path) {
-        return fluid(ResourceLocation.tryParse(namespace + ":" + path));
+        return com.mofengbaizhi.starall_lib.api.SafeRegistry.fluid(namespace, path);
     }
 
     /** 方块；不存在返回 null（而不是 {@code Blocks.AIR}） */
     @Nullable
     public static Block block(@Nullable ResourceLocation id) {
-        if (id == null) return null;
-        Block block = ForgeRegistries.BLOCKS.containsKey(id) ? ForgeRegistries.BLOCKS.getValue(id) : null;
-        return block == null || block == Blocks.AIR ? null : block;
+        return com.mofengbaizhi.starall_lib.api.SafeRegistry.block(id);
     }
 
     @Nullable
     public static Block block(String namespace, String path) {
-        return block(ResourceLocation.tryParse(namespace + ":" + path));
+        return com.mofengbaizhi.starall_lib.api.SafeRegistry.block(namespace, path);
     }
 
     /** 实体类型；不存在返回 null */
     @Nullable
     public static EntityType<?> entityType(@Nullable ResourceLocation id) {
-        if (id == null) return null;
-        return ForgeRegistries.ENTITY_TYPES.containsKey(id) ? ForgeRegistries.ENTITY_TYPES.getValue(id) : null;
+        return com.mofengbaizhi.starall_lib.api.SafeRegistry.entityType(id);
     }
 
     /** 音效；不存在返回 null */
     @Nullable
     public static net.minecraft.sounds.SoundEvent sound(@Nullable ResourceLocation id) {
-        if (id == null) return null;
-        return ForgeRegistries.SOUND_EVENTS.containsKey(id) ? ForgeRegistries.SOUND_EVENTS.getValue(id) : null;
+        return com.mofengbaizhi.starall_lib.api.SafeRegistry.sound(id);
     }
 }

@@ -1,0 +1,32 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '6.0.54'
+    id 'maven-publish'
+}
+
+group = 'com.mofengbaizhi'
+version = '1.0.0'
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+    withSourcesJar()
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+minecraft { mappings channel: mapping_channel, version: mapping_version }
+dependencies { minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}" }
+
+processResources {
+    inputs.property 'libraryVersion', project.version
+    filesMatching('META-INF/mods.toml') { expand libraryVersion: project.version }
+}
+jar {
+    manifest { attributes('Automatic-Module-Name': 'com.mofengbaizhi.starall_lib') }
+    finalizedBy 'reobfJar'
+}
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifact(jar) { builtBy { project.tasks.getByName('reobfJar') } }
+            artifact sourcesJar
+        }
+    }
+    repositories { maven { url = rootProject.layout.projectDirectory.dir('mcmodsrepo') } }
+}

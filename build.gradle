@@ -5,6 +5,12 @@ plugins {
     id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
+evaluationDependsOn(':starall_lib')
+def starall = project(':starall_lib')
+def librarySources = starall.sourceSets.main
+def libraryJar = starall.tasks.named('jar', Jar)
+def libraryRange = '[1.0.0,2.0.0)'
+
 version = mod_version
 group = mod_group_id
 base { archivesName = mod_id }
@@ -22,7 +28,10 @@ minecraft {
             property 'forge.logging.console.level', 'debug'
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', layout.buildDirectory.file('createSrgToMcp/output.srg').get().asFile.path
-            mods { "${mod_id}" { source sourceSets.main } }
+            mods {
+                "${mod_id}" { source sourceSets.main }
+                starall_lib { source librarySources }
+            }
         }
         client { property 'forge.enabledGameTestNamespaces', mod_id }
         server {
@@ -39,9 +48,29 @@ minecraft {
 
 sourceSets.main.resources.srcDir 'src/generated/resources'
 apply from: file('gradle/forge-dependencies.gradle')
+// Development uses mapped classes. Only the release archive contains the reobfuscated nested mod.
+dependencies { implementation files(librarySources.output) }
+
+def nestedMetadata = layout.buildDirectory.file('generated/starall/metadata.json')
+def metadataJson = groovy.json.JsonOutput.toJson([jars: [[
+    identifier: [group: starall.group, artifact: starall.name],
+    version: [range: libraryRange, artifactVersion: starall.version],
+    path: 'META-INF/jarjar/' + libraryJar.get().archiveFileName.get(),
+    isObfuscated: true
+]]])
+def generateMetadata = tasks.register('starallMetadata') {
+    inputs.property 'json', metadataJson
+    outputs.file nestedMetadata
+    doLast {
+        def output = nestedMetadata.get().asFile
+        output.parentFile.mkdirs()
+        output.setText(metadataJson, 'UTF-8')
+    }
+}
 
 tasks.named('processResources', ProcessResources).configure {
     def metadata = [
+        starall_range: libraryRange,
         minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
         forge_version: forge_version, forge_version_range: forge_version_range,
         loader_version_range: loader_version_range,
@@ -53,12 +82,41 @@ tasks.named('processResources', ProcessResources).configure {
 }
 
 tasks.named('jar', Jar).configure {
+    dependsOn ':starall_lib:reobfJar', generateMetadata
+    into('META-INF/jarjar') {
+        from libraryJar.flatMap { it.archiveFile }
+        from nestedMetadata
+    }
     exclude '.cache/**'
     manifest { attributes('MixinConfigs': 'tinkersnewlife.mixins.json') }
     finalizedBy 'reobfJar'
 }
 
-// Existing tools can still request the release JAR without assembling subproject JARs.
+// Catch packaging regressions before the single-file distribution reaches an instance.
+def verifyStarall = tasks.register('verifyStarall') {
+    group = 'verification'
+    dependsOn 'reobfJar'
+    def release = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    def standalone = libraryJar.flatMap { it.archiveFile }
+    inputs.files release, standalone
+    doLast {
+        def libFile = standalone.get().asFile
+        new java.util.zip.ZipFile(release.get().asFile).withCloseable { archive ->
+            def metadata = archive.getEntry('META-INF/jarjar/metadata.json')
+            if (!metadata) throw new GradleException('Missing JarJar metadata')
+            def record = new groovy.json.JsonSlurper().parse(archive.getInputStream(metadata)).jars.find {
+                it.identifier.artifact == 'starall_lib'
+            }
+            def nested = record ? archive.getEntry(record.path) : null
+            if (!nested || !Arrays.equals(archive.getInputStream(nested).bytes, libFile.bytes)) {
+                throw new GradleException('Embedded Starall Lib differs from the standalone release')
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn verifyStarall }
+
+// The release JAR includes Starall Lib and does not require NL Optimizer.
 tasks.register('singleJar') {
     group = 'build'
     description = 'Build the single reobfuscated Forge mod JAR.'

@@ -51,6 +51,13 @@ authors="mofengbaizhi" #optional
 description='''一个匠魂附属，适用于Newlifestyle整合包''' #mandatory
 # A dependency - use the . to indicate dependency for a specific modid. Dependencies are optional.
 [[dependencies.tinkersnewlife]]
+    modId="starall_lib"
+    mandatory=true
+    versionRange="${starall_range}"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.tinkersnewlife]]
     modId="forge"
     mandatory=true
     versionRange="[47,)"

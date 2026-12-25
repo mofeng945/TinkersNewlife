@@ -1,9 +1,9 @@
 package com.mofengbaizhi.tinkersnewlife.content.unlock;
 
+import com.mofengbaizhi.starall_lib.api.PlayerData;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -62,30 +62,24 @@ public final class FlyingSwordUnlock {
     }
 
     private static boolean has(Player player, Manual manual) {
-        return player != null && player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getBoolean(manual.key);
+        return player != null && PlayerData.read(player).getBoolean(manual.key);
     }
 
     public static boolean unlock(ServerPlayer player) { return unlock(player, Manual.FLYING_SWORD); }
 
     public static boolean unlock(ServerPlayer player, Manual manual) {
         if (has(player, manual)) return false;
-        data(player).putBoolean(manual.key, true);
+        PlayerData.getOrCreate(player).putBoolean(manual.key, true);
         sync(player);
         return true;
     }
 
     public static boolean claimChestPage(ServerPlayer player, Manual manual) {
         if (player instanceof FakePlayer || player.isSpectator() || manual == Manual.DRAGON_STAFF) return false;
-        CompoundTag data = data(player);
+        CompoundTag data = PlayerData.getOrCreate(player);
         if (data.getBoolean(manual.rewardKey())) return false;
         data.putBoolean(manual.rewardKey(), true);
         return true;
-    }
-
-    private static CompoundTag data(Player player) {
-        CompoundTag data = player.getPersistentData();
-        if (!data.contains(Player.PERSISTED_NBT_TAG, Tag.TAG_COMPOUND)) data.put(Player.PERSISTED_NBT_TAG, new CompoundTag());
-        return data.getCompound(Player.PERSISTED_NBT_TAG);
     }
 
     private static void sync(ServerPlayer player) {
@@ -108,10 +102,10 @@ public final class FlyingSwordUnlock {
 
     @SubscribeEvent public static void clonePlayer(PlayerEvent.Clone event) {
         if (!(event.getEntity() instanceof ServerPlayer)) return;
-        CompoundTag original = event.getOriginal().getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag original = PlayerData.read(event.getOriginal());
         for (Manual manual : Manual.values()) {
-            if (original.getBoolean(manual.key)) data(event.getEntity()).putBoolean(manual.key, true);
-            if (original.getBoolean(manual.rewardKey())) data(event.getEntity()).putBoolean(manual.rewardKey(), true);
+            if (original.getBoolean(manual.key)) PlayerData.getOrCreate(event.getEntity()).putBoolean(manual.key, true);
+            if (original.getBoolean(manual.rewardKey())) PlayerData.getOrCreate(event.getEntity()).putBoolean(manual.rewardKey(), true);
         }
     }
 
@@ -129,7 +123,7 @@ public final class FlyingSwordUnlock {
         private static void apply(int bits) {
             var player = net.minecraft.client.Minecraft.getInstance().player;
             if (player == null) return;
-            for (Manual manual : Manual.values()) data(player).putBoolean(manual.key, (bits & (1 << manual.ordinal())) != 0);
+            for (Manual manual : Manual.values()) PlayerData.getOrCreate(player).putBoolean(manual.key, (bits & (1 << manual.ordinal())) != 0);
         }
     }
 }

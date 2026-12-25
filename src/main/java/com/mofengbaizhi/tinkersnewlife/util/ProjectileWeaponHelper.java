@@ -1,13 +1,10 @@
 package com.mofengbaizhi.tinkersnewlife.util;
 
-import net.minecraft.nbt.CompoundTag;
+import com.mofengbaizhi.starall_lib.api.ProjectileWeapons;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
-
-import java.lang.reflect.Method;
 
 /**
  * 弹射物武器获取工具类
@@ -40,52 +37,7 @@ public final class ProjectileWeaponHelper {
      * @return 对应的武器物品栈，若无法获取则返回 {@link ItemStack#EMPTY}
      */
     public static ItemStack getProjectileWeapon(Projectile projectile, Player shooter) {
-        // 0. 优先：箭矢上绑定的发射弓（发射瞬间写入，玩家切换武器后依然有效）
-        if (projectile instanceof AbstractArrow arrow) {
-            CompoundTag tag = arrow.getPersistentData();
-            if (tag.contains(KEY_FIRING_BOW)) {
-                ItemStack bow = ItemStack.of(tag.getCompound(KEY_FIRING_BOW));
-                if (!bow.isEmpty()) {
-                    return bow;
-                }
-            }
-        }
-
-        // 1. 尝试从弹射物本身获取物品 —— 仅当返回的是匠魂工具（标枪等）时采用
-        //    （原版箭矢 getPickupItem 返回箭矢本身，不是匠魂工具，必须跳过）
-        try {
-            Method method = projectile.getClass().getMethod("getPickupItem");
-            ItemStack stack = (ItemStack) method.invoke(projectile);
-            if (isModifiableTool(stack)) {
-                return stack;
-            }
-        } catch (Exception ignored) {}
-
-        try {
-            Method method = projectile.getClass().getMethod("getItem");
-            ItemStack stack = (ItemStack) method.invoke(projectile);
-            if (isModifiableTool(stack)) {
-                return stack;
-            }
-        } catch (Exception ignored) {}
-
-        // 2. 回退到玩家主手（弓/弩）
-        ItemStack mainHand = shooter.getMainHandItem();
-        if (!mainHand.isEmpty()) {
-            return mainHand;
-        }
-
-        // 3. 若主手为空，尝试副手
-        ItemStack offHand = shooter.getOffhandItem();
-        if (!offHand.isEmpty()) {
-            return offHand;
-        }
-
-        return ItemStack.EMPTY;
-    }
-
-    /** 物品是否为匠魂可修改工具（IModifiable） */
-    private static boolean isModifiableTool(ItemStack stack) {
-        return !stack.isEmpty() && stack.getItem() instanceof IModifiable;
+        return ProjectileWeapons.resolve(projectile, shooter, KEY_FIRING_BOW,
+                stack -> stack.getItem() instanceof IModifiable);
     }
 }

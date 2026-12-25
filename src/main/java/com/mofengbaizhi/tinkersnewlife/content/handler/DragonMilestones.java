@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
+import com.mofengbaizhi.starall_lib.api.PlayerData;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem;
 import com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader;
@@ -44,11 +45,9 @@ public final class DragonMilestones {
     }
 
     private static CompoundTag state(Player player) {
-        var root = player.getPersistentData();
-        var persistent = root.getCompound(Player.PERSISTED_NBT_TAG);
+        var persistent = PlayerData.getOrCreate(player);
         var state = persistent.getCompound(STATE);
         persistent.put(STATE, state);
-        root.put(Player.PERSISTED_NBT_TAG, persistent);
         return state;
     }
 
@@ -110,7 +109,7 @@ public final class DragonMilestones {
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
                 || player.tickCount % 20 != 0 || !valid(player)) return;
-        var data = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(STATE);
+        var data = PlayerData.read(player).getCompound(STATE);
         if (data.getInt(PENDING) != 0) settle(player, data);
         boolean checkWar = needsCheck(player, data, Goal.WAR);
         boolean checkRoster = needsCheck(player, data, Goal.RECORDED) || needsCheck(player, data, Goal.MASTER);

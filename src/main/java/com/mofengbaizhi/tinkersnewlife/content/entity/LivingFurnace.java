@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
+import com.mofengbaizhi.starall_lib.api.PlayerData;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import com.mofengbaizhi.tinkersnewlife.content.menu.LivingFurnaceMenu;
@@ -227,18 +228,11 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         return slot;
     }
 
-    private static CompoundTag ownerData(ServerPlayer owner) {
-        CompoundTag data = owner.getPersistentData();
-        CompoundTag persisted = data.getCompound(Player.PERSISTED_NBT_TAG);
-        data.put(Player.PERSISTED_NBT_TAG, persisted);
-        return persisted;
-    }
-
     @SubscribeEvent
     public static void recoverFollow(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer owner)
                 || owner.tickCount % 20 != 0 || !owner.isAlive()) return;
-        var data = owner.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        var data = PlayerData.read(owner);
         var active = data.getCompound(ACTIVE);
         ServerLevel world = owner.serverLevel();
         if (!active.hasUUID("Id") || !world.dimension().location().toString().equals(active.getString("Dimension"))) return;
@@ -252,7 +246,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     }
 
     private void remember(ServerPlayer owner) {
-        CompoundTag data = ownerData(owner);
+        CompoundTag data = PlayerData.getOrCreate(owner);
         CompoundTag active = data.getCompound(ACTIVE);
         active.putUUID("Id", getUUID());
         active.putString("Dimension", level().dimension().location().toString());
@@ -263,11 +257,11 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     public enum ToggleResult { FAILED, SUMMONED, RECALLED }
 
     public static boolean hasActiveSummon(ServerPlayer owner) {
-        return ownerData(owner).getCompound(ACTIVE).hasUUID("Id");
+        return PlayerData.getOrCreate(owner).getCompound(ACTIVE).hasUUID("Id");
     }
 
     public static ToggleResult toggle(ServerPlayer owner, int level, double spellPower, BlockPos target) {
-        CompoundTag data = ownerData(owner);
+        CompoundTag data = PlayerData.getOrCreate(owner);
         CompoundTag active = data.getCompound(ACTIVE);
         if (active.hasUUID("Id")) {
             for (ServerLevel world : owner.server.getAllLevels()) {
@@ -476,7 +470,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
         if (level() instanceof ServerLevel world && ownerId() != null) {
             ServerPlayer owner = world.getServer().getPlayerList().getPlayer(ownerId());
             if (owner != null) {
-                CompoundTag data = ownerData(owner);
+                CompoundTag data = PlayerData.getOrCreate(owner);
                 CompoundTag active = data.getCompound(ACTIVE);
                 if (active.hasUUID("Id") && getUUID().equals(active.getUUID("Id"))) {
                     data.remove(ACTIVE);
