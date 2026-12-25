@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.modifier.events;
 
+import com.mofengbaizhi.starall_lib.api.attribute.TransientAttributes;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.ColdBloodedModifier;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.EndlessColdWindModifier;
@@ -13,8 +14,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
@@ -137,14 +136,7 @@ public final class FormlessIceHandler {
         if (player.tickCount % 10 != 0) return;
         Attribute icePower = IronSpellsSpellAccess.iceSpellPower();
         if (icePower == null) return;
-        AttributeInstance inst = player.getAttribute(icePower);
-        if (inst == null) return;
-        // 先撤旧修饰符，再按当前手持状态决定是否加上（脱手立即失效）
-        inst.removeModifier(ICE_POWER_MODIFIER);
-        if (EndlessColdWindModifier.heldBy(player)) {
-            inst.addTransientModifier(new AttributeModifier(ICE_POWER_MODIFIER,
-                    "endless_cold_wind_ice_power", EndlessColdWindModifier.ICE_POWER_BONUS,
-                    AttributeModifier.Operation.ADDITION));
-        }
+        TransientAttributes.bonus(player, icePower, ICE_POWER_MODIFIER, "endless_cold_wind_ice_power",
+                EndlessColdWindModifier.heldBy(player) ? EndlessColdWindModifier.ICE_POWER_BONUS : 0);
     }
 }

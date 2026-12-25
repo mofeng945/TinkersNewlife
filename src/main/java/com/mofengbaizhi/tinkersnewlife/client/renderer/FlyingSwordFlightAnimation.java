@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
+import com.mofengbaizhi.starall_lib.api.animation.AnimationSessions;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.handler.FlyingSwordFlightInput;
 import com.mofengbaizhi.tinkersnewlife.content.handler.FlyingSwordCuriosHandler;
@@ -22,35 +23,25 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 /** Shared back/orbit/mount path and player pose driven by the server's flight state. */
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class FlyingSwordFlightAnimation {
     public record Frame(Vec3 offset, float pitch, float bank, float stance) {}
-    private record Flight(Stage stage, long startedAt) {}
-    private static final Map<UUID, Flight> FLIGHTS = new HashMap<>();
-    private static ClientLevel world;
+    private static final AnimationSessions<ClientLevel, UUID, Stage> FLIGHTS =
+            new AnimationSessions<>(FlyingSwordFlightInput::reset);
 
     private FlyingSwordFlightAnimation() {}
 
     private static void checkWorld() {
-        var level = Minecraft.getInstance().level;
-        if (world != level) {
-            FLIGHTS.clear();
-            FlyingSwordFlightInput.reset();
-            world = level;
-        }
+        FLIGHTS.bind(Minecraft.getInstance().level);
     }
 
     public static void update(UUID playerId, Stage stage, long startedAt) {
         checkWorld();
-        if (world == null) return;
-        var previous = FLIGHTS.get(playerId);
-        if (stage == Stage.IDLE) FLIGHTS.remove(playerId);
-        else FLIGHTS.put(playerId, new Flight(stage, startedAt));
+        if (FLIGHTS.world() == null) return;
+        var previous = stage == Stage.IDLE ? FLIGHTS.remove(playerId) : FLIGHTS.start(playerId, stage, startedAt);
         var player = Minecraft.getInstance().player;
         if (stage == Stage.IDLE && player != null && player.getUUID().equals(playerId)) {
             FlyingSwordFlightInput.stopped(player);
@@ -65,18 +56,18 @@ public final class FlyingSwordFlightAnimation {
     /** Keeps vanilla's immediate flight toggle and starts the synchronized visual sequence. */
     public static void changeFlight(LocalPlayer player) {
         checkWorld();
-        if (world == null) return;
+        if (FLIGHTS.world() == null) return;
         if (!player.getAbilities().flying) {
-            if (FLIGHTS.containsKey(player.getUUID())) {
+            if (FLIGHTS.contains(player.getUUID())) {
                 update(player.getUUID(), Stage.IDLE, 0);
                 TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(false));
             }
-        } else if (FlyingSwordFlight.canRide(player) && !FLIGHTS.containsKey(player.getUUID())) {
+        } else if (FlyingSwordFlight.canRide(player) && !FLIGHTS.contains(player.getUUID())) {
             if (!FlyingSwordCuriosHandler.usesCreativeFlight(player)) {
                 player.getAbilities().flying = false;
                 return;
             }
-            update(player.getUUID(), Stage.LAUNCHING, world.getGameTime());
+            update(player.getUUID(), Stage.LAUNCHING, FLIGHTS.world().getGameTime());
             TinkersNewlife.CHANNEL.sendToServer(new FlyingSwordFlightPackets.Request(true));
         }
     }
@@ -86,11 +77,11 @@ public final class FlyingSwordFlightAnimation {
         double time = player.level().getGameTime() + partial;
         var flight = FLIGHTS.get(player.getUUID());
         if (flight == null || !FlyingSwordFlight.canRide(player)) return idle(time);
-        double elapsed = time - flight.startedAt;
-        if (flight.stage == Stage.RIDING) return riding(player, partial);
+        double elapsed = time - flight.startedAt();
+        if (flight.stage() == Stage.RIDING) return riding(player, partial);
         float progress = (float) (elapsed / FlyingSwordFlight.LAUNCH_TICKS);
         var frame = launch(progress);
-        double hover = Math.sin(flight.startedAt * .12) * .10 * (1 - smooth(progress / .72f));
+        double hover = Math.sin(flight.startedAt() * .12) * .10 * (1 - smooth(progress / .72f));
         return new Frame(frame.offset.add(0, hover, 0),
                 frame.pitch + player.getViewXRot(partial) * frame.stance, frame.bank, frame.stance);
     }
@@ -104,8 +95,8 @@ public final class FlyingSwordFlightAnimation {
         checkWorld();
         var flight = FLIGHTS.get(player.getUUID());
         if (flight == null || !FlyingSwordFlight.canRide(player)) return 1;
-        if (flight.stage == Stage.RIDING) return 1.25f;
-        float progress = (float) ((player.level().getGameTime() + partial - flight.startedAt)
+        if (flight.stage() == Stage.RIDING) return 1.25f;
+        float progress = (float) ((player.level().getGameTime() + partial - flight.startedAt())
                 / FlyingSwordFlight.LAUNCH_TICKS);
         return 1 + .25f * smooth((progress - .72f) / .18f);
     }
@@ -147,7 +138,7 @@ public final class FlyingSwordFlightAnimation {
 
     public static boolean hasFlightSession(Player player) {
         checkWorld();
-        return FLIGHTS.containsKey(player.getUUID());
+        return FLIGHTS.contains(player.getUUID());
     }
 
     public static boolean isFlying(Player player) {
@@ -162,7 +153,7 @@ public final class FlyingSwordFlightAnimation {
     public static float swordYaw(Player player, float partial) {
         checkWorld();
         float bodyYaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
-        if (!FLIGHTS.containsKey(player.getUUID()) || !FlyingSwordFlight.canRide(player)) return bodyYaw;
+        if (!FLIGHTS.contains(player.getUUID()) || !FlyingSwordFlight.canRide(player)) return bodyYaw;
         return Mth.rotLerp(partial, player.yHeadRotO, player.yHeadRot);
     }
 
@@ -225,27 +216,23 @@ public final class FlyingSwordFlightAnimation {
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         checkWorld();
-        if (world == null) return;
-        FLIGHTS.keySet().removeIf(id -> {
-            var player = world.getPlayerByUUID(id);
+        if (FLIGHTS.world() == null) return;
+        FLIGHTS.prune(id -> {
+            var player = FLIGHTS.world().getPlayerByUUID(id);
             return player != null && !player.isAlive();
         });
     }
 
     @SubscribeEvent
     public static void leave(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
-        if (event.getLevel() == world && event.getEntity() instanceof Player player) {
+        if (event.getLevel() == FLIGHTS.world() && event.getEntity() instanceof Player player) {
             FLIGHTS.remove(player.getUUID());
         }
     }
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() == world) {
-            FLIGHTS.clear();
-            FlyingSwordFlightInput.reset();
-            world = null;
-        }
+        if (event.getLevel() == FLIGHTS.world()) FLIGHTS.bind(null);
     }
 
     private static float smooth(float value) {

@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
+import com.mofengbaizhi.starall_lib.api.entity.Targeting;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.entity.PuppetUtil;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,12 +22,10 @@ public final class FlyingSwordTargets {
     private FlyingSwordTargets() {}
 
     public static boolean canAttack(Player owner, LivingEntity target) {
-        return target != owner && target.isAlive() && target.isAttackable()
-                && !owner.isAlliedTo(target)
+        return Targeting.enemy(owner, target) && target.isAttackable()
                 && !(owner instanceof net.minecraft.server.level.ServerPlayer serverPlayer
                     && PuppetUtil.isAllyOf(target, serverPlayer))
-                && !(target instanceof TamableAnimal pet && owner.getUUID().equals(pet.getOwnerUUID()))
-                && (!(target instanceof Player other) || owner.canHarmPlayer(other));
+                && !(target instanceof TamableAnimal pet && owner.getUUID().equals(pet.getOwnerUUID()));
     }
 
     public static boolean canPursue(Player owner, LivingEntity target) {

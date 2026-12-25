@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks;
 
+import com.mofengbaizhi.starall_lib.api.entity.Targeting;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
@@ -15,9 +16,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -54,10 +53,7 @@ public final class SlimeContraptionSpell extends LearnableArtificeSpell {
     @Override public CastType getCastType() { return CastType.LONG; }
 
     private static BlockPos target(ServerPlayer player) {
-        var eye = player.getEyePosition();
-        var hit = player.level().clip(new ClipContext(eye, eye.add(player.getLookAngle().scale(12)),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        return hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null;
+        return Targeting.block(player, 12);
     }
 
     @Override public boolean checkPreCastConditions(Level level, int rank, LivingEntity caster, MagicData data) {
@@ -104,25 +100,8 @@ public final class SlimeContraptionSpell extends LearnableArtificeSpell {
         @Override public void reset() {}
     }
 
-    @Override public SpellRarity getRarity(int level) {
-        return switch (level) {
-            case 1 -> SpellRarity.COMMON;
-            case 2 -> SpellRarity.UNCOMMON;
-            case 3 -> SpellRarity.RARE;
-            case 4 -> SpellRarity.EPIC;
-            default -> SpellRarity.LEGENDARY;
-        };
-    }
-
-    @Override public int getMinLevelForRarity(SpellRarity rarity) {
-        return switch (rarity) {
-            case COMMON -> 1;
-            case UNCOMMON -> 2;
-            case RARE -> 3;
-            case EPIC -> 4;
-            case LEGENDARY -> 5;
-        };
-    }
+    @Override public SpellRarity getRarity(int rank) { return rank <= 0 ? SpellRarity.LEGENDARY : STANDARD_INKS.at(rank); }
+    @Override public int getMinLevelForRarity(SpellRarity rarity) { return STANDARD_INKS.firstRank(rarity); }
 
     Stats stats(int level, LivingEntity caster) {
         Stats base = LEVELS.get(Math.max(1, Math.min(level, LEVELS.size())) - 1);

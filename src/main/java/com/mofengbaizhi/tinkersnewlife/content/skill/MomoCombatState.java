@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.skill;
 
+import com.mofengbaizhi.starall_lib.api.boss.BossEncounter;
 import com.mofengbaizhi.tinkersnewlife.content.entity.KtuluMomo;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -14,6 +15,7 @@ public final class MomoCombatState {
     public static final float RARE_BOW_CHANCE = 0.1F;
     public static final int STAGGER_TICKS = 30;
     public static final double ORBIT_RADIUS = 8;
+    public static final BossEncounter ENCOUNTER = new BossEncounter(64, 20, .75F, .5F);
     private int phase = 1;
     private int dodgeAfter;
     private java.util.UUID rangedTarget;
@@ -44,13 +46,10 @@ public final class MomoCombatState {
 
     public void tick(KtuluMomo momo) {
         float ratio = momo.tnl$authority() / Math.max(1F, momo.getMaxHealth());
-        int desired = ratio <= 0.5F ? 3 : ratio <= 0.75F ? 2 : 1;
-        if (desired > phase) {
-            // A large hit cannot skip the mandatory first domain entry.
-            if (phase == 1) entryDomainPending = true;
-            if (desired == 3) flightEntryPending = true;
-            phase = desired;
-        }
+        phase = ENCOUNTER.advance(phase, ratio, stage -> {
+            if (stage == 2) entryDomainPending = true;
+            if (stage == 3) flightEntryPending = true;
+        });
         var attack = momo.getAttribute(Attributes.ATTACK_DAMAGE);
         double damage = phase == 1 ? 10 : phase == 2 ? 15 : 35;
         if (attack != null && attack.getBaseValue() != damage) attack.setBaseValue(damage);
@@ -66,7 +65,7 @@ public final class MomoCombatState {
         tag.putBoolean("TNLCombatFlightEntry", flightEntryPending);
     }
     public void load(CompoundTag tag) {
-        phase = Math.max(1, Math.min(3, tag.getInt("TNLCombatPhase")));
+        phase = ENCOUNTER.restore(tag.getInt("TNLCombatPhase"));
         entryDomainPending = tag.getBoolean("TNLCombatEntryDomain");
         flightEntryPending = tag.getBoolean("TNLCombatFlightEntry");
         flightEntryRunning = false;

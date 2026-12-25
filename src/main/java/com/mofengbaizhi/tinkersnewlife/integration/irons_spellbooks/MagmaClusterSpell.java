@@ -35,8 +35,6 @@ public final class MagmaClusterSpell extends LearnableArtificeSpell {
     public static final int MAX_SCROLL_LEVEL = 8;
     private static final DefaultConfig CONFIG = new DefaultConfig().setSchoolResource(ArtificeSchool.ID)
             .setMinRarity(SpellRarity.COMMON).setMaxLevel(12).setCooldownSeconds(10).setAllowCrafting(true).build();
-    private static final SpellRarity[] INKS = {SpellRarity.COMMON, SpellRarity.UNCOMMON, SpellRarity.RARE,
-            SpellRarity.EPIC, SpellRarity.LEGENDARY};
     private static final int[] RADII = {3, 4, 5, 6, 8};
     private static final int RECAST_TICKS = 20 * 30;
     private static final Map<ServerPlayer, Volley> VOLLEYS = new WeakHashMap<>();
@@ -46,13 +44,8 @@ public final class MagmaClusterSpell extends LearnableArtificeSpell {
     @Override public DefaultConfig getDefaultConfig() { return CONFIG; }
     @Override public CastType getCastType() { return CastType.INSTANT; }
     @Override public int getRecastCount(int rank, LivingEntity caster) { return 1; }
-    @Override public SpellRarity getRarity(int rank) { return INKS[Math.max(0, Math.min(4, rank - 1))]; }
-    @Override public int getMinLevelForRarity(SpellRarity rarity) { return getRarityIndex(rarity) + 1; }
-
-    private static int getRarityIndex(SpellRarity rarity) {
-        for (int i = 0; i < INKS.length; i++) if (INKS[i] == rarity) return i;
-        return 0;
-    }
+    @Override public SpellRarity getRarity(int rank) { return STANDARD_INKS.at(rank); }
+    @Override public int getMinLevelForRarity(SpellRarity rarity) { return STANDARD_INKS.firstRank(rarity); }
 
     private Stats stats(int rank, LivingEntity caster) {
         int level = Math.max(1, Math.min(12, rank));

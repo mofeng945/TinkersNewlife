@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.modifier.events;
 
+import com.mofengbaizhi.starall_lib.api.attribute.TransientAttributes;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.AllSpellsUnityModifier;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.ArcaneDominationModifier;
@@ -7,8 +8,6 @@ import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsSp
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -138,13 +137,6 @@ public final class MagicGoldHandler {
     /** 维持一个 transient 属性修饰符（value <= 0 表示移除） */
     private static void applyAttribute(LivingEntity entity, String field, UUID id, String name, double value) {
         Attribute attr = IronSpellsSpellAccess.attribute(field);
-        if (attr == null) return;
-        AttributeInstance instance = entity.getAttribute(attr);
-        if (instance == null) return;
-        instance.removeModifier(id);
-        if (value > 0.0D) {
-            instance.addTransientModifier(new AttributeModifier(id, name, value,
-                    AttributeModifier.Operation.ADDITION));
-        }
+        TransientAttributes.bonus(entity, attr, id, name, value);
     }
 }

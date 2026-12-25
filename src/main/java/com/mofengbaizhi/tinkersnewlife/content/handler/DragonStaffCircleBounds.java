@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
+import com.mofengbaizhi.starall_lib.api.entity.EntityFootprint;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,13 +30,12 @@ final class DragonStaffCircleBounds {
 
     /** Fit the entire footprint inside the outer ring at the start of the animation. */
     static float radius(Entity dragon) {
-        double reach = footprint(dragon.getBoundingBox(), dragon.getX(), dragon.getZ());
-        var parts = dragon.getParts();
-        if (parts != null) {
-            for (var part : parts) {
-                if (part != null) reach = Math.max(reach, footprint(part.getBoundingBox(), dragon.getX(), dragon.getZ()));
-            }
-        }
+        double reach = EntityFootprint.radius(dragon, DragonStaffCircleBounds::extraReach);
+        return (float) ((reach + Math.max(.3, reach * .06)) / (OUTER_RING_INNER_EDGE * INITIAL_SCALE));
+    }
+
+    private static double extraReach(Entity dragon) {
+        double reach = 0;
         for (Field field : ICE_AND_FIRE_PARTS.get(dragon.getClass())) {
             try {
                 if (!(field.get(dragon) instanceof Entity part)) continue;
@@ -52,11 +52,6 @@ final class DragonStaffCircleBounds {
                 // A fork without these fields still uses its body and Forge part bounds.
             }
         }
-        return (float) ((reach + Math.max(.3, reach * .06)) / (OUTER_RING_INNER_EDGE * INITIAL_SCALE));
-    }
-
-    private static double footprint(AABB bounds, double x, double z) {
-        return Math.hypot(Math.max(Math.abs(bounds.minX - x), Math.abs(bounds.maxX - x)),
-                Math.max(Math.abs(bounds.minZ - z), Math.abs(bounds.maxZ - z)));
+        return reach;
     }
 }

@@ -1,9 +1,9 @@
 package com.mofengbaizhi.tinkersnewlife.client.handler;
 
+import com.mofengbaizhi.starall_lib.api.client.CinematicCamera;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.entity.KtuluMomo;
 import com.mofengbaizhi.tinkersnewlife.network.PacketStarwellIntro;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
@@ -12,8 +12,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
@@ -27,7 +25,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class StarwellIntro {
@@ -47,11 +44,6 @@ public final class StarwellIntro {
     private static Scene scene;
 
     private StarwellIntro() {}
-
-    private static class CameraAccess {
-        static final java.lang.reflect.Method POSITION = ObfuscationReflectionHelper.findMethod(
-                Camera.class, "m_90584_", double.class, double.class, double.class);
-    }
 
     private static final class Scene {
         final ClientLevel level;
@@ -130,59 +122,41 @@ public final class StarwellIntro {
         Vec3 target;
         if (age < PacketStarwellIntro.REVEAL) {
             target = s.altar.add(0, 1.1, 0);
-            eye = orbit(target, Math.toRadians(-145 + 116 * ease((age - BARS_IN) / (PacketStarwellIntro.REVEAL - BARS_IN))), 14, 6.1);
-            double blend = ease(age / BARS_IN);
+            eye = CinematicCamera.orbit(target, Math.toRadians(-145 + 116 * CinematicCamera.ease((age - BARS_IN) / (PacketStarwellIntro.REVEAL - BARS_IN))), 14, 6.1);
+            double blend = CinematicCamera.ease(age / BARS_IN);
             eye = s.openingEye.lerp(eye, blend);
             target = s.openingTarget.lerp(target, blend);
         } else if (age < SIDE) {
             target = center.add(0, height * .69, 0);
-            eye = orbit(target, facing + Math.toRadians(174 - 30 * ease((age - PacketStarwellIntro.REVEAL) / (SIDE - PacketStarwellIntro.REVEAL))), 3.7, .42);
+            eye = CinematicCamera.orbit(target, facing + Math.toRadians(174 - 30 * CinematicCamera.ease((age - PacketStarwellIntro.REVEAL) / (SIDE - PacketStarwellIntro.REVEAL))), 3.7, .42);
         } else if (age < FACE) {
             boolean right = age < LEFT_SIDE;
             double progress = right ? (age - SIDE) / (LEFT_SIDE - SIDE) : (age - LEFT_SIDE) / (FACE - LEFT_SIDE);
             target = center.add(-Math.cos(facing) * (right ? .26 : -.26), height * .66,
                     -Math.sin(facing) * (right ? .26 : -.26));
-            eye = orbit(target, facing + Math.toRadians((right ? 1 : -1) * (105 - 30 * ease(progress))), 3.45, .18);
+            eye = CinematicCamera.orbit(target, facing + Math.toRadians((right ? 1 : -1) * (105 - 30 * CinematicCamera.ease(progress))), 3.45, .18);
         } else if (age < WIDE) {
             target = center.add(0, height * .84, 0);
-            eye = orbit(target, facing, 2.35 - .28 * ease((age - FACE) / (WIDE - FACE)), .15);
+            eye = CinematicCamera.orbit(target, facing, 2.35 - .28 * CinematicCamera.ease((age - FACE) / (WIDE - FACE)), .15);
         } else {
-            double pull = ease((age - WIDE) / (BARS_OUT - WIDE));
+            double pull = CinematicCamera.ease((age - WIDE) / (BARS_OUT - WIDE));
             target = center.add(0, height * (.84 - .24 * pull), 0);
-            eye = orbit(target, facing + Math.toRadians(16 * pull), 2.07 + 9.8 * pull, .15 + 3.5 * pull);
+            eye = CinematicCamera.orbit(target, facing + Math.toRadians(16 * pull), 2.07 + 9.8 * pull, .15 + 3.5 * pull);
             if (age > BARS_OUT) {
-                double back = ease((age - BARS_OUT) / (PacketStarwellIntro.END - BARS_OUT));
+                double back = CinematicCamera.ease((age - BARS_OUT) / (PacketStarwellIntro.END - BARS_OUT));
                 var player = Minecraft.getInstance().player;
                 Vec3 normalEye = event.getCamera().getPosition();
                 eye = eye.lerp(normalEye, back);
                 target = target.lerp(normalEye.add(player.getViewVector((float) event.getPartialTick()).scale(12)), back);
             }
         }
-        var hit = s.level.clip(new ClipContext(target, eye, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
-                Minecraft.getInstance().player));
-        if (age >= BARS_IN && age < BARS_OUT && hit.getType() == HitResult.Type.BLOCK) {
-            eye = hit.getLocation().lerp(target, .06);
-        }
-        Vec3 look = target.subtract(eye);
         try {
-            CameraAccess.POSITION.invoke(event.getCamera(), eye.x, eye.y, eye.z);
+            CinematicCamera.lookAt(event, Minecraft.getInstance().player, eye, target,
+                    age >= BARS_IN && age < BARS_OUT);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             TinkersNewlife.LOGGER.warn("Unable to position Starwell intro camera", failure);
             scene = null;
-            return;
         }
-        event.setYaw((float) Math.toDegrees(Math.atan2(-look.x, look.z)));
-        event.setPitch((float) -Math.toDegrees(Math.atan2(look.y, look.horizontalDistance())));
-        event.setRoll(0F);
-    }
-
-    private static Vec3 orbit(Vec3 target, double angle, double distance, double rise) {
-        return target.add(-Math.sin(angle) * distance, rise, Math.cos(angle) * distance);
-    }
-
-    private static double ease(double progress) {
-        double t = Mth.clamp(progress, 0, 1);
-        return t * t * (3 - 2 * t);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -190,7 +164,7 @@ public final class StarwellIntro {
         Scene s = current();
         if (s != null) {
             double age = s.age(event.getPartialTick());
-            double weight = ease(age / BARS_IN) * ease((PacketStarwellIntro.END - age) / (PacketStarwellIntro.END - BARS_OUT));
+            double weight = CinematicCamera.envelope(age, BARS_IN, BARS_OUT, PacketStarwellIntro.END);
             event.setFOV(Mth.lerp(weight, event.getFOV(), 53));
         }
     }
@@ -202,8 +176,8 @@ public final class StarwellIntro {
         var window = event.getWindow();
         int width = window.getGuiScaledWidth(), height = window.getGuiScaledHeight();
         double age = s.age(event.getPartialTick());
-        double amount = ease(age / BARS_IN) * ease((PacketStarwellIntro.END - age) / (PacketStarwellIntro.END - BARS_OUT));
-        int bar = (int) Math.round(Math.max(0, (height - width / 2.39) * .5) * amount);
+        double amount = CinematicCamera.envelope(age, BARS_IN, BARS_OUT, PacketStarwellIntro.END);
+        int bar = CinematicCamera.barHeight(width, height, 2.39, amount);
         event.getGuiGraphics().fill(0, 0, width, bar, 0xFF000000);
         event.getGuiGraphics().fill(0, height - bar, width, height, 0xFF000000);
         StarwellIntroEffects.impact(event.getGuiGraphics(), width, height, bar, age);
@@ -256,7 +230,7 @@ public final class StarwellIntro {
     }
 
     static double entryDistance(double age) {
-        return -ENTRY_DISTANCE * (1 - ease((age - PacketStarwellIntro.REVEAL) / (STEP_END - PacketStarwellIntro.REVEAL)));
+        return -ENTRY_DISTANCE * (1 - CinematicCamera.ease((age - PacketStarwellIntro.REVEAL) / (STEP_END - PacketStarwellIntro.REVEAL)));
     }
 
     public static int bossLight(KtuluMomo boss, int packedLight) {
@@ -279,7 +253,7 @@ public final class StarwellIntro {
         for (int i = 0; i < 5 && age < PacketStarwellIntro.REVEAL; i++) {
             double radius = i == 0 ? 0 : 6.5;
             double angle = (i - 1) * Math.PI / 2;
-            double strength = ease((age - 18 - i * 13) / 9) * ease((PacketStarwellIntro.REVEAL - age) / 18);
+            double strength = CinematicCamera.ease((age - 18 - i * 13) / 9) * CinematicCamera.ease((PacketStarwellIntro.REVEAL - age) / 18);
             if (strength <= 0) continue;
             pose.pushPose();
             try {
@@ -299,8 +273,8 @@ public final class StarwellIntro {
 
     public static float ambientGain() {
         Scene s = current();
-        return s == null ? 1F : (float) (1 - .78 * ease(s.age(0) / 4)
-                * ease((PacketStarwellIntro.END - s.age(0)) / 14));
+        return s == null ? 1F : (float) (1 - .78 * CinematicCamera.ease(s.age(0) / 4)
+                * CinematicCamera.ease((PacketStarwellIntro.END - s.age(0)) / 14));
     }
 
     private static final class Undertone extends AbstractTickableSoundInstance {
@@ -323,8 +297,8 @@ public final class StarwellIntro {
                 return;
             }
             double tick = source.age(0);
-            volume = (float) Math.max(.015, .58 * ease(tick / 38)
-                    * ease((PacketStarwellIntro.END - tick) / 26));
+            volume = (float) Math.max(.015, .58 * CinematicCamera.ease(tick / 38)
+                    * CinematicCamera.ease((PacketStarwellIntro.END - tick) / 26));
         }
     }
 }

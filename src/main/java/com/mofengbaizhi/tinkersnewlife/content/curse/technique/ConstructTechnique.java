@@ -1,5 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.curse.technique;
 
+import com.mofengbaizhi.starall_lib.api.recipe.RecipeValuation;
+import com.mofengbaizhi.starall_lib.api.world.LoadedChunkSweep;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.Modifiers;
 import com.mofengbaizhi.tinkersnewlife.content.curse.CursePowerHelper;
@@ -1078,13 +1080,6 @@ public final class ConstructTechnique extends BaseTechnique {
     private static final Map<net.minecraft.world.item.crafting.RecipeManager, ConstructCache> CONSTRUCT_CACHE =
             new java.util.IdentityHashMap<>();
 
-    /** 原料价值递归深度上限（链子长一点，才能把"高级墨水→卷轴"这类价值传下去） */
-    private static final int VALUE_MAX_DEPTH = 3;
-    /** 递归传播时的价值上限（防止 9 个一组的那种配方把价格炸飞） */
-    private static final double INGREDIENT_VALUE_CAP = 80.0;
-    /** 单个原料（标签型可能上百候选）最多取前几个候选估值，避免建表过慢 */
-    private static final int VALUE_MAX_CANDIDATES = 8;
-
     /**
      * 构建"可拟造物品 → 产出它的配方类型集合"。服务端判定与客户端列表<b>共用同一份逻辑</b>，
      * 因此黑名单在两边一致。缓存按（配方管理器 + 配方数量）失效，`/reload` 后自动重建。
@@ -1095,135 +1090,16 @@ public final class ConstructTechnique extends BaseTechnique {
         return cacheFor(manager, access).outputs();
     }
 
-    /**
-     * 一条配方的"成本描述"：产物 + <b>产出数量</b> + 物品原料（每个原料保留候选列表，按候选平均）+ 流体投入。
-     * 预抽一次，之后每轮迭代只做求和，避免反复反射/解包。
-     */
-    private record RecipeCost(Item resultItem, int outputCount, java.util.List<Item[]> ingredients,
-                              java.util.List<FluidAmount> fluidsIn) {}
-
-    /** 不动点迭代轮数（每轮把"上游价值"往上游再传一层；4 轮足够覆盖大多数合成链） */
-    private static final int VALUE_ITERATIONS = 4;
-
-    /** 反射兜底：按类缓存"Ingredient 类型的字段"（用于 getIngredients() 返回空表的配方，见 describeRecipe） */
-    private static final Map<Class<?>, java.util.List<java.lang.reflect.Field>> INGREDIENT_FIELDS =
-            new java.util.HashMap<>();
-
-    /**
-     * 抽出一条配方的成本描述（取不到产物就返回 null）。
-     *
-     * <p>⭐ 两个关键坑：
-     * <ol>
-     *   <li>{@code Recipe#getIngredients()} 是<b>默认空实现</b>，很多配方类型不覆写它——最典型的是
-     *       1.20.1 的 {@code SmithingTransformRecipe}（锻造台升级）：它把 template/base/addition
-     *       存成自己的字段，{@code getIngredients()} 返回空表 → "用神灵金属锭升级出的盔甲"原料价值算成 0，
-     *       造价只剩盔甲自身分（200 咒力），比原材料还便宜。这里补一层反射兜底。</li>
-     *   <li>配方可能有<b>多产物</b>（如神灵金属锭：8 黑暗锭 → <b>9</b> 锭）。
-     *       成本必须除以此数量，否则会把 8 个锭的成本全算到 1 个锭头上（曾导致该锭 1200+ 咒力）。</li>
-     * </ol>
-     */
-    private static RecipeCost describeRecipe(net.minecraft.world.item.crafting.Recipe<?> recipe,
-                                             net.minecraft.core.RegistryAccess access) {
-        try {
-            ItemStack out = recipe.getResultItem(access);
-            if (out.isEmpty() || out.getItem() == Items.AIR) return null;
-            java.util.List<net.minecraft.world.item.crafting.Ingredient> raw = new java.util.ArrayList<>();
-            try {
-                raw.addAll(recipe.getIngredients());
-                if (raw.isEmpty()) raw.addAll(reflectIngredients(recipe));   // 兜底
-            } catch (Throwable ignored) {
-                raw.addAll(reflectIngredients(recipe));
-            }
-            java.util.List<Item[]> ingredients = new java.util.ArrayList<>();
-            for (net.minecraft.world.item.crafting.Ingredient ingredient : raw) {
-                if (ingredient == null || ingredient.isEmpty()) continue;
-                ItemStack[] cands = ingredient.getItems();
-                if (cands == null || cands.length == 0) continue;
-                int limit = Math.min(cands.length, VALUE_MAX_CANDIDATES);
-                Item[] items = new Item[limit];
-                for (int i = 0; i < limit; i++) items[i] = cands[i].getItem();
-                ingredients.add(items);
-            }
-            var fluids = ConstructFluidValues.enabled()
-                    ? ConstructFluidValues.inputsOf(recipe)
-                    : java.util.List.<FluidAmount>of();
-            return new RecipeCost(out.getItem(), Math.max(1, out.getCount()), ingredients, fluids);
-        } catch (Throwable t) {
-            return null;
+    private static final RecipeValuation VALUATION = new RecipeValuation(4, 8, 80) {
+        @Override protected double intrinsicScore(Item item) { return ConstructTechnique.intrinsicScore(item); }
+        @Override protected boolean fluidsEnabled() { return ConstructFluidValues.enabled(); }
+        @Override protected java.util.List<FluidAmount> fluidInputs(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+            return ConstructFluidValues.inputsOf(recipe);
         }
-    }
-
-    /** 一条配方的<b>单位产出</b>成本 = 总投入 ÷ 产出数量（多产物配方必须除，否则单个产物被算成整批的价） */
-    private static double unitCostOf(RecipeCost cost, Map<Item, Double> itemValues, Map<Fluid, Double> fluidValues) {
-        return costOf(cost, itemValues, fluidValues) / Math.max(1, cost.outputCount());
-    }
-
-    /** 反射兜底取原料：类里所有 Ingredient 类型的字段（含 Ingredient[]、List&lt;Ingredient&gt;） */
-    private static java.util.List<net.minecraft.world.item.crafting.Ingredient> reflectIngredients(
-            net.minecraft.world.item.crafting.Recipe<?> recipe) {
-        java.util.List<net.minecraft.world.item.crafting.Ingredient> out = new java.util.ArrayList<>();
-        try {
-            var fields = INGREDIENT_FIELDS.computeIfAbsent(recipe.getClass(), ConstructTechnique::scanIngredientFields);
-            for (var f : fields) {
-                Object v = f.get(recipe);
-                if (v instanceof net.minecraft.world.item.crafting.Ingredient ing) {
-                    out.add(ing);
-                } else if (v instanceof net.minecraft.world.item.crafting.Ingredient[] arr) {
-                    for (var ing : arr) out.add(ing);
-                } else if (v instanceof java.util.Collection<?> col) {
-                    for (Object o : col) {
-                        if (o instanceof net.minecraft.world.item.crafting.Ingredient ing) out.add(ing);
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
+        @Override protected double fluidFloor(Fluid fluid, Map<Item, Double> values) {
+            return ConstructTechnique.fluidFloor(fluid, values);
         }
-        return out;
-    }
-
-    /** 扫描类层次里所有"像原料"的字段（Ingredient / Ingredient[] / List&lt;Ingredient&gt;） */
-    private static java.util.List<java.lang.reflect.Field> scanIngredientFields(Class<?> type) {
-        java.util.List<java.lang.reflect.Field> list = new java.util.ArrayList<>();
-        Class<?> c = type;
-        while (c != null && c != Object.class) {
-            for (var f : c.getDeclaredFields()) {
-                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
-                Class<?> ft = f.getType();
-                boolean ok = net.minecraft.world.item.crafting.Ingredient.class.isAssignableFrom(ft)
-                        || ft == net.minecraft.world.item.crafting.Ingredient[].class
-                        || (java.util.Collection.class.isAssignableFrom(ft)
-                        && f.getGenericType().getTypeName().contains("Ingredient"));
-                if (!ok) continue;
-                try {
-                    f.setAccessible(true);
-                    list.add(f);
-                } catch (Throwable ignored) {
-                }
-            }
-            c = c.getSuperclass();
-        }
-        return list;
-    }
-
-    /** 一条配方的投入总价值 = Σ(物品原料，候选取平均) + Σ(流体投入 mB × 每 mB 价值) */
-    private static double costOf(RecipeCost cost, Map<Item, Double> itemValues, Map<Fluid, Double> fluidValues) {
-        double total = 0;
-        for (Item[] cands : cost.ingredients()) {
-            double sum = 0;
-            for (Item it : cands) {
-                Double v = itemValues.get(it);
-                sum += v != null ? v : intrinsicScore(it);
-            }
-            total += sum / cands.length;
-        }
-        if (!cost.fluidsIn().isEmpty()) {
-            for (var fa : cost.fluidsIn()) {
-                double perMb = fluidValues.getOrDefault(fa.fluid(), 0.0);
-                total += fa.mb() / 1000.0 * perMb;
-            }
-        }
-        return total;
-    }
+    };
 
     /** 流体的"地板价"（每 mB）：桶代理 与 流标签表 取最大，再被单 mB 上限夹住 */
     private static double fluidFloor(Fluid fluid, Map<Item, Double> itemValues) {
@@ -1261,62 +1137,7 @@ public final class ConstructTechnique extends BaseTechnique {
             }
         }
 
-        // 2) 原料价值项 = 该物品**各配方原料价值合计的平均值**（多配方取平均），
-        //    原料价值包含<b>物品原料</b>与<b>流体投入</b>（P3/P4：桶代理 + 标签 + 软依赖反射适配器）。
-        //
-        //    实现方式从"递归"改成**不动点迭代**（Gauss-Seidel 风格）：
-        //      * 递归需要深度上限 + 环检测，而且折损会让多级链（高级墨水那种）价值归零；
-        //      * 迭代则天然处理环（木板↔原木）与物品↔流体的互相引用，单调上升、每轮都被上限夹住。
-        Map<Fluid, java.util.List<RecipeCost>> fluidProducers = new java.util.HashMap<>();
-        Map<Item, java.util.List<RecipeCost>> itemProducers = new java.util.HashMap<>();
-        for (net.minecraft.world.item.crafting.Recipe<?> r : all) {
-            RecipeCost cost = describeRecipe(r, access);
-            if (cost == null) continue;
-            for (FluidAmount fa : cost.fluidsIn()) {
-                fluidProducers.computeIfAbsent(fa.fluid(), k -> new java.util.ArrayList<>()).add(cost);
-            }
-            ItemStack out = samples.get(cost.resultItem());
-            if (out != null) {
-                itemProducers.computeIfAbsent(cost.resultItem(), k -> new java.util.ArrayList<>()).add(cost);
-            }
-        }
-
-        Map<Fluid, Double> fluidValues = new java.util.HashMap<>();
-        Map<Item, Double> itemValues = new java.util.HashMap<>();
-        // 初值：物品取自身分；流体取"桶代理 / 标签表"地板价
-        for (Map.Entry<Item, java.util.List<RecipeCost>> e : itemProducers.entrySet()) {
-            itemValues.put(e.getKey(), intrinsicScore(e.getKey()));
-        }
-        if (ConstructFluidValues.enabled()) {
-            for (Fluid f : fluidProducers.keySet()) {
-                fluidValues.put(f, fluidFloor(f, itemValues));
-            }
-        }
-        for (int pass = 0; pass < VALUE_ITERATIONS; pass++) {
-            // 流体：先把桶/标签地板价夹住，再用产出它的配方的投入成本抬升
-            for (Map.Entry<Fluid, java.util.List<RecipeCost>> e : fluidProducers.entrySet()) {
-                double sum = 0;
-                for (RecipeCost c : e.getValue()) sum += unitCostOf(c, itemValues, fluidValues);
-                double avg = sum / e.getValue().size();
-                double floor = fluidFloor(e.getKey(), itemValues);
-                double v = Math.max(floor, Math.min(INGREDIENT_VALUE_CAP, avg));
-                fluidValues.put(e.getKey(), Math.max(fluidValues.getOrDefault(e.getKey(), 0.0), v));
-            }
-            // 物品：自身分与"配方投入成本"取大（同样被上限夹住）
-            for (Map.Entry<Item, java.util.List<RecipeCost>> e : itemProducers.entrySet()) {
-                double sum = 0;
-                for (RecipeCost c : e.getValue()) sum += unitCostOf(c, itemValues, fluidValues);
-                double avg = sum / e.getValue().size();
-                double v = Math.max(intrinsicScore(e.getKey()), Math.min(INGREDIENT_VALUE_CAP, avg));
-                itemValues.put(e.getKey(), Math.max(itemValues.getOrDefault(e.getKey(), 0.0), v));
-            }
-        }
-        Map<Item, Double> terms = new java.util.HashMap<>();
-        for (Map.Entry<Item, java.util.List<RecipeCost>> e : itemProducers.entrySet()) {
-            double sum = 0;
-            for (RecipeCost c : e.getValue()) sum += unitCostOf(c, itemValues, fluidValues);
-            terms.put(e.getKey(), sum / e.getValue().size());
-        }
+        Map<Item, Double> terms = VALUATION.evaluate(all, access, samples);
 
         // 3) 物品 → 配方类型集合 + 黑名单过滤
         Map<Item, java.util.Set<net.minecraft.world.item.crafting.RecipeType<?>>> outputs = new java.util.HashMap<>();
@@ -1462,54 +1283,6 @@ public final class ConstructTechnique extends BaseTechnique {
         } catch (Throwable t) {
             return 0.0;
         }
-    }
-
-    /** 一条配方里所有原料的价值合计（标签型原料取候选物品的平均值） */
-    private static double ingredientValue(net.minecraft.world.item.crafting.Recipe<?> recipe,
-                                          Map<Item, java.util.List<net.minecraft.world.item.crafting.Recipe<?>>> byItem,
-                                          Map<Item, Double> valueCache,
-                                          java.util.Set<Item> visiting, int depth) {
-        double total = 0;
-        try {
-            for (var ingredient : recipe.getIngredients()) {
-                if (ingredient == null || ingredient.isEmpty()) continue;
-                ItemStack[] candidates = ingredient.getItems();
-                if (candidates == null || candidates.length == 0) continue;
-                int limit = Math.min(candidates.length, VALUE_MAX_CANDIDATES);
-                double sum = 0;
-                for (int i = 0; i < limit; i++) {
-                    sum += itemValue(candidates[i].getItem(), byItem, valueCache, visiting, depth + 1);
-                }
-                total += sum / limit;
-            }
-        } catch (Throwable ignored) {
-        }
-        return total;
-    }
-
-    /**
-     * 单个物品的"价值"：取<b>自身分</b>与<b>原料价值×0.5</b>的较大者。
-     * 记忆化 + 深度上限 + 环检测（如"木板 ↔ 原木"互相引用）保证不会递归爆掉。
-     */
-    private static double itemValue(Item item,
-                                    Map<Item, java.util.List<net.minecraft.world.item.crafting.Recipe<?>>> byItem,
-                                    Map<Item, Double> valueCache,
-                                    java.util.Set<Item> visiting, int depth) {
-        Double hit = valueCache.get(item);
-        if (hit != null) return hit;
-        double base = intrinsicScore(item);
-        double value = base;
-        var recipes = byItem.get(item);
-        if (recipes != null && !recipes.isEmpty() && depth < VALUE_MAX_DEPTH && visiting.add(item)) {
-            double sum = 0;
-            for (var r : recipes) sum += ingredientValue(r, byItem, valueCache, visiting, depth);
-            // ⭐ 不再打 0.5 折：折损会让"多级合成链"上的价值迅速归零（高级墨水就废了）；
-            //    改为全额传播 + 上限兜底，环检测与深度上限照旧。
-            value = Math.max(base, Math.min(INGREDIENT_VALUE_CAP, sum / recipes.size()));
-            visiting.remove(item);
-        }
-        valueCache.put(item, value);
-        return value;
     }
 
     /**
@@ -2697,8 +2470,8 @@ public final class ConstructTechnique extends BaseTechnique {
             }
             // 拟造方块原位校验（每 tick、全维度；拟造方块通常只有几颗，开销可忽略）
             validatePlacedTempsAll(event.getServer());
-            if (PLACED_TEMPS.isEmpty() && PLACED_TEMP_PARTS.isEmpty() && SWEEP_QUEUE.isEmpty()) {
-                tickChunkSweeps(event.getServer());
+            if (PLACED_TEMPS.isEmpty() && PLACED_TEMP_PARTS.isEmpty() && SWEEPS.nearQueueEmpty()) {
+                SWEEPS.tick(event.getServer());
                 return;
             }
             // ⭐ 待确认的部件放置：右键后 2 tick 对比"新增面"，精确锁定拟造部件所在的那一面
@@ -2752,7 +2525,7 @@ public final class ConstructTechnique extends BaseTechnique {
                     pit.remove();
                 }
             }
-            tickChunkSweeps(event.getServer());
+            SWEEPS.tick(event.getServer());
             if (PLACED_TEMPS.isEmpty()) return;
             Iterator<PlacedTempBlock> it = PLACED_TEMPS.iterator();
             while (it.hasNext()) {
@@ -2920,18 +2693,8 @@ public final class ConstructTechnique extends BaseTechnique {
         //  ⭐ 拟造物进入容器后也会到期消失（防自动化吸取后永久保留）
         // ============================================================
 
-        /** 扫描半径（区块）：玩家附近的"快扫"范围 */
-        private static final int SWEEP_RADIUS_CHUNKS = 8;
-        /** 每 tick 扫描的区块数（预算式，避免卡服）——玩家附近的快扫 */
-        private static final int SWEEP_CHUNKS_PER_TICK = 2;
-
-        // ---- 全局轮询（覆盖"离玩家很远"的容器/机器）----
-        /** 各维度已加载区块（由 ChunkEvent.Load/Unload 维护，避免反射拿 ChunkMap） */
-        private static final java.util.Map<ServerLevel, java.util.Set<Long>> LOADED_CHUNKS =
-                new java.util.concurrent.ConcurrentHashMap<>();
-        /** 各维度待扫区块（用 ConcurrentLinkedDeque，新加载的区块 addFirst 优先扫） */
-        private static final java.util.Map<ServerLevel, java.util.concurrent.ConcurrentLinkedDeque<Long>> GLOBAL_QUEUES =
-                new java.util.concurrent.ConcurrentHashMap<>();
+        private static final LoadedChunkSweep SWEEPS = new LoadedChunkSweep(8, 2,
+                ConstructTechnique::globalSweepChunks, RANDOM, (level, chunk, now) -> sweepChunk(level, chunk, now));
 
         /** 服务器启动：生成一次"拟造蓝本兼容报告"（用户要的"检测"结果，落在 config 目录） */
         @net.minecraftforge.eventbus.api.SubscribeEvent
@@ -2958,142 +2721,23 @@ public final class ConstructTechnique extends BaseTechnique {
         /** 区块加载：登记 + 插队优先扫（机器可能刚加载就开始干活） */
         @net.minecraftforge.eventbus.api.SubscribeEvent
         public static void onChunkLoad(net.minecraftforge.event.level.ChunkEvent.Load event) {
-            if (!(event.getLevel() instanceof ServerLevel level)) return;
-            long key = event.getChunk().getPos().toLong();
-            LOADED_CHUNKS.computeIfAbsent(level,
-                    k -> java.util.concurrent.ConcurrentHashMap.newKeySet()).add(key);
-            GLOBAL_QUEUES.computeIfAbsent(level,
-                    k -> new java.util.concurrent.ConcurrentLinkedDeque<>()).addFirst(key);
+            if (event.getLevel() instanceof ServerLevel level) SWEEPS.loaded(level, event.getChunk().getPos().toLong());
         }
 
-        /** 区块卸载：移出登记（别让队列无限增长） */
         @net.minecraftforge.eventbus.api.SubscribeEvent
         public static void onChunkUnload(net.minecraftforge.event.level.ChunkEvent.Unload event) {
-            if (!(event.getLevel() instanceof ServerLevel level)) return;
-            java.util.Set<Long> set = LOADED_CHUNKS.get(level);
-            if (set != null) set.remove(event.getChunk().getPos().toLong());
-        }
-
-        /**
-         * 全局轮询清扫：每 tick 按预算扫 N 个<b>已加载区块</b>（跨所有维度轮转）。
-         * <p>
-         * 原来的扫描只围着一个随机在线玩家 8 区块、每 tick 2 个区块 —— 一个区块约 7 秒才轮到一次，
-         * 而<b>玩家下线/别的基地/别的维度</b>里的容器永远扫不到。这里补上全局覆盖，
-         * 让"被管道送进远处机器"的拟造物也能在 1~2 秒内被清掉。
-         */
-        private static void tickGlobalSweep(MinecraftServer server, java.util.Set<SweepChunkKey> visited) {
-            int budget = globalSweepChunks();
-            if (budget <= 0 || server == null) return;
-            int scanned = 0;
-            while (scanned < budget) {
-                boolean any = false;
-                for (ServerLevel level : server.getAllLevels()) {
-                    if (scanned >= budget) break;
-                    Long key = nextGlobalChunk(level);
-                    if (key == null) continue;
-                    any = true;
-                    scanned++;
-                    sweepChunkOnce(level, key, visited);
-                }
-                if (!any) break;
-            }
-        }
-
-        /** 取该维度下一个待扫区块；队列空了就从"已加载集合"重新装满一轮 */
-        private static Long nextGlobalChunk(ServerLevel level) {
-            var queue = GLOBAL_QUEUES.computeIfAbsent(level,
-                    k -> new java.util.concurrent.ConcurrentLinkedDeque<>());
-            Long key = queue.pollFirst();
-            if (key != null) return key;
-            java.util.Set<Long> set = LOADED_CHUNKS.get(level);
-            if (set == null || set.isEmpty()) return null;
-            for (Long k : set) queue.addLast(k);
-            return queue.pollFirst();
-        }
-        /** 待扫区块队列（围绕某个玩家，轮流换人） */
-        private static final java.util.ArrayDeque<net.minecraft.world.level.ChunkPos> SWEEP_QUEUE =
-                new java.util.ArrayDeque<>();
-        private static java.util.UUID sweepPlayerId;
-        private static ServerLevel sweepLevel;
-
-        private record SweepChunkKey(ServerLevel level, long chunkPos) {}
-
-        private static void tickChunkSweeps(MinecraftServer server) {
-            // The near-player pass and the global fallback share this tick's deduplication only.
-            java.util.Set<SweepChunkKey> visited = new java.util.HashSet<>();
-            tickContainerSweep(server, visited);
-            tickGlobalSweep(server, visited);
-        }
-
-        private static void sweepChunkOnce(ServerLevel level, long key, java.util.Set<SweepChunkKey> visited) {
-            if (!visited.add(new SweepChunkKey(level, key))) return;
-            net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource()
-                    .getChunkNow(net.minecraft.world.level.ChunkPos.getX(key),
-                            net.minecraft.world.level.ChunkPos.getZ(key));
-            if (chunk != null) sweepChunk(level, chunk, level.getGameTime());
-        }
-
-        /**
-         * 漏斗/管道/机器把拟造物吸进容器后，原来那套清理（玩家背包 + 正打开的容器 + 掉落物）就够不着了，
-         * 物品会一直留着。这里<b>预算式</b>扫已加载区块的方块实体：每 tick 只处理
-         * {@link #SWEEP_CHUNKS_PER_TICK} 个区块，围着在线玩家轮流推进，
-         * 把到期拟造物从中抽出来。扫不完也不会卡服。
-         */
-        private static void tickContainerSweep(MinecraftServer server, java.util.Set<SweepChunkKey> visited) {
-            if (server == null) return;
-            for (int n = 0; n < SWEEP_CHUNKS_PER_TICK; n++) {
-                if (SWEEP_QUEUE.isEmpty() && !buildSweepQueue(server)) return;
-                net.minecraft.world.level.ChunkPos cp = SWEEP_QUEUE.poll();
-                ServerPlayer owner = sweepPlayerId == null ? null
-                        : server.getPlayerList().getPlayer(sweepPlayerId);
-                if (owner == null || owner.serverLevel() != sweepLevel) {
-                    clearNearSweep();
-                    return;
-                }
-                sweepChunkOnce(sweepLevel, cp.toLong(), visited);
-            }
-        }
-
-        private static void clearNearSweep() {
-            SWEEP_QUEUE.clear();
-            sweepPlayerId = null;
-            sweepLevel = null;
+            if (event.getLevel() instanceof ServerLevel level) SWEEPS.unloaded(level, event.getChunk().getPos().toLong());
         }
 
         @net.minecraftforge.eventbus.api.SubscribeEvent
         public static void onSweepLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
-            if (!(event.getLevel() instanceof ServerLevel level)) return;
-            LOADED_CHUNKS.remove(level);
-            GLOBAL_QUEUES.remove(level);
-            if (sweepLevel == level) clearNearSweep();
+            if (event.getLevel() instanceof ServerLevel level) SWEEPS.unload(level);
         }
 
         @net.minecraftforge.eventbus.api.SubscribeEvent
         public static void onSweepServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
             ConstructLootIndex.clearSession();
-            LOADED_CHUNKS.clear();
-            GLOBAL_QUEUES.clear();
-            clearNearSweep();
-        }
-
-        /** 挑一个在线玩家，把它周围的已加载区块排进队列 */
-        private static boolean buildSweepQueue(MinecraftServer server) {
-            var players = server.getPlayerList().getPlayers();
-            if (players.isEmpty()) return false;
-            ServerPlayer sp = players.get(RANDOM.nextInt(players.size()));
-            sweepPlayerId = sp.getUUID();
-            ServerLevel level = sp.serverLevel();
-            sweepLevel = level;
-            net.minecraft.world.level.ChunkPos center = new net.minecraft.world.level.ChunkPos(sp.blockPosition());
-            for (int dx = -SWEEP_RADIUS_CHUNKS; dx <= SWEEP_RADIUS_CHUNKS; dx++) {
-                for (int dz = -SWEEP_RADIUS_CHUNKS; dz <= SWEEP_RADIUS_CHUNKS; dz++) {
-                    int x = center.x + dx, z = center.z + dz;
-                    if (level.getChunkSource().getChunkNow(x, z) != null) {
-                        SWEEP_QUEUE.add(new net.minecraft.world.level.ChunkPos(x, z));
-                    }
-                }
-            }
-            return !SWEEP_QUEUE.isEmpty();
+            SWEEPS.clear();
         }
 
         /**

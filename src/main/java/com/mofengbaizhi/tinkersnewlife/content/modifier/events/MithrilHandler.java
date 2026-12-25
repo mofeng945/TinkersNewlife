@@ -1,12 +1,11 @@
 package com.mofengbaizhi.tinkersnewlife.content.modifier.events;
 
+import com.mofengbaizhi.starall_lib.api.attribute.TransientAttributes;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.FocusModifier;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.SpellBreakModifier;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsSpellAccess;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -43,16 +42,8 @@ public final class MithrilHandler {
         // ① 专注：吟唱缩减
         Attribute castReduction = IronSpellsSpellAccess.attribute("CAST_TIME_REDUCTION");
         if (castReduction != null) {
-            AttributeInstance inst = player.getAttribute(castReduction);
-            if (inst != null) {
-                inst.removeModifier(CAST_SPEED_MODIFIER);
-                int level = FocusModifier.heldLevel(player);
-                if (level > 0) {
-                    inst.addTransientModifier(new AttributeModifier(CAST_SPEED_MODIFIER,
-                            "focus_cast_speed", FocusModifier.CAST_SPEED_PER_LEVEL * level,
-                            AttributeModifier.Operation.ADDITION));
-                }
-            }
+            TransientAttributes.bonus(player, castReduction, CAST_SPEED_MODIFIER, "focus_cast_speed",
+                    FocusModifier.CAST_SPEED_PER_LEVEL * FocusModifier.heldLevel(player));
         }
 
         // ② 破法：自带 1 级法术反制（主手/副手/护甲都覆盖，已是容器则跳过）

@@ -9,7 +9,7 @@ evaluationDependsOn(':starall_lib')
 def starall = project(':starall_lib')
 def librarySources = starall.sourceSets.main
 def libraryJar = starall.tasks.named('jar', Jar)
-def libraryRange = '[1.0.0,2.0.0)'
+def libraryRange = "[${starall.version},2.0.0)".toString()
 
 version = mod_version
 group = mod_group_id

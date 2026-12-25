@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
+import com.mofengbaizhi.starall_lib.api.entity.SummonLifecycle;
 import com.mofengbaizhi.starall_lib.api.PlayerData;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
@@ -111,6 +112,7 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
     }
 
     private int meltingSlot;
+    private static final SummonLifecycle.Follow FOLLOW = new SummonLifecycle.Follow(8, 1.75, 16, 1);
     private boolean followingOwner;
     private final List<FluidStack> fluids = new ArrayList<>();
     private int rank = 1;
@@ -520,19 +522,9 @@ public final class LivingFurnace extends PathfinderMob implements IMeltingContai
             return;
         }
         if (owner != null && owner.level() == world && tickCount % 10 == 0) {
-            double distance = distanceToSqr(owner);
-            if (isSitting() || distance <= 1.75 * 1.75) followingOwner = false;
-            else if (distance > 64) followingOwner = true;
             boolean refusing = refusal() >= 0 && now - refusal() < 16;
-            if (refusing) getNavigation().stop();
-            else if (!isSitting() && distance > 256 && placeNear(owner)) {
-                followingOwner = false;
-                getNavigation().stop();
-            }
-            else if (!GroundFurnaceCast.seek(this, owner)) {
-                if (followingOwner) getNavigation().moveTo(owner, 1);
-                else getNavigation().stop();
-            }
+            followingOwner = FOLLOW.tick(this, owner, followingOwner, isSitting(), refusing,
+                    () -> placeNear(owner), () -> GroundFurnaceCast.seek(this, owner));
             remember(owner);
         }
         if (owner != null && owner.level() == world && !overflowInput.isEmpty()) {

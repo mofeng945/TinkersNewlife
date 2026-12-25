@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.client.renderer;
 
+import com.mofengbaizhi.starall_lib.api.render.TrailFrame;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.config.ModConfig;
 import com.mofengbaizhi.tinkersnewlife.content.entity.FlyingSwordEntity;
@@ -337,35 +338,9 @@ public final class FlyingSwordTrailRenderer {
         if (n < 2) return 0;
 
         // ---- 1) 每个点的切向 + 平行传输的正交基（避免圆环扭转、拧麻花）----
-        Vec3[] center = new Vec3[n];
-        Vec3[] axis1 = new Vec3[n];
-        Vec3[] axis2 = new Vec3[n];
-        Vec3 ref = null;
-        for (int i = 0; i < n; i++) {
-            Vec3 p = pts.get(i).pos;
-            center[i] = p;
+        TrailFrame frame = TrailFrame.build(pts, Point::pos);
+        Vec3[] center = frame.center(), axis1 = frame.first(), axis2 = frame.second();
 
-            Vec3 a = pts.get(Math.max(0, i - 1)).pos;
-            Vec3 b = pts.get(Math.min(n - 1, i + 1)).pos;
-            Vec3 dir = a.subtract(b);
-            if (dir.lengthSqr() < 1.0E-8) {
-                dir = (i == 0) ? pts.get(1).pos.subtract(p) : p.subtract(pts.get(i - 1).pos);
-            }
-            if (dir.lengthSqr() < 1.0E-8) dir = new Vec3(0, 1, 0);
-            dir = dir.normalize();
-
-            // 平行传输：把上一个圆环的参考向量投影到新切向的垂面
-            if (ref == null) {
-                ref = arbitraryPerpendicular(dir);
-            } else {
-                Vec3 proj = ref.subtract(dir.scale(ref.dot(dir)));
-                ref = proj.lengthSqr() < 1.0E-8 ? arbitraryPerpendicular(dir) : proj.normalize();
-            }
-            axis1[i] = ref;
-            axis2[i] = dir.cross(ref).normalize();
-        }
-
-        // ---- 2) 逐段提交四边形 ----
         int emitted = 0;
         for (int i = 0; i < n - 1; i++) {
             float t0 = (float) i / (n - 1);            // 0 头 → 1 尾
@@ -443,7 +418,7 @@ public final class FlyingSwordTrailRenderer {
             Vec3 position = point.pos.add(Math.cos(spin) * drift, .10 + life * .55, Math.sin(spin) * drift);
             Vec3 normal = camera.subtract(position).normalize();
             if (normal.lengthSqr() < 1.0e-8) continue;
-            Vec3 horizontal = arbitraryPerpendicular(normal);
+            Vec3 horizontal = TrailFrame.arbitraryPerpendicular(normal);
             Vec3 vertical = normal.cross(horizontal);
             Vec3 center = position.subtract(origin);
             double size = .065 + life * .045;
@@ -518,13 +493,6 @@ public final class FlyingSwordTrailRenderer {
     }
 
     /** 与切向垂直的任意单位向量（构建圆环基用） */
-    private static Vec3 arbitraryPerpendicular(Vec3 dir) {
-        Vec3 refUp = Math.abs(dir.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
-        Vec3 p = dir.cross(refUp);
-        if (p.lengthSqr() < 1.0E-8) p = dir.cross(new Vec3(0, 0, 1));
-        return p.normalize();
-    }
-
     private record Point(Vec3 pos, long tick) {}
 
     private static final class Trail {

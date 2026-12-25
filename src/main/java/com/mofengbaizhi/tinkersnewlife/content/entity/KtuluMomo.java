@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
+import com.mofengbaizhi.starall_lib.api.boss.BossHealth;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerPlayer;
@@ -74,6 +75,11 @@ public class KtuluMomo extends Monster implements com.mofengbaizhi.tinkersnewlif
         return this.tnl$dead;
     }
     /** ★上次同步给血条的进度（★没变就不发包 ✓） */
+    private static final BossHealth<KtuluMomo> HEALTH = new BossHealth<>() {
+        @Override public float read(KtuluMomo boss) { return a.q1(boss, boss.tickCount); }
+        @Override public float visible(KtuluMomo boss) { return a.qR(boss); }
+        @Override public void write(KtuluMomo boss, float value) { boss.tnl$setHealthInternal(value); }
+    };
     private float tnl$prog = -1.0F;
 
     /** ★供内核/混入更新缓存 ✓ */
@@ -234,11 +240,7 @@ public class KtuluMomo extends Monster implements com.mofengbaizhi.tinkersnewlif
         // Record aggression before the boss-specific dodge, shield and damage gates.
         MomoNearestPlayerGoal.retaliate(this, source, amount);
         a.q0(this);
-        this.tnl$combat.tick(this);
-        if (visualPhase() != tnl$combat.phase()) {
-            entityData.set(DATA_PHASE_START, level().getGameTime());
-            entityData.set(DATA_VISUAL_PHASE, tnl$combat.phase());
-        }
+        updateCombatPhase();
         if (this.tnl$tryCombatDodge(source)) return false;
         // TNL1282 拉莱耶之影：**分身还活着 ⇒ 本体免疫**（用户口径："不击杀分身无法对墨默造成伤害"）
         if (this.tnl$shadowShieldActive()) {
@@ -602,34 +604,9 @@ public class KtuluMomo extends Monster implements com.mofengbaizhi.tinkersnewlif
         if (this.level().isClientSide || this.tnl$dead) {
             return;   // TNL893 ★真死后不再护血/回弹 ✓
         }
-        // TNL1179 血条每 tick 维护，照诡厄 ModServerBossInfo 的做法：
-        // 进度直接取权威血量，并定期把附近玩家重新挂上。
-        // 服务端集合里还有该玩家时 addPlayer 是空操作，所以每秒强制
-        // 摘掉再挂上 —— 这才是真正能把血条重发给掉条客户端的操作。
-        if (this.level() instanceof net.minecraft.server.level.ServerLevel tnl$sl) {
-            this.bossEvent.setProgress(Math.max(0.0F, Math.min(1.0F,
-                    this.tnl$authority() / Math.max(1.0F, this.getMaxHealth()))));
-            this.bossEvent.setVisible(true);
-            // TNL1276 血条**会漏**：老代码对"跑远了/换维度了"的玩家只是 `continue` ✗，
-            // 从来不把人从 ServerBossEvent 里摘掉 ⇒ 玩家走远或换维度后，那条血条
-            // 会一直挂在屏幕上（用户："换维度后变成两条，一条是幽灵血条"）。
-            // 这里每 tick 把"不在本维度 / 超过 64 格"的玩家摘掉，回来时会被下面的循环重新挂上。
-            for (net.minecraft.server.level.ServerPlayer tnl$leaver
-                    : java.util.List.copyOf(this.bossEvent.getPlayers())) {
-                if (tnl$leaver.level() != this.level() || tnl$leaver.distanceTo(this) > 64.0F) {
-                    this.bossEvent.removePlayer(tnl$leaver);
-                }
-            }
-            boolean tnl$force = tnl$sl.getGameTime() % 20L == 0L;
-            for (net.minecraft.server.level.ServerPlayer tnl$sp : tnl$sl.players()) {
-                if (tnl$sp.distanceTo(this) > 64.0F) {
-                    continue;
-                }
-                if (tnl$force) {
-                    this.bossEvent.removePlayer(tnl$sp);
-                }
-                this.bossEvent.addPlayer(tnl$sp);
-            }
+        if (level() instanceof net.minecraft.server.level.ServerLevel world) {
+            com.mofengbaizhi.tinkersnewlife.content.skill.MomoCombatState.ENCOUNTER
+                    .updateBar(world, this, bossEvent, tnl$authority());
         }
 
         // TNL1235 状态看门狗：castTicks 已经归零却还写着"在施法" ⇒ 一定是哪个 Goal 没收尾。
@@ -653,33 +630,16 @@ public class KtuluMomo extends Monster implements com.mofengbaizhi.tinkersnewlif
             this.entityData.set(DATA_CAST_TICKS, tnl$cast - 1);
         }
         a.q0(this);
-        float authoritative = a.q1(this, this.tickCount);
-        // TNL1408 ★权威值净化：NaN / ∞ / 负数都按 0 处理 ✗ 否则血条会显示 -853 ✓
-        if (!Float.isFinite(authoritative)) {
-            authoritative = 0.0F;
-        }
-        authoritative = Math.max(0.0F, Math.min(authoritative, this.getMaxHealth()));
+        float authoritative = HEALTH.current(this);
         if (a.qH()) {
             this.tnl$shieldFlash();     // TNL907 ★挡下了 ⇒ ★闪金 ✓
         }
         // TNL876 ★★ 性能：只在"真的不一样"时才写 ✓
         //   ★setHealth 会标脏实体数据 ⇒ ★每 tick 调就等于每 tick 发包 ✗
         this.tnl$auth = authoritative;
-        this.tnl$combat.tick(this);
-        if (visualPhase() != tnl$combat.phase()) {
-            entityData.set(DATA_PHASE_START, level().getGameTime());
-            entityData.set(DATA_VISUAL_PHASE, tnl$combat.phase());
-        }
+        updateCombatPhase();
         TNL_ACTIVE.put(this.getUUID(), this);   // TNL1409 ★登记，供 ServerTick END 补同步 ✓
-        if (Math.abs(a.qR(this) - authoritative) > 0.01F) {
-            this.tnl$setHealthInternal(Math.max(0.0F, authoritative));
-        }
-        // TNL876 ★血条也只在变化时同步 ✓（★避免每 tick 发 BossEvent 包 ✗）
-        float tnl$p = Math.max(0.0F, authoritative / this.getMaxHealth());
-        if (Math.abs(tnl$p - this.tnl$prog) > 0.0005F) {
-            this.tnl$prog = tnl$p;
-            this.bossEvent.setProgress(tnl$p);
-        }
+        tnl$prog = HEALTH.sync(this, bossEvent, authoritative, tnl$prog);
         // TNL851 ★钓鱼：顺手调一下假入口（★结果不用 ✓）
         c.rotate(this);   // TNL862 ★多入口轮换钓鱼 ✓
         if (authoritative <= 0.0F) {
@@ -846,6 +806,14 @@ public class KtuluMomo extends Monster implements com.mofengbaizhi.tinkersnewlif
     public int deathFieldAge() { return entityData.get(DEATH_FIELD_AGE); }
     private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_VISUAL_PHASE = net.minecraft.network.syncher.SynchedEntityData.defineId(KtuluMomo.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
     private static final net.minecraft.network.syncher.EntityDataAccessor<Long> DATA_PHASE_START = net.minecraft.network.syncher.SynchedEntityData.defineId(KtuluMomo.class, net.minecraft.network.syncher.EntityDataSerializers.LONG);
+    private void updateCombatPhase() {
+        this.tnl$combat.tick(this);
+        if (visualPhase() != tnl$combat.phase()) {
+            entityData.set(DATA_PHASE_START, level().getGameTime());
+            entityData.set(DATA_VISUAL_PHASE, tnl$combat.phase());
+        }
+    }
+
     public int visualPhase() { return entityData.get(DATA_VISUAL_PHASE); }
     public float phaseAge(float partial) { return Math.max(0L, level().getGameTime() - entityData.get(DATA_PHASE_START)) + partial; }
     private static final net.minecraft.network.syncher.EntityDataAccessor<Byte> DATA_SPELL =
@@ -1199,7 +1167,7 @@ public class KtuluMomo extends Monster implements com.mofengbaizhi.tinkersnewlif
 
     // TNL1178 类似使徒的 spellCycle：记住刚放的是哪个法术，让 Boss 轮着来，
     // 而不是逮着哪个先就刷哪个。加一个超时，免得只剩一个技能可用时干等。
-    
+
     private int tnl$lastSpell = 0;
     private long tnl$lastSpellAt = 0L;
 
@@ -1275,7 +1243,7 @@ public class KtuluMomo extends Monster implements com.mofengbaizhi.tinkersnewlif
 
 
 
-    
+
 
     // ==================== TNL1293 GeckoLib 动画（模型/动画全部读文件） ====================
     // 渲染换成 GeoEntityRenderer 之后，姿势不再写在 Java 里，而是：

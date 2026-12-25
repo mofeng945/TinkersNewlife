@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks;
 
+import com.mofengbaizhi.starall_lib.api.entity.Targeting;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import com.mofengbaizhi.tinkersnewlife.content.entity.ClayDouble;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
@@ -18,9 +19,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.event.TickEvent;
 
 import java.util.List;
@@ -73,10 +72,7 @@ public final class ClayDoubleSpell extends LearnableArtificeSpell {
     }
 
     private static BlockPos target(ServerPlayer player) {
-        var eye = player.getEyePosition();
-        var hit = player.level().clip(new ClipContext(eye, eye.add(player.getLookAngle().scale(12)),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        return hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null;
+        return Targeting.block(player, 12);
     }
 
     @Override public boolean checkPreCastConditions(Level level, int rank, LivingEntity caster, MagicData data) {

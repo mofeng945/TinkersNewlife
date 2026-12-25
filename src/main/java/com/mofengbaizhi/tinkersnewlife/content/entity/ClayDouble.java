@@ -1,5 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
+import com.mofengbaizhi.starall_lib.api.entity.Targeting;
+import com.mofengbaizhi.starall_lib.api.entity.SummonLifecycle;
 import com.mofengbaizhi.tinkersnewlife.network.ClayTauntFeedback;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.*;
@@ -9,7 +11,6 @@ import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-import java.util.Comparator;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -103,7 +104,7 @@ public final class ClayDouble extends PathfinderMob {
             else entityData.set(DEPARTURE, age + 1);
             return;
         }
-        if (owner == null || !owner.isAlive() || tickCount >= lifetime) { beginDeparture(); return; }
+        if (SummonLifecycle.expired(owner, tickCount, lifetime)) { beginDeparture(); return; }
         restrictTo(owner.blockPosition(), 12);
         if (distanceToSqr(owner) >= 144) {
             getNavigation().moveTo(owner, 1.35);
@@ -116,13 +117,6 @@ public final class ClayDouble extends PathfinderMob {
         if ((tickCount - MORPH_TICKS) % Math.max(1, interval) != 0) return;
         remainingGesture = 12;
         entityData.set(GESTURE, remainingGesture);
-        var mobs = level().getEntitiesOfClass(Mob.class, getBoundingBox().inflate(16),
-                mob -> mob.isAlive() && mob.getTarget() == owner);
-        mobs.sort(Comparator.comparingDouble(this::distanceToSqr));
-        for (int i = 0; i < Math.min(count, mobs.size()); i++) {
-            Mob mob = mobs.get(i);
-            mob.setTarget(this);
-            if (mob.getTarget() == this) ClayTauntFeedback.showOn(mob);
-        }
+        Targeting.taunt(this, owner, 16, count, mob -> ClayTauntFeedback.showOn(mob));
     }
 }

@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.client.handler;
 
+import com.mofengbaizhi.starall_lib.api.render.TrajectoryRibbon;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.entity.SlimeCannon;
 import com.mofengbaizhi.tinkersnewlife.network.SlimeCannonLaunch;
@@ -18,7 +19,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-import java.util.List;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT)
 public final class SlimeCannonClient {
@@ -26,6 +26,7 @@ public final class SlimeCannonClient {
     private static final double DASH_PERIOD = .85;
     private static final double DASH_LENGTH = .49;
 
+    private static final TrajectoryRibbon PATH = new TrajectoryRibbon(TRAJECTORY_LENGTH, 80, DASH_PERIOD, DASH_LENGTH, .045);
     private static float zoom;
     private static float oldZoom;
     private static boolean inSequence;
@@ -82,39 +83,13 @@ public final class SlimeCannonClient {
         var buffers = mc.renderBuffers().bufferSource();
         var type = RenderType.debugQuads();
         var vertices = buffers.getBuffer(type);
-        var box = player.getBoundingBox();
-        Vec3 point = box.getCenter();
-        Vec3 velocity = cannon.launchVelocity(player);
         double phase = ((player.level().getGameTime() % 17 + event.getPartialTick()) * .10) % DASH_PERIOD;
-        double distance = 0;
-        for (int i = 0; i < 80 && distance < TRAJECTORY_LENGTH; i++) {
-            Vec3 step = Entity.collideBoundingBox(player, velocity, box, player.level(), List.of());
-            double length = step.length();
-            if (length > 1E-4) {
-                double end = Math.min(distance + length, TRAJECTORY_LENGTH);
-                Vec3 direction = step.scale(1 / length);
-                Vec3 start = point.subtract(origin);
-                Vec3 side = direction.cross(start.add(step.scale(.5))).normalize().scale(.045);
-                if (side.lengthSqr() < 1E-8) side = direction.cross(new Vec3(0, 1, 0)).normalize().scale(.045);
-                double firstDash = phase + Math.floor((distance - phase) / DASH_PERIOD) * DASH_PERIOD;
-                for (double dash = firstDash; dash < end; dash += DASH_PERIOD) {
-                    double from = Math.max(distance, dash);
-                    double to = Math.min(end, dash + DASH_LENGTH);
-                    if (from >= to) continue;
-                    Vec3 front = start.add(direction.scale(from - distance));
-                    Vec3 back = start.add(direction.scale(to - distance));
-                    ribbonVertex(vertices, matrix.pose(), front.subtract(side), 155, 76, 227);
-                    ribbonVertex(vertices, matrix.pose(), front.add(side), 155, 76, 227);
-                    ribbonVertex(vertices, matrix.pose(), back.add(side), 234, 178, 255);
-                    ribbonVertex(vertices, matrix.pose(), back.subtract(side), 234, 178, 255);
-                }
-                distance = end;
-            }
-            if (step.distanceToSqr(velocity) > 1E-8) break;
-            point = point.add(step);
-            box = box.move(step);
-            velocity = SlimeCannon.nextVelocity(velocity);
-        }
+        PATH.trace(player, origin, cannon.launchVelocity(player), phase, SlimeCannon::nextVelocity, (front, back, side) -> {
+            ribbonVertex(vertices, matrix.pose(), front.subtract(side), 155, 76, 227);
+            ribbonVertex(vertices, matrix.pose(), front.add(side), 155, 76, 227);
+            ribbonVertex(vertices, matrix.pose(), back.add(side), 234, 178, 255);
+            ribbonVertex(vertices, matrix.pose(), back.subtract(side), 234, 178, 255);
+        });
         buffers.endBatch(type);
     }
 

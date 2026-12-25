@@ -1,4 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
+import com.mofengbaizhi.starall_lib.api.world.GroundPath;
+import com.mofengbaizhi.starall_lib.api.trade.DailyStock;
+import com.mofengbaizhi.starall_lib.api.trade.ItemPayment;
 import com.mofengbaizhi.tinkersnewlife.network.momo.PacketMomoOpen;
 
 import com.mofengbaizhi.tinkersnewlife.content.ModItems;
@@ -589,38 +592,18 @@ public class MomoMerchant extends PathfinderMob
     }
 
     // ==== 每日限购（用户口径：每件每天最多 2 次，买满即缺货，次日刷新补货） ====
-    private static final String TAG_SOLD = "MomoSoldPerDay";
-    private static final String TAG_SOLD_DAY = "MomoSoldDay";
+    private static final DailyStock STOCK = new DailyStock("MomoSoldDay", "MomoSoldPerDay");
     public static final int MAX_PER_DAY = 2;
 
     private long dayKey() { return this.level() == null ? 0L : this.level().getDayTime() / 24000L; }
 
     /** 这件商品今天买了几次（跨天视为 0） */
-    public int soldOf(int slot) {
-        var d = getPersistentData();
-        if (d.getLong(TAG_SOLD_DAY) != dayKey()) return 0;
-        int[] arr = d.getIntArray(TAG_SOLD);
-        return slot >= 0 && slot < arr.length ? arr[slot] : 0;
-    }
+    public int soldOf(int slot) { return STOCK.sold(getPersistentData(), dayKey(), slot); }
 
-    /** 今天各槽的已买次数（给客户端画"缺货变灰"） */
-    public int[] soldToday() {
-        var d = getPersistentData();
-        return d.getLong(TAG_SOLD_DAY) == dayKey() ? d.getIntArray(TAG_SOLD) : new int[0];
-    }
+    public int[] soldToday() { return STOCK.snapshot(getPersistentData(), dayKey()); }
 
     private void markSold(int slot) {
-        var d = getPersistentData();
-        int size = Math.max(offers.size(), slot + 1);
-        int[] arr = d.getLong(TAG_SOLD_DAY) == dayKey() ? d.getIntArray(TAG_SOLD) : new int[size];
-        if (arr.length < size) {
-            int[] bigger = new int[size];
-            System.arraycopy(arr, 0, bigger, 0, arr.length);
-            arr = bigger;
-        }
-        if (slot >= 0 && slot < arr.length) arr[slot]++;
-        d.putIntArray(TAG_SOLD, arr);
-        d.putLong(TAG_SOLD_DAY, dayKey());
+        STOCK.recordSale(getPersistentData(), dayKey(), slot, offers.size());
     }
 
     public List<Offer> getOffers() {
@@ -697,25 +680,7 @@ public class MomoMerchant extends PathfinderMob
                 net.minecraft.world.item.Items.DIAMOND
         };
         int[] per = { 1, 30, 10, 50, 20 };
-        int[] have = new int[cur.length];
-        int[] use = new int[cur.length];
-        for (int i = 0; i < cur.length; i++) have[i] = countItem(buyer, cur[i]);
-        for (int d = 0; d < days; d++) {
-            boolean paid = false;
-            for (int i = 0; i < cur.length; i++) {
-                if (have[i] >= per[i]) {
-                    have[i] -= per[i];
-                    use[i] += per[i];
-                    paid = true;
-                    break;
-                }
-            }
-            if (!paid) return false;
-        }
-        for (int i = 0; i < cur.length; i++) {
-            if (use[i] > 0) consumeItem(buyer, cur[i], use[i]);
-        }
-        return true;
+        return ItemPayment.payUnits(buyer, days, cur, per);
     }
 
     public enum HireResult { HIRED, RENEWED, ALREADY_HIRED, HIRED_BY_OTHER, NO_ITEM, TOO_FAR, DEAD }
@@ -766,8 +731,7 @@ public class MomoMerchant extends PathfinderMob
         //   （那个按"槽位 ≥4 ⇒ 矿石"判 ✓ 而 fumo 是追加在最后一位的 ⇒ 会被判成矿石 ✗ 与用户口径不符 ✗）
         Item currency = fumoOffer ? ModItems.GHELOTH_REMAINS.get() : currencyForSlot(slot);
         int cost = Math.max(1, (int) Math.ceil(offer.price() * com.mofengbaizhi.tinkersnewlife.content.handler.MomoFavor.priceFactor(com.mofengbaizhi.tinkersnewlife.content.handler.MomoFavor.favorAsSeenByMomo(buyer))));   // §509 面具 ⇒ 她认不出你 ⇒ 按 0 好感（中立价 ✓）
-        if (countItem(buyer, currency) < cost) return BuyResult.INSUFFICIENT;
-        consumeItem(buyer, currency, cost);   // 按好感度定价后的实际花费（与上面那道 check 用同一个 cost）
+        if (!ItemPayment.pay(buyer, currency, cost)) return BuyResult.INSUFFICIENT;
         // ⭐ 成对物品（同心戒）：成交时现结一**新**印记，并发**两枚独立的一栈** ——
         //    一枚能堆叠的话，Curios 右键装备（整栈塞进一个戒指槽、不拆分）会把一对废在一个人身上 ✗；
         //    同一槽位买两次得到的是"两对"✓
@@ -790,32 +754,6 @@ public class MomoMerchant extends PathfinderMob
         return BuyResult.OK;
     }
 
-    private static int countItem(Player p, Item item) {
-        int total = 0;
-        for (ItemStack s : p.getInventory().items) {
-            if (s.is(item)) total += s.getCount();
-        }
-        if (p.getOffhandItem().is(item)) total += p.getOffhandItem().getCount();
-        return total;
-    }
-
-    private static void consumeItem(Player p, Item item, int amount) {
-        for (ItemStack s : p.getInventory().items) {
-            if (amount <= 0) break;
-            if (s.is(item)) {
-                int take = Math.min(amount, s.getCount());
-                s.shrink(take);
-                amount -= take;
-            }
-        }
-        if (amount > 0) {
-            ItemStack off = p.getOffhandItem();
-            if (off.is(item)) {
-                int take = Math.min(amount, off.getCount());
-                off.shrink(take);
-            }
-        }
-    }
 
     // ============================================================
     //  交互：右键打开交易
@@ -1379,79 +1317,8 @@ public class MomoMerchant extends PathfinderMob
         return false;
     }
 
-    private static final class ANode {
-        final long key;
-        final BlockPos pos;
-        final double g;
-        final double f;
-        final long came;
-        ANode(long key, BlockPos pos, double g, double f, long came) {
-            this.key = key;
-            this.pos = pos;
-            this.g = g;
-            this.f = f;
-            this.came = came;
-        }
-    }
-
-    private static double hCost(BlockPos a, BlockPos b) {
-        int dx = Math.abs(a.getX() - b.getX());
-        int dz = Math.abs(a.getZ() - b.getZ());
-        int dy = Math.abs(a.getY() - b.getY());
-        return Math.max(dx, dz) + (1.41421356 - 1.0) * Math.min(dx, dz) + dy;
-    }
-
-    /** A*锛氫粠 start锛堢珯绔嬫牸锛夊埌 goal锛堢珯绔嬫牸锛夛紝杩斿洖璺緞鑺傜偣锛堜笉鍚捣鐐癸級锛涘け璐ヨ繑鍥?null */
     private List<BlockPos> aStarPath(BlockPos start, BlockPos goal) {
-        if (!isWalkableCell(goal)) return null;
-        java.util.HashMap<Long, ANode> open = new java.util.HashMap<>();
-        java.util.HashSet<Long> closed = new java.util.HashSet<>();
-        java.util.PriorityQueue<ANode> queue = new java.util.PriorityQueue<>(
-                (a, b) -> a.f == b.f ? Double.compare(a.g, b.g) : Double.compare(a.f, b.f));
-        long startKey = start.asLong();
-        ANode s = new ANode(startKey, start, 0, hCost(start, goal), 0);
-        open.put(startKey, s);
-        queue.add(s);
-        int expanded = 0;
-        while (!queue.isEmpty()) {
-            ANode cur = queue.poll();
-            if (closed.contains(cur.key)) continue;
-            if (cur.pos.equals(goal)) {
-                // 鍥炴函璺緞
-                List<BlockPos> result = new ArrayList<>();
-                ANode node = cur;
-                while (node.came != 0) {
-                    result.add(node.pos);
-                    ANode prev = open.get(node.came);
-                    if (prev == null) break;
-                    node = prev;
-                }
-                Collections.reverse(result);
-                return result;
-            }
-            closed.add(cur.key);
-            if (++expanded > ASTAR_MAX_EXPAND) return null;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    if (dx == 0 && dz == 0) continue;
-                    double step = (dx != 0 && dz != 0) ? 1.41421356 : 1.0;
-                    // 鍚岄珮搴?鈫?涓婅烦涓€绾?鈫?涓嬭蛋涓€绾?
-                    for (int dy : new int[]{0, 1, -1}) {
-                        BlockPos nb = new BlockPos(cur.pos.getX() + dx, cur.pos.getY() + dy, cur.pos.getZ() + dz);
-                        if (!isWalkableCell(nb)) continue;
-                        long key = nb.asLong();
-                        if (closed.contains(key)) continue;
-                        double g = cur.g + step;
-                        ANode old = open.get(key);
-                        if (old != null && old.g <= g) continue;
-                        ANode next = new ANode(key, nb, g, g + hCost(nb, goal), cur.key);
-                        open.put(key, next);
-                        queue.add(next);
-                    }
-                }
-            }
-        }
-        return null;
+        return GroundPath.find(start, goal, ASTAR_MAX_EXPAND, this::isWalkableCell);
     }
 
     /** 姣?500tick 10% 姒傜巼锛氱储鏁?10 鏍煎唴涓€鍙骸鐏靛苟鍑绘潃锛堣繘鍏ヤ氦鎴樼姸鎬佺敱鐘舵€佹満澶勭悊锛?*/

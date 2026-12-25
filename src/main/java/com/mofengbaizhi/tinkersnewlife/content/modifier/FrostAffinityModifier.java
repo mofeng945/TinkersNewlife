@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.modifier;
 
+import com.mofengbaizhi.starall_lib.api.attribute.TransientAttributes;
 import com.mofengbaizhi.tinkersnewlife.content.ModEffects;
 import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
@@ -67,10 +68,10 @@ public final class FrostAffinityModifier extends Modifier implements ToolDamageM
         boolean correct=slot.getType()==EquipmentSlot.Type.HAND?stack.is(TinkerTags.Items.SHIELDS):stack.getEquipmentSlot()==slot||LivingEntity.getEquipmentSlotForItem(stack)==slot;
         if(correct&&(stack.is(TinkerTags.Items.ARMOR)||stack.is(TinkerTags.Items.SHIELDS))&&active(stack))count++;
     }return count;}
-    private static void sync(AttributeInstance attr,UUID id,double amount){if(attr==null)return;var old=attr.getModifier(id);if(old!=null&&old.getAmount()==amount)return;if(old!=null)attr.removeModifier(id);if(amount>0)attr.addTransientModifier(new AttributeModifier(id,"Frost affinity",amount,AttributeModifier.Operation.ADDITION));}
     @SubscribeEvent public static void tick(LivingEvent.LivingTickEvent event){var e=event.getEntity();if(e.level().isClientSide || !IntegrationLoader.isIceAndFire())return;
         int pieces=defensivePieces(e);if(pieces>0&&!cold(e))pieces=0;
-        sync(e.getAttribute(Attributes.ARMOR_TOUGHNESS),TOUGH,2*pieces);sync(e.getAttribute(Attributes.KNOCKBACK_RESISTANCE),KNOCK,.1*pieces);
+        TransientAttributes.bonus(e, Attributes.ARMOR_TOUGHNESS, TOUGH, "Frost affinity", 2 * pieces);
+        TransientAttributes.bonus(e, Attributes.KNOCKBACK_RESISTANCE, KNOCK, "Frost affinity", .1 * pieces);
     }
     @SubscribeEvent public static void retaliate(LivingHurtEvent event){var e=event.getEntity();if(IntegrationLoader.isIceAndFire()&&!e.level().isClientSide&&event.getAmount()>0&&event.getSource().getEntity() instanceof LivingEntity attacker&&attacker!=e&&defensivePieces(e)>0&&cold(e)&&e.getRandom().nextFloat()<.30f)frost(attacker,60);}
 }

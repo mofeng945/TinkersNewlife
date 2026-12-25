@@ -1,14 +1,14 @@
-# starall_lib 1.0.0
+# starall_lib 1.1.0
 
-面向 Minecraft 1.20.1、Forge 47 和 Java 17。库仅使用 Forge、Minecraft 和 Java 的公共端类型。包名为 `com.mofengbaizhi.starall_lib.api`。
+面向 Minecraft 1.20.1、Forge 47 和 Java 17。客户端实现集中在 `api.client`，只在物理客户端入口引用。包名为 `com.mofengbaizhi.starall_lib.api`。
 
 ## 在其他模组中使用
 
-在本仓库根目录运行 `gradlew :starall_lib:publishToMavenLocal`，或用 `gradlew :starall_lib:build` 生成 `starall_lib/build/libs/starall_lib-1.0.0.jar`。消费方的 ForgeGradle 配置如下。
+在本仓库根目录运行 `gradlew :starall_lib:publishToMavenLocal`，或用 `gradlew :starall_lib:build` 生成 `starall_lib/build/libs/starall_lib-1.1.0.jar`。消费方的 ForgeGradle 配置如下。
 
 ```groovy
 repositories { mavenLocal() }
-dependencies { implementation fg.deobf('com.mofengbaizhi:starall_lib:1.0.0') }
+dependencies { implementation fg.deobf('com.mofengbaizhi:starall_lib:1.1.0') }
 ```
 
 在消费方 `META-INF/mods.toml` 声明依赖，将 `examplemod` 替换为实际模组 ID。
@@ -17,7 +17,7 @@ dependencies { implementation fg.deobf('com.mofengbaizhi:starall_lib:1.0.0') }
 [[dependencies.examplemod]]
 modId="starall_lib"
 mandatory=true
-versionRange="[1.0.0,2.0.0)"
+versionRange="[1.1.0,2.0.0)"
 ordering="AFTER"
 side="BOTH"
 ```
@@ -35,6 +35,34 @@ side="BOTH"
 | `PlayerData` | `read` 在缺项时返回临时空标签，写入用 `getOrCreate`。在游戏线程操作，键名使用各模组的命名空间 | 活炉、储罐、手稿、驯龙进度 |
 | `ProjectileWeapons` | `remember` 保存发射栈，`resolve` 依次查快照、通过谓词的投射物物品、主副手 | `ArrowBowHandler`、`ProjectileWeaponHelper` |
 | `PacketRegistrar` | 每个 SimpleChannel 创建一个实例，双方按相同顺序调用 `toServer`、`toClient`，废弃编号用 `reserve` 占位 | `ModPackets` |
+
+| `ArmorTraits`、`StoredAttributes`、`TransientAttributes`、`PassiveEffect` | 提供装备解码、损坏判定、等级查询和属性解析，库负责扫描与同步 | `ArmorModifierHelper`、`DragonCards` |
+| `ToolResolver`、`DamageTransaction`、`DamageScale`、`KillLedger` | 注入工具类型、伤害规则和归属解析函数，按业务分别创建记录表 | `ToolHelper`、`TruePierce`、`MomoMercy`、`KillAttribution` |
+| `BossEncounter`、`BossHealth`、`SpawnReservations` | 管理血量阈值、血条与生成占位，实体保存阶段和回调状态 | `MomoCombatState`、`KtuluMomo`、`MomoBossPresence` |
+| `Targeting`、`SummonLifecycle`、`EntityFootprint`、`UuidBindings` | 传入目标过滤、跟随参数、退场动作及存档键 | 黏液机巧、活炉、驯龙杖 |
+| `ProjectileGuidance`、`WhipSimulation`、`SweptBlade` | 制导、鞭索模拟和扫掠计算 | `SwordGuidance`、`WhipPhysics`、`DreadsteelBlade` |
+| `RecipeValuation`、`FluidRecipeReader`、`LoadedChunkSweep` | 由消费方适配配方、定价及巡检预算 | `ConstructTechnique`、`ConstructFluidValues` |
+| `DailyStock`、`ItemPayment`、`GroundPath` | 每日库存、多币种按优先级支付、地面寻路 | `MomoMerchant` |
+| `RankTable`、`LockedRandomSource`、`PinyinSearch` | 等级曲线、随机源同步、可选拼音搜索 | 铁魔法法术、暮色森林、`PinyinHelper` |
+| `AnimationSessions`、`TrailFrame`、`TrajectoryRibbon` | 管理动画会话、拖尾方向和弹道几何 | 飞剑、黏液大炮 |
+| `client.ItemAnimation`、`client.AnimationResource`、`client.CinematicCamera`、`client.PortalRenderer` | 客户端关键帧、资源、镜头与传送门渲染 | `AnimationClip`、`StarwellIntro`、`StarwellIntroEffects` |
+
+### 扩展模板
+
+以下示例用两个血量阈值驱动三个阶段。每个实体独立保存 `stage`，载入时调用 `RULES.restore(savedStage)`。一次伤害跨过多个阈值时，回调按顺序执行。
+
+```java
+private static final BossEncounter RULES = new BossEncounter(64, 20, .75F, .5F);
+private int stage = 1;
+
+public void updateStage(float healthFraction, java.util.function.IntConsumer enterStage) {
+    stage = RULES.advance(stage, healthFraction, enterStage);
+}
+```
+
+接入其他装备系统时，继承 `ArmorTraits<T, M>`，实现 `decode`、`broken`、`level`。`decode` 对不支持的物品返回 `null`。`any` 在首件命中时返回，`total` 汇总等级，`count` 同时统计两种特性的件数。具体装备类型和词条 ID 由消费方提供。
+
+### 嵌套保护
 
 ```java
 private static final NestingGuard DAMAGE = new NestingGuard();
@@ -57,4 +85,4 @@ public static void applyOnce(Runnable damage) {
 - **依赖方向**　库只提供机制。主模组负责注册内容、选择匠魂工具谓词、定义存档键、网络协议和业务规则。沿用旧工具类入口，跨模组共享代码直接引用库的 API。
 - **联机**　协议表从主入口迁至 `network/ModPackets.java`。43 个上行、56 个下行，编号 8 保留。新增包追加在末尾，注册顺序不受可选模组是否安装影响。
 - **客户端边界**　44 个网络文件和 10 个内容文件引用客户端包。逐个判断是否已有物理端隔离后再移动，避免将客户端类型带进通用库。此处仅统计引用，不能据此认定专服崩溃。
-- **高耦合逻辑**　`ConstructTechnique`、`MomoMerchant`、`TruePierce` 是按字节最大的三个源文件。它们分别依赖蓝本、商人状态和伤害规则，业务状态及事件注册继续由主模组持有。后续拆分优先按存档、同步和结算职责进行。
+- **高耦合逻辑**　`ConstructTechnique`、`MomoMerchant`、`TruePierce` 是按字节最大的三个源文件。它们分别依赖蓝本、商人状态和伤害规则，业务状态及事件注册继续由主模组持有。估值、区块巡检、寻路、库存、支付和伤害事务已迁至库。

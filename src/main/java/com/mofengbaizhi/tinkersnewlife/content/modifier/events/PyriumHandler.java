@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.modifier.events;
 
+import com.mofengbaizhi.starall_lib.api.attribute.TransientAttributes;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.AncientSanctuaryModifier;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.BlazingModifier;
@@ -13,8 +14,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
@@ -137,13 +136,7 @@ public final class PyriumHandler {
         if (player.tickCount % 10 != 0) return;
         Attribute firePower = IronSpellsSpellAccess.spellPower("FIRE_SPELL_POWER");
         if (firePower == null) return;
-        AttributeInstance inst = player.getAttribute(firePower);
-        if (inst == null) return;
-        inst.removeModifier(FIRE_POWER_MODIFIER);
-        if (AncientSanctuaryModifier.wornBy(player)) {
-            inst.addTransientModifier(new AttributeModifier(FIRE_POWER_MODIFIER,
-                    "ancient_sanctuary_fire_power", AncientSanctuaryModifier.FIRE_POWER_BONUS,
-                    AttributeModifier.Operation.ADDITION));
-        }
+        TransientAttributes.bonus(player, firePower, FIRE_POWER_MODIFIER, "ancient_sanctuary_fire_power",
+                AncientSanctuaryModifier.wornBy(player) ? AncientSanctuaryModifier.FIRE_POWER_BONUS : 0);
     }
 }

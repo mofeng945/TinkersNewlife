@@ -44,13 +44,8 @@ public final class ArtificeWardSpell extends LearnableArtificeSpell {
         return new AnimationHolder(TinkersNewlife.prefix("artifice_ward_cast"), false);
     }
 
-    @Override public SpellRarity getRarity(int rank) {
-        return rank <= 1 ? SpellRarity.RARE : rank == 2 ? SpellRarity.EPIC : SpellRarity.LEGENDARY;
-    }
-
-    @Override public int getMinLevelForRarity(SpellRarity rarity) {
-        return rarity == SpellRarity.LEGENDARY ? 3 : rarity == SpellRarity.EPIC ? 2 : 1;
-    }
+    @Override public SpellRarity getRarity(int rank) { return RARE_INKS.at(rank); }
+    @Override public int getMinLevelForRarity(SpellRarity rarity) { return RARE_INKS.firstRank(rarity); }
 
     private Stats stats(int rank, LivingEntity caster) {
         int level = Math.max(1, Math.min(10, rank));

@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.util;
 
+import com.mofengbaizhi.starall_lib.api.combat.DamageTransaction;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -56,8 +57,29 @@ import java.util.function.Consumer;
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class TruePierce {
     // Treat the inner damage slices as a single hit for the Soul Ward timer.
-    private static final ThreadLocal<LivingEntity> WARD_MULTI_HIT = new ThreadLocal<>();
-    public static boolean applyingSlicesTo(LivingEntity target) { return WARD_MULTI_HIT.get() == target; }
+    private static final DamageTransaction DAMAGE = new DamageTransaction() {
+        @Override protected float health(LivingEntity target) { return rawHealth(target); }
+        @Override protected boolean begin(LivingEntity attacker, LivingEntity target) {
+            boolean active = AbsoluteDefense.begin(attacker);
+            AbsoluteDefense.noteSunblockTarget(target);
+            return active;
+        }
+        @Override protected void end(LivingEntity attacker) { AbsoluteDefense.end(attacker); }
+        @Override protected void hit(LivingEntity attacker, LivingEntity target, float amount) {
+            applyInner(attacker, target, com.mofengbaizhi.tinkersnewlife.content.modifier.VoidShelterModifier
+                    .reduceDirect(target, attacker, amount));
+        }
+        @Override protected void onLoss(LivingEntity attacker, LivingEntity target, float amount) {
+            if (target instanceof PierceAware aware) {
+                try {
+                    aware.onTruePierce(amount, source(target.level(), attacker));
+                } catch (Throwable ignored) {
+                    // Notification must not interrupt damage accounting.
+                }
+            }
+        }
+    };
+    public static boolean applyingSlicesTo(LivingEntity target) { return DAMAGE.activeOn(target); }
 
     private TruePierce() {
     }
@@ -648,38 +670,9 @@ public final class TruePierce {
         // ⓪ 绝对防御穿透：把"根本不看伤害标签、只看攻击者属性"的免疫（潘多拉之咒·现实压制）
         //    临时失效 —— 它是在 LivingAttackEvent 里直接取消打击的，标签和事件层顶开都够不着。
         //    必须包住整个打击过程，且无论从哪个分支返回都要摘掉临时修饰符。
-        boolean transcend = AbsoluteDefense.begin(attacker);
-        AbsoluteDefense.noteSunblockTarget(target);
-        float hpBefore = target.getHealth();
-        // ⭐⭐ §1231 **穿透前记一次"真身血"** ✗ —— ⭐ 用来算"这一击实际打掉多少" ✓
-        float rawBefore = rawHealth(target);
-        LivingEntity outerPierceTarget = WARD_MULTI_HIT.get();
-        WARD_MULTI_HIT.set(target);
-        try {
-            applyInner(attacker, target, com.mofengbaizhi.tinkersnewlife.content.modifier.VoidShelterModifier.reduceDirect(target, attacker, damage));
-        } finally {
-            if (outerPierceTarget == null) WARD_MULTI_HIT.remove(); else WARD_MULTI_HIT.set(outerPierceTarget);
-            if (transcend) AbsoluteDefense.end(attacker);
-        }
-
-        // ⭐ 穿透"告知"（见 {@link PierceAware}）：穿透是**分块连打 + 差额直补**，
-        //   目标常常**根本不经过 hurt()** ✗ ⇒ 想在"这一击"上做反馈/记账的实体，
-        //   例如墨默（一击必杀判定用 lastDamageTaken、受击语音在 hurt() 里播 ✗）会静音、记错账 ✗。
-        //   只在**真的掉血或已死**时通知 ✓（免疫时不该有受击音效/记账 ✗）。
-        if (target instanceof PierceAware aware) {
-            try {
-                if (target.getHealth() < hpBefore || target.isDeadOrDying()) {
-                    aware.onTruePierce(damage, source(target.level(), attacker));
-                }
-            } catch (Throwable ignored) {
-                // 告知失败不影响伤害结算 ✓
-            }
-        }
-        // ⭐⭐ §1231 **返回"这一击实际打掉的血"** ✗（⭐ 用户口径 ✓：
-        //   「**记得改血后补上受击事件和效果并返回对应伤害**」✓）
-        //   ⚠ 用 ⭐ `rawHealth` 的**前后差** ✗ ⭐ 而不是 ⭐ `want` ✓ ——
-        //     ⭐ 被免疫/被拦时它能 ⭐ **如实反映"其实没打掉"** ✓ ✓。
-        float tnlDealt = Math.max(0.0F, rawBefore - rawHealth(target));
+        var result = DAMAGE.apply(attacker, target, damage);
+        float rawBefore = result.before();
+        float tnlDealt = result.dealt();
         // TNL1400 诊断：真伤一点都没落地 ⇒ 打一条 INFO（每目标 1 秒最多一条）
         //   若这行**完全没出现** ⇒ 说明真伤引擎根本没被调用（不是这个 Boss 免疫的事）
         if (tnlDealt < 0.05F && !tnl$hasSetHealthOverride(target)) {

@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.util;
 
+import com.mofengbaizhi.starall_lib.api.combat.DamageScale;
 import com.mofengbaizhi.tinkersnewlife.content.entity.KtuluMomo;
 import com.mofengbaizhi.tinkersnewlife.content.handler.ConscienceHandler;
 import com.mofengbaizhi.tinkersnewlife.content.handler.MomoFavor;
@@ -11,8 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
 /** Normal hits are adjusted at LivingDamageEvent; true-pierce's health-delta budget must be adjusted before hurt. */
 public final class MomoMercy {
     private MomoMercy() {}
-    private record Hit(LivingEntity target, DamageSource source, boolean scaled) {}
-    private static final ThreadLocal<Hit> CURRENT = new ThreadLocal<>();
+    private static final DamageScale SCALE = new DamageScale(MomoMercy::boss, MomoMercy::multiplier);
 
     public static boolean boss(Entity actor) { return actor instanceof KtuluMomo momo && momo.tnl$isBossForm(); }
     public static float multiplier(ServerPlayer player) {
@@ -20,18 +20,10 @@ public final class MomoMercy {
     }
     /** Preserve the original damage source (notably anonymous magic and elemental immunities). */
     public static boolean hurt(Entity caster, LivingEntity target, DamageSource source, float amount, boolean scaled) {
-        if (!(target instanceof ServerPlayer) || !boss(caster)) return target.hurt(source, amount);
-        Hit previous = CURRENT.get();
-        CURRENT.set(new Hit(target, source, scaled));
-        try { return target.hurt(source, amount); }
-        finally { if (previous == null) CURRENT.remove(); else CURRENT.set(previous); }
+        return SCALE.hurt(caster, target, source, amount, scaled);
     }
-    /** Returns true when this hit replaces the ordinary Heart incoming-damage multiplier. */
+
     public static boolean handle(net.minecraftforge.event.entity.living.LivingDamageEvent event, ServerPlayer victim) {
-        Hit hit = CURRENT.get();
-        boolean scoped = hit != null && hit.target == victim && hit.source == event.getSource();
-        if (!scoped && !boss(event.getSource().getEntity())) return false;
-        if (!scoped || !hit.scaled) event.setAmount(event.getAmount() * multiplier(victim));
-        return true;
+        return SCALE.handle(event, victim);
     }
 }

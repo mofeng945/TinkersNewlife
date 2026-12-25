@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.modifier.events;
 
+import com.mofengbaizhi.starall_lib.api.attribute.TransientAttributes;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.WatcherWillModifier;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.util.ArmorModifierHelper;
@@ -9,8 +10,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
@@ -103,16 +102,7 @@ public final class WatcherWillHandler {
 
         Attribute castReduction = IronSpellsSpellAccess.attribute("CAST_TIME_REDUCTION");
         if (castReduction == null) return;                       // 没装铁魔法 ⇒ 跳过 ✓
-        AttributeInstance instance = player.getAttribute(castReduction);
-        if (instance == null) return;
-
-        instance.removeModifier(CAST_SPEED_UUID);
-        int level = levels(player);        // 多件叠加：四件 × 5 级 = 20 级 ⇒ +300%（用户口径"每级 15%"，不额外设限 ✓）
-        if (level > 0) {
-            instance.addTransientModifier(new AttributeModifier(CAST_SPEED_UUID,
-                    "watcher_will_cast_speed",
-                    CAST_SPEED_PER_LEVEL * level,
-                    AttributeModifier.Operation.ADDITION));
-        }
+        TransientAttributes.bonus(player, castReduction, CAST_SPEED_UUID, "watcher_will_cast_speed",
+                CAST_SPEED_PER_LEVEL * levels(player));
     }
 }

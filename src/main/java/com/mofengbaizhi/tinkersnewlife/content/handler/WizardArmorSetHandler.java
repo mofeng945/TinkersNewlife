@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.handler;
 
+import com.mofengbaizhi.starall_lib.api.attribute.TransientAttributes;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.item.WizardArmorItem;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsSpellAccess;
@@ -198,17 +199,7 @@ public final class WizardArmorSetHandler {
     /** 增删一个瞬时修饰符（值为 0 就移除 ✓ 幂等 ✓） */
     private static void setModifier(LivingEntity living, Attribute attr, UUID id, String name,
                                     double amount, AttributeModifier.Operation op) {
-        if (attr == null) return;
-        AttributeInstance inst = living.getAttribute(attr);
-        if (inst == null) return;
-        AttributeModifier old = inst.getModifier(id);
-        if (amount <= 0) {
-            if (old != null) inst.removeModifier(id);
-            return;
-        }
-        if (old != null && old.getAmount() == amount) return;   // 没变就别动 ✗（避免每帧同步）
-        if (old != null) inst.removeModifier(id);
-        inst.addTransientModifier(new AttributeModifier(id, name, amount, op));
+        TransientAttributes.set(living, attr, id, name, amount, op, amount > 0);
     }
 
     private static AttributeInstance attributeOf(LivingEntity living, Attribute attr) {

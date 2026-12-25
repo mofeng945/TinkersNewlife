@@ -1,21 +1,16 @@
 package com.mofengbaizhi.tinkersnewlife.content.curse;
 
+import com.mofengbaizhi.starall_lib.api.combat.KillLedger;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import javax.annotation.Nullable;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * <b>击杀归属记忆</b>：把"这个目标最后一击是谁打的"记下来，供<b>死亡事件回溯归属</b>用。
@@ -50,16 +45,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class KillAttribution {
 
     private KillAttribution() {}
+    private static final KillLedger LEDGER = new KillLedger(400, 512, KillLedger::playerBehind);
 
-    /** 记忆有效期（tick）= 20 秒 */
-    private static final int TTL_TICKS = 400;
-    /** 记忆表上限，超了就清一遍过期的（防长期挂机累积） */
-    private static final int MAX_ENTRIES = 512;
-
-    private record Entry(UUID attacker, long tick) {}
-
-    /** key = 受击者 UUID，value = 最后一击的主人 + 发生时刻（服务器 gameTime） */
-    private static final Map<UUID, Entry> LAST_HIT = new ConcurrentHashMap<>();
+    @SubscribeEvent
+    public static void stopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        LEDGER.clear();
+    }
 
     @SubscribeEvent
     public static void onLivingHurt(LivingHurtEvent event) {
@@ -91,88 +82,14 @@ public final class KillAttribution {
      * <p>没有玩家归属（野怪互殴、纯环境伤害）→ 不记 ✓（否则会把无主伤害错记成某个玩家）。
      */
     public static void remember(@Nullable Entity victim, @Nullable Entity attacker) {
-        if (victim == null || attacker == null) return;
-        if (victim.level().isClientSide) return;
-        ServerPlayer owner = playerBehind(attacker);
-        if (owner == null) return;
-        long now = victim.level().getGameTime();
-        LAST_HIT.put(victim.getUUID(), new Entry(owner.getUUID(), now));
-        if (LAST_HIT.size() > MAX_ENTRIES) prune(now);
+        LEDGER.remember(victim, attacker);
     }
 
-    /**
-     * <b>§784：给"即将打出的无主伤害"提前记上主人</b> ✓ —— 供领域直伤／咒言／反重力／雷电这类
-     * {@code damageSources().magic()} 的调用点使用 ✓。
-     *
-     * <h2>为什么需要它（用户实测：两次末影龙只算了 1 次 ✗）</h2>
-     * 那些路径**不带来源实体**✗ ⇒ 原版不会把玩家写进 {@code lastHurtByPlayer} ✗
-     * ⇒ 若目标**在此之前没有被玩家正常打过**（典型：被领域／咒言**直接磨死** ✗），
-     * {@link #onLivingHurt} 里的"回查最近一次主人"也就**查不到人** ✗ ⇒ 这一杀**不算任何人** ✗✗
-     * （存档实证：`minecraft:killed: minecraft:ender_dragon` 两次击杀只累计到 1 ✓）。
-     *
-     * <p>⇒ 在这些伤害**打出之前**调一次本方法 ✓：既写入记忆（供后续无主伤害回查 ✓），
-     * 也**立刻**把 {@code lastHurtByPlayer/Mob} 补到目标身上 ✓ ⇒ 死亡结算一定能认出玩家 ✓
-     * （战利品 `killed_by_player` ✓ 与成就 `player_killed_entity` ✓ 都会成立 ✓）。
-     *
-     * <p>⚠ 语义边界：**施术者确实造成了这次伤害**时才可以调 ✓（领域里被磨死的怪 ✓ 咒言命中的目标 ✓
-     * 都符合 ✓）；"静默移除／主动收回"这类**不算击杀**的死亡仍应走 {@link #forget} ✗。
-     *
-     * @param victim   即将受伤的目标
-     * @param attacker 造成伤害的一方（玩家本人 ✓ / 投射物主人 ✓ / 玩家拥有的生物 ✓）
-     */
     public static void credit(@Nullable LivingEntity victim, @Nullable Entity attacker) {
-        if (victim == null || attacker == null) return;
-        if (victim.level().isClientSide) return;
-        try {
-            ServerPlayer owner = playerBehind(attacker);
-            if (owner == null) return;
-            remember(victim, owner);          // ① 写入记忆：后续无主伤害回查得到 ✓
-            victim.setLastHurtByPlayer(owner); // ② 立刻补归属：死亡结算立刻认得出 ✓
-            victim.setLastHurtByMob(owner);
-        } catch (Throwable ignored) {
-            // 补归属失败绝不影响伤害结算 ✗
-        }
+        LEDGER.credit(victim, attacker);
     }
 
-    /** 回查"最后一击的主人"；没有 / 已过期 / 人已下线 → null ✓ */
-    @Nullable
-    public static ServerPlayer find(@Nullable LivingEntity victim) {
-        if (victim == null || victim.level().isClientSide) return null;
-        Entry entry = LAST_HIT.get(victim.getUUID());
-        if (entry == null) return null;
-        long now = victim.level().getGameTime();
-        // now < tick：换维度/存档重载导致 gameTime 回退，按过期处理，免得记错人 ✗
-        if (now - entry.tick() > TTL_TICKS || now < entry.tick()) {
-            LAST_HIT.remove(victim.getUUID(), entry);
-            return null;
-        }
-        MinecraftServer server = victim.level().getServer();
-        if (server == null) return null;
-        ServerPlayer player = server.getPlayerList().getPlayer(entry.attacker());
-        if (player == null) LAST_HIT.remove(victim.getUUID(), entry);   // 人已下线，顺手清掉
-        return player;
-    }
-
-    /**
-     * 伤害源背后的玩家：本人 ✓ / 投射物主人 ✓ / 玩家拥有的生物（驯服宠仆、带主人的召唤物）✓。
-     * <p>⚠ **故意不含**"本模组释放体"的归属查询（{@code CursedSpiritTechnique.ownerOfReleased}）：
-     * 那个是 O(玩家数 × 记录数) 的查询，放在**每次受击**上太贵 ✗ ——
-     * 它只在"死亡且前面几种都查不到"时才试一次（{@code WuWeiHandler#onKill}）✓。
-     */
-    @Nullable
-    public static ServerPlayer playerBehind(@Nullable Entity attacker) {
-        if (attacker instanceof ServerPlayer sp) return sp;
-        if (attacker instanceof Projectile p && p.getOwner() instanceof ServerPlayer sp) return sp;
-        if (attacker instanceof OwnableEntity o && o.getOwner() instanceof ServerPlayer sp) return sp;
-        return null;
-    }
-
-    /** 忘掉某个目标的归属（"静默移除／主动收回"这类**不算击杀**的死亡必须调它 ✗，否则会被算成玩家的击杀）； */
-    public static void forget(@Nullable Entity victim) {
-        if (victim != null) LAST_HIT.remove(victim.getUUID());
-    }
-
-    private static void prune(long now) {
-        LAST_HIT.entrySet().removeIf(e -> now - e.getValue().tick() > TTL_TICKS);
-    }
+    @Nullable public static ServerPlayer find(@Nullable LivingEntity victim) { return LEDGER.find(victim); }
+    @Nullable public static ServerPlayer playerBehind(@Nullable Entity attacker) { return KillLedger.playerBehind(attacker); }
+    public static void forget(@Nullable Entity victim) { LEDGER.forget(victim); }
 }

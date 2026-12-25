@@ -1,5 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
+import com.mofengbaizhi.starall_lib.api.entity.Targeting;
+import com.mofengbaizhi.starall_lib.api.entity.SummonLifecycle;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -25,7 +27,6 @@ import software.bernie.geckolib.core.animation.*;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
-import java.util.Comparator;
 import java.util.UUID;
 
 public final class SlimeContraption extends PathfinderMob implements GeoEntity {
@@ -101,13 +102,8 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
         if (!(level() instanceof ServerLevel world) || !isAlive()) return;
         long now = world.getGameTime();
         Player owner = ownerId == null ? null : world.getPlayerByUUID(ownerId);
-        if (vanishTicks > 0 || now >= expires || owner == null || !owner.isAlive()) {
-            if (vanishTicks == 0) {
-                poof(world);
-                vanishTicks = 4;
-            } else if (--vanishTicks == 0) {
-                discard();
-            }
+        if (vanishTicks > 0 || SummonLifecycle.expired(owner, now, expires)) {
+            vanishTicks = SummonLifecycle.depart(this, vanishTicks, 4, () -> poof(world));
             return;
         }
         if (summonRevealTicks > 0) {
@@ -127,15 +123,8 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
             slimeTarget = null;
         }
         if (tickCount % 5 == 1 || getTarget() != null && !valid(getTarget(), owner)) {
-            LivingEntity recent = owner.getLastHurtMob();
-            if (owner.tickCount - owner.getLastHurtMobTimestamp() > 200) recent = null;
-            LivingEntity assisted = recent;
-            setTarget(world.getEntitiesOfClass(Mob.class, getBoundingBox().inflate(RANGE),
-                            mob -> (mob.getTarget() == owner || mob instanceof NeutralMob neutral && neutral.isAngryAt(owner))
-                                    && valid(mob, owner) && hasLineOfSight(mob)).stream()
-                    .min(Comparator.comparingDouble(this::distanceToSqr))
-                    .map(LivingEntity.class::cast)
-                    .orElse(valid(assisted, owner) && hasLineOfSight(assisted) ? assisted : null));
+            setTarget(Targeting.defend(this, owner, RANGE, 200,
+                    candidate -> valid(candidate, owner) && hasLineOfSight(candidate)));
         }
         LivingEntity target = releaseSlimeAt != 0 ? slimeTarget : getTarget();
         if (!valid(target, owner) || !hasLineOfSight(target)) {
@@ -177,9 +166,8 @@ public final class SlimeContraption extends PathfinderMob implements GeoEntity {
     }
 
     private boolean valid(LivingEntity target, Player owner) {
-        return target != null && target != this && target != owner && target.isAlive() && !target.isSpectator()
-                && !(target instanceof Player player && !owner.canHarmPlayer(player))
-                && !owner.isAlliedTo(target) && distanceToSqr(target) <= RANGE * RANGE;
+        return target != this && Targeting.enemy(owner, target) && !target.isSpectator()
+                && distanceToSqr(target) <= RANGE * RANGE;
     }
 
     private boolean shoot(Player owner, LivingEntity target, ItemStack tool) {

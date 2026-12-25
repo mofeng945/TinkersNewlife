@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks;
 
+import com.mofengbaizhi.starall_lib.api.entity.Targeting;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
@@ -12,7 +13,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -24,18 +24,13 @@ public final class SlimeCannonSpell extends LearnableArtificeSpell {
     private static final ResourceLocation ID = TinkersNewlife.prefix("slime_cannon");
     private static final DefaultConfig CONFIG = new DefaultConfig().setSchoolResource(ArtificeSchool.ID)
             .setMinRarity(SpellRarity.COMMON).setMaxLevel(8).setCooldownSeconds(45).setAllowCrafting(true).build();
-    private static final SpellRarity[] INKS = {SpellRarity.COMMON, SpellRarity.UNCOMMON, SpellRarity.RARE,
-            SpellRarity.EPIC, SpellRarity.LEGENDARY};
 
     public SlimeCannonSpell() { baseManaCost = 100; castTime = 100; }
     @Override public ResourceLocation getSpellResource() { return ID; }
     @Override public DefaultConfig getDefaultConfig() { return CONFIG; }
     @Override public CastType getCastType() { return CastType.LONG; }
-    @Override public SpellRarity getRarity(int rank) { return INKS[Math.max(0, Math.min(4, rank - 1))]; }
-    @Override public int getMinLevelForRarity(SpellRarity rarity) {
-        for (int i = 0; i < INKS.length; i++) if (INKS[i] == rarity) return i + 1;
-        return 1;
-    }
+    @Override public SpellRarity getRarity(int rank) { return STANDARD_INKS.at(rank); }
+    @Override public int getMinLevelForRarity(SpellRarity rarity) { return STANDARD_INKS.firstRank(rarity); }
 
     private int duration(LivingEntity caster) {
         float power = getEntityPowerMultiplier(caster);
@@ -55,9 +50,7 @@ public final class SlimeCannonSpell extends LearnableArtificeSpell {
     }
 
     private BlockHitResult aim(LivingEntity caster) {
-        var eye = caster.getEyePosition();
-        return caster.level().clip(new ClipContext(eye, eye.add(caster.getLookAngle().scale(12)),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
+        return Targeting.aim(caster, 12);
     }
 
     @Override public boolean checkPreCastConditions(Level level, int rank, LivingEntity caster, MagicData data) {

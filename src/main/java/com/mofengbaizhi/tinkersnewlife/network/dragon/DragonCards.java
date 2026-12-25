@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.network.dragon;
 
+import com.mofengbaizhi.starall_lib.api.attribute.StoredAttributes;
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.handler.DragonStaffHandler;
 import net.minecraft.nbt.CompoundTag;
@@ -11,7 +12,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
@@ -89,11 +89,9 @@ public final class DragonCards {
         }
         TinkersNewlife.CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new PitView(new Open(cards,token), DragonStaffHandler.canStartPit(player), DragonStaffHandler.pitRemaining(player), refresh));
     }
-    public static double attribute(CompoundTag data,Attribute stat) {
-        String id=Objects.requireNonNull(ForgeRegistries.ATTRIBUTES.getKey(stat)).toString();
-        for(Tag t:data.getList("Attributes",Tag.TAG_COMPOUND)) { var tag=(CompoundTag)t;
-            if (id.equals(tag.getString("Name"))) { AttributeInstance temp=new AttributeInstance(stat,a->{});temp.load(tag);com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.stripStoredAttribute(stat,temp);return temp.getValue(); }}
-        return stat.getDefaultValue();
+    public static double attribute(CompoundTag data, Attribute stat) {
+        return StoredAttributes.read(data, stat,
+                com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier::stripStoredAttribute);
     }
     public record Open(List<CompoundTag> cards, UUID token) {
         public Open(FriendlyByteBuf buf) { this(buf.readList(b->Objects.requireNonNull(b.readNbt())),buf.readUUID()); }
