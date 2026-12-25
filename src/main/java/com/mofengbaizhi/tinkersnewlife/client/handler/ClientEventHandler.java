@@ -15,6 +15,7 @@ import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordFootRenderer;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.FlyingSwordRenderer;
 import com.mofengbaizhi.tinkersnewlife.client.renderer.YoYoRenderer;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
+import com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader;
 import com.mofengbaizhi.tinkersnewlife.content.ModMenus;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.QuantumBagModifier;
 import com.mofengbaizhi.tinkersnewlife.network.tools.PacketDragonStaffUse;
@@ -152,8 +153,11 @@ public class ClientEventHandler {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.SLIME_CANNON.get(),
                 com.mofengbaizhi.tinkersnewlife.client.renderer.SlimeCannonRenderer::new);
-        event.registerEntityRenderer(ModEntities.MAGMA_CLUSTER_BOMB.get(),
-                com.mofengbaizhi.tinkersnewlife.client.renderer.MagmaClusterBombRenderer::new);
+        if (IntegrationLoader.isIronSpells()) {
+            event.registerEntityRenderer(
+                    com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsEntities.MAGMA_CLUSTER_BOMB.get(),
+                    com.mofengbaizhi.tinkersnewlife.client.renderer.MagmaClusterBombRenderer::new);
+        }
         event.registerEntityRenderer(ModEntities.CLAY_DOUBLE.get(),
                 com.mofengbaizhi.tinkersnewlife.client.renderer.ClayDoubleRenderer::new);
         event.registerEntityRenderer(ModEntities.SLIME_TRAP.get(),

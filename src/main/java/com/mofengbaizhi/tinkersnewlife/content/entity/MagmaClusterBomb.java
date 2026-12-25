@@ -1,6 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
-import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
+import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsEntities;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.MagmaClusterSpell;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.entity.spells.magma_ball.FireBomb;
@@ -75,7 +75,7 @@ public final class MagmaClusterBomb extends ThrowableProjectile {
         explode(owner, spell);
         double startAngle = random.nextDouble() * Math.PI * 2;
         for (int i = 0; i < count; i++) {
-            var bomb = ModEntities.MAGMA_CLUSTER_BOMB.get().create(level());
+            var bomb = IronSpellsEntities.MAGMA_CLUSTER_BOMB.get().create(level());
             if (bomb == null) continue;
             double angle = startAngle + Math.PI * 2 * i / count;
             Vec3 velocity = new Vec3(.34 * Math.cos(angle), .26 + random.nextDouble() * .09, .34 * Math.sin(angle));

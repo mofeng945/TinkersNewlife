@@ -45,12 +45,6 @@ public class ModEntities {
                     com.mofengbaizhi.tinkersnewlife.content.entity.SlimeTrap::new, MobCategory.MISC)
                     .sized(2F, .16F).clientTrackingRange(8).build("tinkersnewlife:slime_trap"));
 
-    public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.MagmaClusterBomb>> MAGMA_CLUSTER_BOMB =
-            ENTITIES.register("magma_cluster_bomb", () -> EntityType.Builder.of(
-                    com.mofengbaizhi.tinkersnewlife.content.entity.MagmaClusterBomb::new, MobCategory.MISC)
-                    .sized(.65F, .65F).fireImmune().noSave().clientTrackingRange(12)
-                    .updateInterval(1).build("tinkersnewlife:magma_cluster_bomb"));
-
     public static final RegistryObject<EntityType<com.mofengbaizhi.tinkersnewlife.content.entity.SlimeCannon>> SLIME_CANNON =
             ENTITIES.register("slime_cannon", () -> EntityType.Builder.of(
                     com.mofengbaizhi.tinkersnewlife.content.entity.SlimeCannon::new, MobCategory.MISC)

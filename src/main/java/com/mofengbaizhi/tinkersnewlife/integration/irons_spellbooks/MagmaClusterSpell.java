@@ -1,7 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import com.mofengbaizhi.tinkersnewlife.content.entity.MagmaClusterBomb;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.events.SpellCooldownAddedEvent;
@@ -83,7 +82,7 @@ public final class MagmaClusterSpell extends LearnableArtificeSpell {
             }
         } else {
             Stats stats = stats(rank, player);
-            var bomb = ModEntities.MAGMA_CLUSTER_BOMB.get().create(level);
+            var bomb = IronSpellsEntities.MAGMA_CLUSTER_BOMB.get().create(level);
             if (bomb != null) {
                 var direction = player.getLookAngle();
                 bomb.launch(player, player.getEyePosition().add(direction.scale(.75)), direction.scale(stats.speed() / 20),

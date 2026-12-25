@@ -192,6 +192,7 @@ public final class IntegrationLoader {
         warnAboutMisspelledIds();
         if (isIronSpells()) {
             com.mofengbaizhi.tinkersnewlife.content.ModItems.IRON_SPELLBOOKS_ITEMS.register(bus);
+            com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsEntities.ENTITIES.register(bus);
             com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.ArtificeSchool.register(bus);
         }
 
