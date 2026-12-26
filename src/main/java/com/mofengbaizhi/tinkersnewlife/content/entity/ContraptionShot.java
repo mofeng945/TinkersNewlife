@@ -1,7 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.content.entity;
 
+import com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader;
 import com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.SlimeContraptionSpell;
-import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -54,9 +54,9 @@ public final class ContraptionShot extends ThrowableItemProjectile {
 
     @Override protected void onHitEntity(EntityHitResult hit) {
         if (level().isClientSide || !canHitEntity(hit.getEntity())) return;
-        if (getOwner() instanceof Player owner && SpellRegistry.getSpell(SlimeContraptionSpell.ID) instanceof SlimeContraptionSpell spell) {
+        if (getOwner() instanceof Player owner && IntegrationLoader.isIronSpells()) {
             float impact = ranged ? damage * (float) getDeltaMovement().length() : damage;
-            hit.getEntity().hurt(spell.shotDamage(this, owner, ranged), impact);
+            SlimeContraptionSpell.applyShotDamage(this, owner, hit.getEntity(), ranged, impact);
         }
         Vec3 contact = hit.getEntity().getBoundingBox().clip(position(), position().add(getDeltaMovement()))
                 .orElseGet(() -> hit.getEntity().getBoundingBox().getCenter());

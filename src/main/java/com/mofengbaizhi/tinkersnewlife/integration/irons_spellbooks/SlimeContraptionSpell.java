@@ -7,6 +7,7 @@ import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.ICastData;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.damage.SpellDamageSource;
 import com.mofengbaizhi.tinkersnewlife.content.ModEntities;
 import net.minecraft.core.BlockPos;
@@ -86,6 +87,12 @@ public final class SlimeContraptionSpell extends LearnableArtificeSpell {
             }
         }
         super.onCast(level, rank, caster, source, data);
+    }
+
+    public static void applyShotDamage(Entity shot, Entity owner, Entity target, boolean projectile, float impact) {
+        if (SpellRegistry.getSpell(ID) instanceof SlimeContraptionSpell spell) {
+            target.hurt(spell.shotDamage(shot, owner, projectile), impact);
+        }
     }
 
     public SpellDamageSource shotDamage(Entity shot, Entity owner, boolean projectile) {
