@@ -51,13 +51,41 @@ apply from: file('gradle/forge-dependencies.gradle')
 // Development uses mapped classes. Only the release archive contains the reobfuscated nested mod.
 dependencies { implementation files(librarySources.output) }
 
+def mixinExtrasGroup = 'io.github.llamalad7'
+def mixinExtrasArtifact = 'mixinextras-forge'
+def mixinExtrasVersion = '0.5.4'
+def mixinExtrasJar = configurations.create('mixinExtrasJar') {
+    canBeConsumed = false
+    transitive = false
+}
+repositories {
+    mavenCentral {
+        content {
+            includeModule(mixinExtrasGroup, mixinExtrasArtifact)
+            includeModule(mixinExtrasGroup, 'mixinextras-common')
+        }
+    }
+}
+dependencies {
+    add(mixinExtrasJar.name, "${mixinExtrasGroup}:${mixinExtrasArtifact}:${mixinExtrasVersion}")
+    compileOnly("${mixinExtrasGroup}:mixinextras-common:${mixinExtrasVersion}") { transitive = false }
+    runtimeOnly files(mixinExtrasJar)
+}
+
 def nestedMetadata = layout.buildDirectory.file('generated/starall/metadata.json')
-def metadataJson = groovy.json.JsonOutput.toJson([jars: [[
+def starallEntry = [
     identifier: [group: starall.group, artifact: starall.name],
     version: [range: libraryRange, artifactVersion: starall.version],
     path: 'META-INF/jarjar/' + libraryJar.get().archiveFileName.get(),
     isObfuscated: true
-]]])
+]
+def mixinExtrasEntry = [
+    identifier: [group: mixinExtrasGroup, artifact: mixinExtrasArtifact],
+    version: [range: "[${mixinExtrasVersion},)", artifactVersion: mixinExtrasVersion],
+    path: "META-INF/jarjar/${mixinExtrasArtifact}-${mixinExtrasVersion}.jar",
+    isObfuscated: true
+]
+def metadataJson = groovy.json.JsonOutput.toJson([jars: [starallEntry, mixinExtrasEntry]])
 def generateMetadata = tasks.register('starallMetadata') {
     inputs.property 'json', metadataJson
     outputs.file nestedMetadata
@@ -85,6 +113,7 @@ tasks.named('jar', Jar).configure {
     dependsOn ':starall_lib:reobfJar', generateMetadata
     into('META-INF/jarjar') {
         from libraryJar.flatMap { it.archiveFile }
+        from mixinExtrasJar
         from nestedMetadata
     }
     exclude '.cache/**'
@@ -98,18 +127,19 @@ def verifyStarall = tasks.register('verifyStarall') {
     dependsOn 'reobfJar'
     def release = tasks.named('jar', Jar).flatMap { it.archiveFile }
     def standalone = libraryJar.flatMap { it.archiveFile }
-    inputs.files release, standalone
+    inputs.files release, standalone, mixinExtrasJar
     doLast {
         def libFile = standalone.get().asFile
         new java.util.zip.ZipFile(release.get().asFile).withCloseable { archive ->
             def metadata = archive.getEntry('META-INF/jarjar/metadata.json')
             if (!metadata) throw new GradleException('Missing JarJar metadata')
-            def record = new groovy.json.JsonSlurper().parse(archive.getInputStream(metadata)).jars.find {
-                it.identifier.artifact == 'starall_lib'
-            }
-            def nested = record ? archive.getEntry(record.path) : null
-            if (!nested || !Arrays.equals(archive.getInputStream(nested).bytes, libFile.bytes)) {
-                throw new GradleException('Embedded Starall Lib differs from the standalone release')
+            def records = new groovy.json.JsonSlurper().parse(archive.getInputStream(metadata)).jars
+            [[starallEntry, libFile], [mixinExtrasEntry, mixinExtrasJar.singleFile]].each { expected, source ->
+                def record = records.find { it.identifier == expected.identifier }
+                def nested = record?.path == expected.path.toString() ? archive.getEntry(record.path) : null
+                if (!nested || !Arrays.equals(archive.getInputStream(nested).bytes, source.bytes)) {
+                    throw new GradleException("Embedded ${expected.identifier.artifact} differs from the standalone JAR")
+                }
             }
         }
     }
