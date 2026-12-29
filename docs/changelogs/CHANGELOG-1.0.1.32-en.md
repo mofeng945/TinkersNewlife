@@ -2,7 +2,7 @@
 
 December 29, 2026 · Minecraft 1.20.1 · Forge · Changes since 1.0.1.31-hotfix3
 
-## Tinker's Codex
+## Tinker's Spellbook
 
 With Iron's Spells 'n Spellbooks installed, assemble a modular spellbook at a Tinker's Anvil. Try a leather cover, paper pages, a wooden spine and a flint inscription. Equip it in the spellbook slot to activate its bonuses.
 
@@ -31,7 +31,7 @@ Books start with three upgrade slots and one ability slot. Each upgrade costs on
 
 ## Specialization and upgrade orbs
 
-- Spell Power Specialization grants 5% power for one school per application on modular staffs and the Codex. Combine hogskin, paper, a Book and Quill and the school's focus for one upgrade slot. Repeat a school or mix schools. One unnumbered modifier tracks each school separately and uses native percentage formatting.
+- Spell Power Specialization grants 5% power for one school per application on modular staffs and the spellbook. Combine hogskin, paper, a Book and Quill and the school's focus for one upgrade slot. Repeat a school or mix schools. One unnumbered modifier tracks each school separately and uses native percentage formatting.
 - Recipe reloads discover registered schools with usable power attributes and focus items, including add-ons. Data packs can override generated recipes by ID. If focuses overlap, the station selects one matching recipe.
 - Apply Iron's upgrade orbs to compatible modifiable equipment at a Tinker Station or Tinker's Anvil. Put equipment in the tool slot and one stack of orbs in the inputs. Each operation uses one orb and respects Iron's slot and upgrade limits. Orb bonuses stack with specialization.
 
@@ -39,7 +39,7 @@ Books start with three upgrade slots and one ability slot. Each upgrade costs on
 
 - The HUD frames the current spell and shows up to three smaller neighbors above and below. Selection wraps and slides in either direction. Drag the HUD in the F6 editor and press Esc to save.
 - In first person, use the spell wheel control to raise the book and scroll to turn pages. The main-hand item is hidden temporarily and the HUD stays behind the book. The left page shows the icon, name, school, level, mana cost, cast time and cooldown. The right page shows the description and dynamic effects. Cooldowns account for the casting source. Unlearned spells use Iron's obfuscation rules. Fixed formatting errors in descriptions containing percent signs.
-- In third person the HUD stays on screen while the local character opens the equipped book and turns pages. The held item and hip book are temporarily hidden. Supports standard Iron's open models and the Codex's material appearance. This animation is local to the client.
+- In third person the HUD stays on screen while the local character opens the equipped book and turns pages. The held item and hip book are temporarily hidden. Supports standard Iron's open models and the spellbook's material appearance. This animation is local to the client.
 - Scroll five slots at a time at the inscription table when a book exceeds 15 slots. Buttons target the actual slot index, supporting the first 128 slots within the existing packet format.
 
 ## Dragon Staff transfers
@@ -52,5 +52,5 @@ Books start with three upgrade slots and one ability slot. Each upgrade costs on
 
 - Tools and parts use native Tinkers' variant enumeration for all visible, compatible registered materials, including add-ons. Duplicate tool stacks are filtered and glove ring slots are initialized. Venom is excluded from new inscriptions and repair kits.
 - Fixed a startup crash from resolving `SpellDamageSource` during slime contraption projectile registration without Iron's Spells. Optional bucket models fall back to empty containers when both the fluid and bucket are absent.
-- The Codex uses `tinkersnewlife:tinkers_spellbook`. Older item and modifier IDs migrate, and retired materials retain legacy stats on existing books. Missing materials, missing spells and insufficient capacity trigger safeguards for stored spells. Older school-specific upgrades merge while retaining bonuses and spent slots.
+- The spellbook uses `tinkersnewlife:tinkers_spellbook`. Older item and modifier IDs migrate, and retired materials retain legacy stats on existing books. Missing materials, missing spells and insufficient capacity trigger safeguards for stored spells. Older school-specific upgrades merge while retaining bonuses and spent slots.
 - Bundles Starall Lib 1.4.4 and MixinExtras Forge 0.5.4. Replace the older Tinkers Newlife JAR when updating. Spellbook and dragon features require Iron's Spells 'n Spellbooks and Ice and Fire respectively.
