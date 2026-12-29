@@ -30,6 +30,7 @@ import slimeknights.tconstruct.library.tools.definition.module.material.ToolMate
 import slimeknights.tconstruct.library.tools.helper.ToolBuildHandler;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
 import slimeknights.tconstruct.library.tools.definition.ToolDefinition;
+import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
 import slimeknights.tconstruct.library.tools.part.ToolPartItem;
 
 import java.util.Collection;
@@ -206,7 +207,6 @@ public class ModCreativeTabs {
                                 if (anyLoaded("irons_spellbooks")) {
                                     CodexItems.CASTS.forEach(cast -> output.accept(cast.get()));
                                     CodexItems.PARTS.forEach(part -> addAllPartVariants(output, part.get()));
-                                    addAllToolVariants(output, CodexItems.DEFINITION, CodexItems.BOOK.get());
                                 }
                                 output.accept(ModItems.YO_YO_WHEEL_CAST.get());
                                 output.accept(ModItems.YO_YO_WHEEL_SAND_CAST.get());
@@ -260,6 +260,9 @@ public class ModCreativeTabs {
                                 addAllToolVariants(output, com.mofengbaizhi.tinkersnewlife.content.item.WhipItem.WHIP_DEFINITION, ModItems.WHIP.get());   // §1047 鞭子
                                 if (anyLoaded("irons_spellbooks", "goety")) {
                                     addAllToolVariants(output, ModularStaffItem.MODULAR_STAFF_DEFINITION, ModItems.MODULAR_STAFF.get());
+                                }
+                                if (anyLoaded("irons_spellbooks")) {
+                                    addSpellbooks(output);
                                 }
                                 addAllToolVariants(output, FlyingSwordItem.FLYING_SWORD_DEFINITION, ModItems.FLYING_SWORD.get());
                                 addAllToolVariants(output, YoYoItem.YO_YO_DEFINITION, ModItems.YO_YO.get());
@@ -399,6 +402,23 @@ public class ModCreativeTabs {
     // ============================================================
     //  辅助方法：添加所有部件材质变体
     // ============================================================
+
+    private static void addSpellbooks(CreativeModeTab.Output output) {
+        Item book = CodexItems.BOOK.get();
+        if (book instanceof IModifiable modifiable && CodexItems.DEFINITION.isDataLoaded() && MaterialRegistry.isFullyLoaded()) {
+            List<String> names = List.of("leather", "paper", "wood", "flint");
+            var parts = new java.util.ArrayList<MaterialVariant>();
+            for (int i = 0; i < names.size(); i++) {
+                var material = new MaterialId("tconstruct", names.get(i));
+                if (!CodexItems.PARTS.get(i).get().canUseMaterial(material)) break;
+                parts.add(MaterialVariant.of(material, ""));
+            }
+            if (parts.size() == names.size()) {
+                output.accept(ToolBuildHandler.buildItemFromMaterials(modifiable, new MaterialNBT(parts)));
+            }
+        }
+        addAllToolVariants(output, CodexItems.DEFINITION, book);
+    }
 
     private static void addAllPartVariants(CreativeModeTab.Output output, ToolPartItem partItem) {
         boolean codexPart = CodexStats.isBookPart(partItem.getStatType());
