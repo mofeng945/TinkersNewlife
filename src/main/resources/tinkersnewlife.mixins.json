@@ -69,6 +69,9 @@
     "ServerBossEventMixin"
   ],
   "client": [
+    "CodexInscriptionMixin",
+    "CodexWheelMixin",
+    "CodexBarMixin",
     "SlimeCannonCameraMixin",
     "SlimeCannonFlightPoseMixin",
     "SlimeCannonElytraMixin",
