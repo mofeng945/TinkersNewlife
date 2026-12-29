@@ -32,7 +32,7 @@ def label(material):
         return {'tconstruct:slimeskin':'大地黏液皮', 'tconstruct:skyslimeskin':'天空黏液皮',
                 'tconstruct:enderslimeskin':'末影黏液皮'}[material]
     key = 'material.' + material.replace(':', '.').replace('#', '.')
-    return LANG.get(key, '毒液' if material == 'tconstruct:venom' else material.split(':')[1])
+    return LANG.get(key, material.split(':')[1])
 
 
 def tint(source, color):

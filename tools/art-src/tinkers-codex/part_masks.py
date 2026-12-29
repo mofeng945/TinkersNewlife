@@ -18,7 +18,7 @@ def outline(mask):
     for left, top in [(0, 1), (2, 1), (1, 0), (1, 2)]:
         neighbor = padded.crop((left, top, left + 16, top + 16))
         interior = ImageChops.darker(interior, neighbor)
-    result = Image.new('RGBA', mask.size, '#817465')
+    result = Image.new('RGBA', mask.size, '#323232')
     result.putalpha(ImageChops.subtract(mask, interior))
     return result
 
