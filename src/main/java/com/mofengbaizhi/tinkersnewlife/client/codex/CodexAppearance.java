@@ -7,10 +7,20 @@ import com.mofengbaizhi.tinkersnewlife.client.renderer.WizardArmorTextures;
 import com.mofengbaizhi.tinkersnewlife.content.codex.CodexItems;
 import com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ModelEvent;
@@ -18,6 +28,8 @@ import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import top.theillusivec4.curios.api.SlotContext;
+import top.theillusivec4.curios.api.client.ICurioRenderer;
 
 @Mod.EventBusSubscriber(modid = TinkersNewlife.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class CodexAppearance implements HeldBook.Binding {
@@ -60,10 +72,33 @@ public final class CodexAppearance implements HeldBook.Binding {
         if (IntegrationLoader.isIronSpells()) event.enqueueWork(CurioRenderer::register);
     }
 
-    private static final class CurioRenderer {
+    private static final class CurioRenderer implements ICurioRenderer {
         static void register() {
             top.theillusivec4.curios.api.client.CuriosRendererRegistry.register(CodexItems.BOOK.get(),
-                    io.redspace.ironsspellbooks.render.SpellBookCurioRenderer::new);
+                    CurioRenderer::new);
+        }
+
+        @Override
+        public <T extends LivingEntity, M extends EntityModel<T>> void render(
+                ItemStack stack, SlotContext slot, PoseStack pose, RenderLayerParent<T, M> parent,
+                MultiBufferSource buffers, int light, float swing, float swingAmount, float partialTicks,
+                float age, float yaw, float pitch) {
+            if (!(parent.getModel() instanceof HumanoidModel<?> model)) return;
+            LivingEntity wearer = slot.entity();
+            boolean armored = !wearer.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                    || !wearer.getItemBySlot(EquipmentSlot.LEGS).isEmpty();
+            pose.pushPose();
+            try {
+                model.body.translateAndRotate(pose);
+                pose.translate((armored ? -6.2 : -5.2) / 16, 12.5 / 16, 1.25 / 16);
+                pose.mulPose(Axis.YP.rotationDegrees(-90));
+                pose.mulPose(Axis.ZP.rotationDegrees(90));
+                pose.scale(0.44f, 0.44f, 0.44f);
+                Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.NONE, light,
+                        OverlayTexture.NO_OVERLAY, pose, buffers, wearer.level(), wearer.getId());
+            } finally {
+                pose.popPose();
+            }
         }
     }
 
