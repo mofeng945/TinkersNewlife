@@ -11,6 +11,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
 import java.util.function.IntFunction;
+import java.util.function.IntToDoubleFunction;
 
 public final class BookLayout {
     private static final ResourceLocation WIDGETS = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png");
@@ -28,7 +29,7 @@ public final class BookLayout {
 
     public static void cardsAt(GuiGraphics graphics, int center, int centerY, int selected, int count,
                                IntFunction<ResourceLocation> icons) {
-        drawCards(graphics, center, centerY, selected, count, 0, icons);
+        drawCards(graphics, center, centerY, selected, count, 0, icons, index -> 0);
     }
 
     public static final class CardSlider {
@@ -49,6 +50,11 @@ public final class BookLayout {
 
         public void draw(GuiGraphics graphics, int center, int centerY, int selected, int count,
                          IntFunction<ResourceLocation> icons) {
+            draw(graphics, center, centerY, selected, count, icons, index -> 0);
+        }
+
+        public void draw(GuiGraphics graphics, int center, int centerY, int selected, int count,
+                         IntFunction<ResourceLocation> icons, IntToDoubleFunction cooldowns) {
             long now = Util.getMillis();
             if (count != previousCount || count <= 1) {
                 displacement = 0;
@@ -61,25 +67,26 @@ public final class BookLayout {
             previous = selected;
             previousCount = count;
             scrollDirection = 0;
-            drawCards(graphics, center, centerY, selected, count, remaining(now), icons);
+            drawCards(graphics, center, centerY, selected, count, remaining(now), icons, cooldowns);
         }
     }
 
     private static void drawCards(GuiGraphics graphics, int center, int centerY, int selected, int count,
-                                  float shift, IntFunction<ResourceLocation> icons) {
+                                  float shift, IntFunction<ResourceLocation> icons, IntToDoubleFunction cooldowns) {
         if (count <= 0) return;
         int radius = Math.min(3, count - 1);
         int nearest = Math.round(-shift);
         for (int depth = radius + 1; depth > 0; depth--) {
-            drawSlot(graphics, center, centerY, selected, count, nearest - depth, shift, radius, icons);
-            drawSlot(graphics, center, centerY, selected, count, nearest + depth, shift, radius, icons);
+            drawSlot(graphics, center, centerY, selected, count, nearest - depth, shift, radius, icons, cooldowns);
+            drawSlot(graphics, center, centerY, selected, count, nearest + depth, shift, radius, icons, cooldowns);
         }
-        drawSlot(graphics, center, centerY, selected, count, nearest, shift, radius, icons);
+        drawSlot(graphics, center, centerY, selected, count, nearest, shift, radius, icons, cooldowns);
         graphics.blit(WIDGETS, center - 17, centerY - 17, 34, 32, 0, 22, 24, 22, 256, 256);
     }
 
     private static void drawSlot(GuiGraphics graphics, int centerX, int centerY, int selected, int count,
-                                 int offset, float shift, int radius, IntFunction<ResourceLocation> icons) {
+                                 int offset, float shift, int radius, IntFunction<ResourceLocation> icons,
+                                 IntToDoubleFunction cooldowns) {
         float position = offset + shift;
         float distance = Math.abs(position);
         int depth = (int)distance;
@@ -90,14 +97,23 @@ public final class BookLayout {
         int size = 2 * Math.round(Mth.lerp(fraction, SIZE[depth], nextSize) / 2f);
         if (size < 4) return;
         centerY += Math.round(Math.signum(position) * Mth.lerp(fraction, DISTANCE[depth], nextDistance));
-        ResourceLocation spell = icons.apply(Math.floorMod(selected + offset, count));
+        int index = Math.floorMod(selected + offset, count);
         int left = centerX - size / 2;
         int top = centerY - size / 2;
         int half = size / 2;
         graphics.blit(WIDGETS, left, top, half, size, 0, 0, 11, 22, 256, 256);
         graphics.blit(WIDGETS, centerX, top, half, size, 171, 0, 11, 22, 256, 256);
         int inset = Math.round(size * 3f / 22);
-        icon(graphics, spell, left + inset, top + inset, size - inset * 2);
+        int iconLeft = left + inset;
+        int iconTop = top + inset;
+        int iconSize = size - inset * 2;
+        icon(graphics, icons.apply(index), iconLeft, iconTop, iconSize);
+        double cooldown = Mth.clamp(cooldowns.applyAsDouble(index), 0, 1);
+        if (cooldown > 0) {
+            int bottom = iconTop + iconSize;
+            int height = (int) Math.ceil(cooldown * iconSize);
+            graphics.fill(iconLeft, bottom - height, iconLeft + iconSize, bottom, 0x99000000);
+        }
     }
 
     private static void icon(GuiGraphics graphics, ResourceLocation data, int left, int top, int size) {

@@ -104,7 +104,8 @@ public final class CodexDisplay {
         int count = manager.getSpellCount();
         int selected = count == 0 ? 0 : Mth.clamp(manager.getSelectionIndex(), 0, count - 1);
         CARDS.draw(graphics, CurseHudConfig.getSpellX(width), CurseHudConfig.getSpellY(height), selected, count,
-                index -> manager.getSpellData(index).getSpell().getSpellIconResource());
+                index -> manager.getSpellData(index).getSpell().getSpellIconResource(),
+                index -> ClientMagicData.getCooldownPercent(manager.getSpellData(index).getSpell()));
     }
 
     public static boolean renderBook(GuiGraphics graphics, int width, int height) {
