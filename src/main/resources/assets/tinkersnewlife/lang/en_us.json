@@ -1489,7 +1489,6 @@
   "modifier.tinkersnewlife.physical_magic": "Physical Magic",
   "modifier.tinkersnewlife.physical_magic.description": "Who says a mage can't whack someone with a staff? That hurt, didn't it???",
   "tooltip.tinkersnewlife.staff_spell_damage": "Spell Damage +%s%%",
-  "tooltip.tinkersnewlife.staff_school_power": "%s Spell Power +%s%%",
   "modifier.tinkersnewlife.spell_power_specialization_fire": "Spell Power Specialization (Fire)",
   "modifier.tinkersnewlife.spell_power_specialization_fire.description": "Slightly increases your Iron’s Spells spell power.",
   "modifier.tinkersnewlife.spell_power_specialization_fire.flavor": "Every path to magic asks something in return.",

@@ -1490,7 +1490,6 @@
   "modifier.tinkersnewlife.physical_magic": "物理魔法",
   "modifier.tinkersnewlife.physical_magic.description": "谁说法师不能用法杖敲人了，这不是挺疼的吗？？？",
   "tooltip.tinkersnewlife.staff_spell_damage": "法术伤害 +%s%%",
-  "tooltip.tinkersnewlife.staff_school_power": "%s法术强度 +%s%%",
   "modifier.tinkersnewlife.spell_power_specialization_fire": "法强专精（炽焰）",
   "modifier.tinkersnewlife.spell_power_specialization_fire.description": "将使你的铁魔法法术强度得到些许提升。",
   "modifier.tinkersnewlife.spell_power_specialization_fire.flavor": "万法有道，有舍有得",

@@ -20,7 +20,7 @@ import java.util.function.BiConsumer;
 public final class SpellPowerSpecializationModifier extends NoLevelsModifier implements AttributesModifierHook {
     public static final List<String> SCHOOLS = List.of(
             "fire", "ice", "lightning", "holy", "ender", "blood", "evocation", "nature", "eldritch");
-    public static final int PERCENT_PER_UPGRADE = 5;
+    private static final int PERCENT_PER_UPGRADE = 5;
     private static final UUID MAIN_HAND_ID = UUID.fromString("b656a070-d24a-436f-9de2-d31f394eabb4");
     private static final UUID OFF_HAND_ID = UUID.fromString("337fb36b-cb5b-4447-bec4-c35abac40a0a");
 
@@ -49,6 +49,6 @@ public final class SpellPowerSpecializationModifier extends NoLevelsModifier imp
         if (attribute == null) return;
         UUID id = slot == EquipmentSlot.MAINHAND ? MAIN_HAND_ID : OFF_HAND_ID;
         attributes.accept(attribute, new AttributeModifier(id, "tinkersnewlife.spell_power_specialization",
-                modifier.getLevel() * PERCENT_PER_UPGRADE / 100.0, AttributeModifier.Operation.ADDITION));
+                modifier.getLevel() * PERCENT_PER_UPGRADE / 100.0, AttributeModifier.Operation.MULTIPLY_BASE));
     }
 }
