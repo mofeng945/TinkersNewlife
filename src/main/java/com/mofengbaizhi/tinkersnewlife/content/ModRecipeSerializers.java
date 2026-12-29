@@ -6,6 +6,7 @@ import com.mofengbaizhi.tinkersnewlife.content.recipe.ChargedCreeperMeltingRecip
 import com.mofengbaizhi.tinkersnewlife.content.recipe.CrystalModifierRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.LeveledModifierRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.SpellPowerSpecializationRecipe;
+import com.mofengbaizhi.tinkersnewlife.content.recipe.UpgradeOrbRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.GenericToolMeltingRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.TagModifierSalvage;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.CurseCraftRecipe;
@@ -54,6 +55,9 @@ public class ModRecipeSerializers {
     public static final RegistryObject<RecipeSerializer<CrystalModifierRecipe>> CRYSTAL_MODIFIER =
             RECIPE_SERIALIZERS.register("crystal_modifier",
                     () -> LoadableRecipeSerializer.of(CrystalModifierRecipe.LOADER));
+
+    public static final RegistryObject<RecipeSerializer<UpgradeOrbRecipe>> UPGRADE_ORB =
+            RECIPE_SERIALIZERS.register("upgrade_orb", () -> LoadableRecipeSerializer.of(UpgradeOrbRecipe.LOADER));
 
     public static final RegistryObject<RecipeSerializer<SpellPowerSpecializationRecipe>> SPELL_POWER_SPECIALIZATION =
             RECIPE_SERIALIZERS.register("spell_power_specialization",

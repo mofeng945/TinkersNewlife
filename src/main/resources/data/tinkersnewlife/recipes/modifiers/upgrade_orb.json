@@ -1,0 +1,9 @@
+{
+  "type": "tinkersnewlife:upgrade_orb",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

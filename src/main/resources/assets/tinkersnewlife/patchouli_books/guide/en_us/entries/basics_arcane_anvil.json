@@ -1,9 +1,13 @@
 {
-    "name": "Tinkers' Items at the Arcane Anvil",
+    "name": "Upgrade Orbs for Tinkers' Gear",
     "category": "tinkersnewlife:basics",
     "icon": "irons_spellbooks:arcane_anvil",
     "sortnum": 4,
     "pages": [
+        {
+            "type": "patchouli:text",
+            "text": "Place a modifiable item in the Tinker's Anvil tool slot and an upgrade orb in any material slot. Leave the other material slots empty. Each application uses one orb and follows Iron's Spells' upgrade cap."
+        },
         {
             "type": "patchouli:text",
             "text": "$(bold)Tinkers' modifiable items can now take upgrade orbs at Iron's Spells 'n Spellbooks' Arcane Anvil$().(br2)How: this mod adds $(bold)tconstruct:modifiable$() (every modifiable Tinkers tool and piece of armor) to Iron's Spellbooks' $(bold)irons_spellbooks:upgrade_whitelist$() tag - so the anvil accepts$(li)left slot: a Tinkers item$(li)right slot: an upgrade orb$(br2)The output is a complete copy of the item plus the orb's attribute bonuses (fire spell power, max mana, melee damage, spell resistance, ...)."

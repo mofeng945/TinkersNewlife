@@ -1,9 +1,13 @@
 {
-    "name": "奥术铁砧上的匠魂物品",
+    "name": "匠魂装备的升级法球",
     "category": "tinkersnewlife:basics",
     "icon": "irons_spellbooks:arcane_anvil",
     "sortnum": 4,
     "pages": [
+        {
+            "type": "patchouli:text",
+            "text": "在匠魂工匠砧的工具格放入匠魂装备，在任意材料格放入升级法球，其余材料格留空。每次消耗一颗法球，沿用铁魔法的加成与升级上限。"
+        },
         {
             "type": "patchouli:text",
             "text": "$(bold)匠魂的可改造物品现在也能在铁魔法的奥术铁砧上敲升级法球$()。(br2)做法：本模组把 $(bold)tconstruct:modifiable$()（全部可改造的匠魂工具与护甲 ✓）加进了铁魔法的 $(bold)irons_spellbooks:upgrade_whitelist$() 标签 ⇒ 奥术铁砧$(li)左格：匠魂物品$(li)右格：升级法球$(br2)产出 = 原物品的完整拷贝 ＋ 法球对应的属性加成（火焰法强、法力上限、近战伤害、法术抗性…）✓。"
