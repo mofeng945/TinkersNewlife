@@ -103,7 +103,8 @@ public final class CodexAppearance implements HeldBook.Binding {
             pose.pushPose();
             try {
                 model.body.translateAndRotate(pose);
-                pose.translate((armored ? -6.2 : -5.2) / 16, 12.5 / 16, 1.25 / 16);
+                double hipOffset = 4.86016 + (armored ? 1 : 0);
+                pose.translate(-hipOffset / 16, 12.5 / 16, 0.04688 / 16);
                 pose.mulPose(Axis.YP.rotationDegrees(-90));
                 pose.mulPose(Axis.ZP.rotationDegrees(90));
                 pose.scale(0.44f, 0.44f, 0.44f);
