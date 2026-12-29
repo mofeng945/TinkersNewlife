@@ -107,6 +107,7 @@
     "SpearThirdPersonPoseMixin",
     "ReadingPoseMixin",
     "ReadingHandMixin",
+    "ReadingCurioMixin",
     "SpearThirdPersonItemMixin",
     "DragonStaffRecallRenderMixin",
     "DragonStaffSoulRenderMixin",

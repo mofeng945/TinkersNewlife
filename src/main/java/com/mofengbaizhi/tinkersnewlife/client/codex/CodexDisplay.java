@@ -56,7 +56,7 @@ public final class CodexDisplay {
                 try {
                     var equipped = Utils.getPlayerSpellbookStack(minecraft.player);
                     if (equipped.is(com.mofengbaizhi.tinkersnewlife.content.codex.CodexItems.BOOK.get())) {
-                        BOOK.openWithBinding(new CodexAppearance(equipped));
+                        BOOK.openWithBinding(new CodexAppearance(equipped), equipped);
                     } else {
                         BOOK.open(equipped);
                     }
