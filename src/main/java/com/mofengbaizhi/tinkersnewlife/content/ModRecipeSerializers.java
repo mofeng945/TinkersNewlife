@@ -5,6 +5,7 @@ import com.mofengbaizhi.tinkersnewlife.content.recipe.AutoMaterialMeltingRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.ChargedCreeperMeltingRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.CrystalModifierRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.LeveledModifierRecipe;
+import com.mofengbaizhi.tinkersnewlife.content.recipe.SpellPowerSpecializationRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.GenericToolMeltingRecipe;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.TagModifierSalvage;
 import com.mofengbaizhi.tinkersnewlife.content.recipe.CurseCraftRecipe;
@@ -53,6 +54,10 @@ public class ModRecipeSerializers {
     public static final RegistryObject<RecipeSerializer<CrystalModifierRecipe>> CRYSTAL_MODIFIER =
             RECIPE_SERIALIZERS.register("crystal_modifier",
                     () -> LoadableRecipeSerializer.of(CrystalModifierRecipe.LOADER));
+
+    public static final RegistryObject<RecipeSerializer<SpellPowerSpecializationRecipe>> SPELL_POWER_SPECIALIZATION =
+            RECIPE_SERIALIZERS.register("spell_power_specialization",
+                    () -> LoadableRecipeSerializer.of(SpellPowerSpecializationRecipe.LOADER));
 
     /** 万能材料熔化配方（一条配方自动覆盖所有流体材料，见 AutoMaterialMeltingRecipe） */
     public static final RegistryObject<RecipeSerializer<AutoMaterialMeltingRecipe>> AUTO_MATERIAL_MELTING =

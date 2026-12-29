@@ -2,6 +2,7 @@ package com.mofengbaizhi.tinkersnewlife.content.item;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.ModularStaffModifier;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.SpellPowerSpecializationModifier;
 import com.mofengbaizhi.tinkersnewlife.util.IronSpellsReflector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -34,10 +35,12 @@ public class ModularStaffItem extends ModifiableItem {
         super.inventoryTick(stack, level, entity, slot, selected);
         if (level.isClientSide || !ToolStack.isInitialized(stack)) return;
         ToolStack tool = ToolStack.from(stack);
+        boolean migrated = SpellPowerSpecializationModifier.migrateLegacy(tool);
         if (tool.getStats().get(ModularStaffModifier.SPELL_ATTACK_DAMAGE) < 0F) {
             tool.rebuildStats();
-            tool.updateStack(stack);
+            migrated = true;
         }
+        if (migrated) tool.updateStack(stack);
     }
 
     @Override

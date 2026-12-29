@@ -240,9 +240,12 @@ public class Modifiers {
     public static final StaticModifier<slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier> PHYSICAL_MAGIC =
         MODIFIERS.register("physical_magic", slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier::new);
 
+    public static final StaticModifier<SpellPowerSpecializationModifier> SPELL_POWER_SPECIALIZATION =
+            MODIFIERS.register(SpellPowerSpecializationModifier.ID.getPath(), SpellPowerSpecializationModifier::new);
+
     static {
-        for (String school : SpellPowerSpecializationModifier.SCHOOLS) {
-            MODIFIERS.register(SpellPowerSpecializationModifier.modifierName(school),
+        for (String school : SpellPowerSpecializationModifier.LEGACY_SCHOOLS) {
+            MODIFIERS.register(SpellPowerSpecializationModifier.legacyId(school).getPath(),
                     () -> new SpellPowerSpecializationModifier(school));
         }
     }
