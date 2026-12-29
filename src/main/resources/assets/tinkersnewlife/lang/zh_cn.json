@@ -1388,7 +1388,6 @@
   "modifier.tinkersnewlife.dragon_staff.no_stored_dragon": "没有已收回的龙",
   "modifier.tinkersnewlife.dragon_staff.no_xp": "需要%d级经验",
   "modifier.tinkersnewlife.dragon_staff.not_in_slots": "该龙未被此工具记录",
-  "modifier.tinkersnewlife.dragon_staff.not_owner": "这不是你的驯龙杖！",
   "modifier.tinkersnewlife.dragon_staff.not_your_dragon": "这条龙不是你的！",
   "modifier.tinkersnewlife.dragon_staff.recycled": "龙已收回",
   "modifier.tinkersnewlife.dragon_staff.release_fail_create": "释放失败：无法创建龙实体",

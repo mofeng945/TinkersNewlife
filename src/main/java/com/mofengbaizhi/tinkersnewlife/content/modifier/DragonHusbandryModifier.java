@@ -31,10 +31,7 @@ public final class DragonHusbandryModifier extends Modifier {
     }
 
     /** Call after changing the roster, including the addition of a newly tamed dragon. */
-    public static void refreshReleased(ToolStack staff, ServerLevel level, ListTag roster) {
-        UUID owner;
-        try { owner = UUID.fromString(staff.getPersistentData().getString(TinkersNewlife.prefix("staff_owner"))); }
-        catch (IllegalArgumentException invalid) { return; }
+    public static void refreshReleased(ToolStack staff, ServerLevel level, ListTag roster, UUID owner) {
         double bonus = ToolHelper.getActiveModifierLevel(staff, ID) > 0 ? roster.size() * .1d : 0;
         for (int i = 0; i < roster.size(); i++) {
             var entry = roster.getCompound(i);

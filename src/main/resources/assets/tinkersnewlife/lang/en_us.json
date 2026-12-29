@@ -1387,7 +1387,6 @@
   "modifier.tinkersnewlife.dragon_staff.no_stored_dragon": "No recycled dragon",
   "modifier.tinkersnewlife.dragon_staff.no_xp": "Requires %d experience levels",
   "modifier.tinkersnewlife.dragon_staff.not_in_slots": "That dragon is not recorded by this tool",
-  "modifier.tinkersnewlife.dragon_staff.not_owner": "This is not your dragon staff!",
   "modifier.tinkersnewlife.dragon_staff.not_your_dragon": "That dragon is not yours!",
   "modifier.tinkersnewlife.dragon_staff.recycled": "Dragon recycled",
   "modifier.tinkersnewlife.dragon_staff.release_fail_create": "Release failed: could not create the dragon entity",

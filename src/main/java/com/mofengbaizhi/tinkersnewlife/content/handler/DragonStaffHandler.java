@@ -49,7 +49,7 @@ public class DragonStaffHandler {
 
     // NBT 键
     private static final ResourceLocation KEY_SLOTS = new ResourceLocation(TinkersNewlife.MOD_ID, "dragon_staff_slots");
-    private static final ResourceLocation KEY_OWNER = new ResourceLocation(TinkersNewlife.MOD_ID, "staff_owner");
+    private static final ResourceLocation LEGACY_OWNER = new ResourceLocation(TinkersNewlife.MOD_ID, "staff_owner");
     private static final ResourceLocation KEY_STAFF_ID = TinkersNewlife.prefix("dragon_staff_id");
 
     // 常量
@@ -112,7 +112,7 @@ public class DragonStaffHandler {
 
     public static void startPit(net.minecraft.server.level.ServerPlayer player) {
         var tool = getTool(player);
-        if (tool == null || !isOwner(tool, player)) return;
+        if (tool == null) return;
         var slots = getSlots(tool);
         if (!pitLocked(tool) && canStartPit(player) && !TAMING_TASKS.containsKey(player.getUUID())
                 && eligibleWinner(slots) >= 0) {
@@ -151,7 +151,7 @@ public class DragonStaffHandler {
         ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem)) return;
         var tool = ToolHelper.getToolStack(stack);
-        if (tool == null || !pitLocked(tool) || !isOwner(tool, player) || pitRemaining(player) > 0) return;
+        if (tool == null || !pitLocked(tool) || pitRemaining(player) > 0) return;
         var roster = getSlots(tool);
         int winner = canStartPit(player) ? eligibleWinner(roster) : -1;
         tool.getPersistentData().remove(PIT_END);
@@ -169,6 +169,7 @@ public class DragonStaffHandler {
                     com.mofengbaizhi.tinkersnewlife.content.modifier.DragonPitModifier.awardWin(dragon, participants);
                     CompoundTag updated = new CompoundTag();
                     dragon.saveWithoutId(updated);
+                    updated.remove("Owner");
                     updated.putString("id", type.toString());
                     survivor.put("data", updated);
                     survivor.putBoolean(PIT_WINNER, true);
@@ -202,11 +203,11 @@ public class DragonStaffHandler {
         tool.getPersistentData().put(KEY_SLOTS, slots);
         checkRosterMilestones(player, tool, slots);
         tool.rebuildStats();
-        if (player.level() instanceof ServerLevel level) com.mofengbaizhi.tinkersnewlife.content.modifier.DragonHusbandryModifier.refreshReleased(tool, level, slots);
+        if (player.level() instanceof ServerLevel level) com.mofengbaizhi.tinkersnewlife.content.modifier.DragonHusbandryModifier.refreshReleased(tool, level, slots, player.getUUID());
     }
 
     static void checkRosterMilestones(Player player, ToolStack tool, ListTag slots) {
-        if (!isOwner(tool, player) || slots.isEmpty()) return;
+        if (slots.isEmpty()) return;
         DragonMilestones.earn(player, DragonMilestones.Goal.RECORDED);
         if (ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID) >= DragonStaffTrait.MAX_LEVEL
                 && slots.size() >= DragonStaffTrait.getMaxSlots(DragonStaffTrait.MAX_LEVEL)) {
@@ -255,6 +256,15 @@ public class DragonStaffHandler {
 
     private static ListTag refreshStaffBindings(Player player, ItemStack stack, ToolStack tool, DragonStaffBindings bindings) {
         ListTag slots = getSlots(tool);
+        boolean migrated = tool.getPersistentData().contains(LEGACY_OWNER);
+        if (migrated) tool.getPersistentData().remove(LEGACY_OWNER);
+        for (int index = 0; index < slots.size(); index++) {
+            CompoundTag data = slots.getCompound(index).getCompound("data");
+            if (data.contains("Owner")) {
+                data.remove("Owner");
+                migrated = true;
+            }
+        }
         boolean needsId = !(tool.getPersistentData().get(KEY_STAFF_ID) instanceof net.minecraft.nbt.IntArrayTag id) || id.size() != 4;
         if (reconcileBindings(tool, slots, bindings)) {
             setSlots(player, tool, slots);
@@ -262,8 +272,7 @@ public class DragonStaffHandler {
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
                 com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.syncStoredHealth(serverPlayer, stack, slots);
             }
-        } else if (needsId && !slots.isEmpty()) {
-            // Persist a newly assigned staff ID even when no roster entry was removed.
+        } else if (migrated || (needsId && !slots.isEmpty())) {
             tool.updateStack(stack);
         }
         return slots;
@@ -277,19 +286,7 @@ public class DragonStaffHandler {
     private static void refreshOtherStaff(Player player, ItemStack stack, ItemStack destination, DragonStaffBindings bindings) {
         if (stack == destination || !(stack.getItem() instanceof DragonStaffItem)) return;
         ToolStack tool = ToolHelper.getToolStack(stack);
-        if (tool != null && isOwner(tool, player)) refreshStaffBindings(player, stack, tool, bindings);
-    }
-
-    // ---------- 主人绑定 ----------
-    private static void ensureOwner(IToolStackView tool, Player player) {
-        if (!tool.getPersistentData().contains(KEY_OWNER)) {
-            tool.getPersistentData().putString(KEY_OWNER, player.getUUID().toString());
-        }
-    }
-
-    private static boolean isOwner(IToolStackView tool, Player player) {
-        String ownerStr = tool.getPersistentData().getString(KEY_OWNER);
-        return !ownerStr.isEmpty() && ownerStr.equals(player.getUUID().toString());
+        if (tool != null) refreshStaffBindings(player, stack, tool, bindings);
     }
 
     @Nullable
@@ -301,8 +298,7 @@ public class DragonStaffHandler {
         if (tool == null) return null;
         if (ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID) <= 0) return null;
         if (player.level() instanceof ServerLevel level) {
-            ensureOwner(tool, player);
-            if (isOwner(tool, player)) refreshStaffBindings(player, stack, tool, DragonStaffBindings.get(level));
+            refreshStaffBindings(player, stack, tool, DragonStaffBindings.get(level));
         }
         return tool;
     }
@@ -327,10 +323,6 @@ public class DragonStaffHandler {
     private static void interact(Player player, Entity target) {
         ToolStack tool = getTool(player);
         if (tool == null || TAMING_TASKS.containsKey(player.getUUID())) return;
-        if (!isOwner(tool, player)) {
-            player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.not_owner"), true);
-            return;
-        }
         if (player.isShiftKeyDown() && player instanceof net.minecraft.server.level.ServerPlayer sp) {
             com.mofengbaizhi.tinkersnewlife.network.dragon.DragonCards.open(sp, getSlots(tool));
             return;
@@ -373,7 +365,7 @@ public class DragonStaffHandler {
         TamableAnimal dragon = ownedCommandDragon(player, event.getTarget());
         if (dragon != null) {
             ToolStack tool = getTool(player);
-            if (tool != null && (player.level().isClientSide || isOwner(tool, player))) {
+            if (tool != null) {
                 event.setCanceled(true);
                 if (!player.level().isClientSide && checkCooldown(player.getMainHandItem(), player)) {
                     cycleDragonCommand(player, dragon);
@@ -483,7 +475,7 @@ public class DragonStaffHandler {
             iterator.remove();
             var tool = getTool(player);
             var entity = task.level.getEntity(task.dragon);
-            if (tool == null || !isOwner(tool, player) || pitLocked(tool) || TAMING_TASKS.containsKey(player.getUUID())
+            if (tool == null || pitLocked(tool) || TAMING_TASKS.containsKey(player.getUUID())
                     || !(entity instanceof TamableAnimal dragon) || dragon.isVehicle() || dragon.isPassenger()
                     || player.distanceToSqr(dragon) > 128 * 128) continue;
             tryRecycle(player, tool, dragon);
@@ -541,6 +533,7 @@ public class DragonStaffHandler {
         DragonFrenzy.mark(tamable, false);
         CompoundTag data = new CompoundTag();
         if (!target.save(data)) return;
+        data.remove("Owner");
         if (entry == null) {
             entry = new CompoundTag();
             entry.putString("uuid", dragonId);
@@ -591,7 +584,7 @@ public class DragonStaffHandler {
 
     private static ToolStack renameTool(net.minecraft.server.level.ServerPlayer player) {
         ToolStack tool = getTool(player);
-        return tool != null && !tool.isBroken() && isOwner(tool, player) && !pitLocked(tool)
+        return tool != null && !tool.isBroken() && !pitLocked(tool)
                 && !TAMING_TASKS.containsKey(player.getUUID())
                 && ToolHelper.getActiveModifierLevel(tool, DRAGON_STAFF_ID) >= 3 ? tool : null;
     }
@@ -630,7 +623,7 @@ public class DragonStaffHandler {
 
     public static ListTag warRoster(net.minecraft.server.level.ServerPlayer player) {
         var tool = getTool(player);
-        return tool != null && isOwner(tool, player) && !pitLocked(tool)
+        return tool != null && !pitLocked(tool)
                 && !TAMING_TASKS.containsKey(player.getUUID()) && ToolHelper.getActiveModifierLevel(tool, WAR) > 0
                 ? getSlots(tool) : null;
     }
@@ -642,7 +635,7 @@ public class DragonStaffHandler {
     public static void releaseSelected(net.minecraft.server.level.ServerPlayer player, UUID selected, BlockPos destination) {
         if (destination != null && warRoster(player) == null) return;
         ToolStack tool = getTool(player);
-        if (tool == null || pitLocked(tool) || !isOwner(tool, player) || TAMING_TASKS.containsKey(player.getUUID()) || !checkCooldown(player.getMainHandItem(),player)) return;
+        if (tool == null || pitLocked(tool) || TAMING_TASKS.containsKey(player.getUUID()) || !checkCooldown(player.getMainHandItem(),player)) return;
         ListTag slots = getSlots(tool);
         for (int i = slots.size() - 1; i >= 0; i--) {
             CompoundTag entry = slots.getCompound(i);
@@ -662,6 +655,10 @@ public class DragonStaffHandler {
                 try {
                     dragon.load(data);
                 } catch (Exception e) {
+                    player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.release_fail_data"), true);
+                    return;
+                }
+                if (!isDragon(dragon) || !setOwner(dragon, player)) {
                     player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.release_fail_data"), true);
                     return;
                 }
@@ -723,10 +720,6 @@ public class DragonStaffHandler {
         if (tool == null) return;
         if (!com.mofengbaizhi.tinkersnewlife.content.unlock.FlyingSwordUnlock.canTameDragons(player)) {
             player.displayClientMessage(Component.translatable("message.tinkersnewlife.dragon_staff.manual_required"), true);
-            return;
-        }
-        if (!isOwner(tool, player)) {
-            player.displayClientMessage(Component.translatable("modifier.tinkersnewlife.dragon_staff.not_owner"), true);
             return;
         }
         if (pitLocked(tool) || TAMING_TASKS.containsKey(player.getUUID())) {
@@ -817,6 +810,9 @@ public class DragonStaffHandler {
             applyEffect(target, MobEffects.DAMAGE_BOOST, 30, 1);
             return false;
         }
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            com.mofengbaizhi.tinkersnewlife.content.curse.AchievementHandler.onDragonTamed(serverPlayer);
+        }
         DragonMilestones.tamed(player);
         String dragonName = target.hasCustomName() ? target.getCustomName().getString() : generateDragonName(target.level());
         ListTag slots = getSlots(tool);
@@ -826,6 +822,7 @@ public class DragonStaffHandler {
         entry.putString("name", dragonName);
         CompoundTag data = new CompoundTag();
         target.save(data);
+        data.remove("Owner");
         entry.put("data", data);
         entry.putInt("state", 0);
         entry.putString("dimension", target.level().dimension().location().toString());
@@ -889,7 +886,7 @@ public class DragonStaffHandler {
         for (var stack : inventory) {
             if (!(stack.getItem() instanceof com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem)) continue;
             var tool = ToolHelper.getToolStack(stack);
-            if (tool == null || !isOwner(tool, owner) || ToolHelper.getActiveModifierLevel(tool, BROTHERHOOD) <= 0) continue;
+            if (tool == null || ToolHelper.getActiveModifierLevel(tool, BROTHERHOOD) <= 0) continue;
             var roster = getSlots(tool);
             var id = tool.getPersistentData().get(KEY_STAFF_ID);
             if (bound != null && (!(id instanceof net.minecraft.nbt.IntArrayTag staff) || staff.size() != 4
@@ -951,7 +948,7 @@ public class DragonStaffHandler {
         for (var stack : inventory) {
             if (!(stack.getItem() instanceof com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem)) continue;
             var tool = ToolHelper.getToolStack(stack);
-            if (tool == null || !isOwner(tool, player)) continue;
+            if (tool == null) continue;
             var roster = refreshStaffBindings(player, stack, tool, DragonStaffBindings.get(player.serverLevel()));
             if (pitLocked(tool)) continue;
             boolean changed = false;
@@ -991,6 +988,7 @@ public class DragonStaffHandler {
         DragonViltrum.mark(dragon, false);
         DragonFrenzy.mark(dragon, false);
         dragon.saveWithoutId(data);
+        data.remove("Owner");
         data.putString("id", bond.entry.getString("type"));
         data.putShort("DeathTime", (short)0);
         data.putBoolean("ModelDead", false);
@@ -1231,12 +1229,7 @@ public class DragonStaffHandler {
             tamable.setOwnerUUID(player.getUUID());
             tamable.setOrderedToSit(false);
             trySetOwnerViaReflection(entity, player);
-            boolean ok = tamable.isTame() && tamable.getOwnerUUID() != null;
-            // ⭐ 成就「驯龙者」（§626）：收服成功即发放（只对玩家发放 ✓ 仆从不算 ✗）
-            if (ok && player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                com.mofengbaizhi.tinkersnewlife.content.curse.AchievementHandler.onDragonTamed(sp);
-            }
-            return ok;
+            return tamable.isTame() && player.getUUID().equals(tamable.getOwnerUUID());
         } catch (Exception e) {
             return false;
         }
