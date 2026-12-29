@@ -1,7 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content.codex;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import com.mofengbaizhi.tinkersnewlife.config.ModConfig;
 import net.minecraft.network.chat.Component;
 import slimeknights.mantle.data.loadable.primitive.FloatLoadable;
 import slimeknights.mantle.data.loadable.record.RecordLoadable;
@@ -18,24 +17,18 @@ import slimeknights.tconstruct.library.tools.stat.ToolStats;
 import java.util.List;
 
 public final class CodexStats {
-    public static final int MIN_SLOTS = 9;
-    public static final int MAX_SLOTS = 50;
+    private static final int BASE_SLOTS = 7;
 
     private CodexStats() {}
-
-    public static int limitSlots(int slots) {
-        return Math.max(MIN_SLOTS, Math.min(slots, Math.min(MAX_SLOTS, ModConfig.CODEX_MAX_SLOTS.get())));
-    }
 
     public static final FloatToolStat POWER = percent("spell_power", 0xc279ff);
     public static final FloatToolStat COOLDOWN = percent("cooldown_reduction", 0x62d9ff);
     public static final FloatToolStat CAST = percent("cast_time_reduction", 0xffd66b);
     public static final FloatToolStat SLOTS = ToolStats.register(new FloatToolStat(
-            new ToolStatId(TinkersNewlife.MOD_ID, "spell_slots"), 0x87e8b0, 0, 0, MAX_SLOTS) {
+            new ToolStatId(TinkersNewlife.MOD_ID, "spell_slots"), 0x87e8b0, 0, 0, Float.MAX_VALUE) {
         @Override
         public Float build(ModifierStatsBuilder builder, Object values) {
-            int bonus = (int)Math.floor(super.build(builder, values) + 0.00001f);
-            return (float)limitSlots(3 + bonus);
+            return BASE_SLOTS + (float)Math.floor(super.build(builder, values) + 0.00001f);
         }
     });
 
