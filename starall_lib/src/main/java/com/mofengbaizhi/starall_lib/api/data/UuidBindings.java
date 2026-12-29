@@ -24,6 +24,9 @@ public class UuidBindings extends SavedData {
     public void bind(UUID source, UUID value) {
         if (!value.equals(bindings.put(source, value))) setDirty();
     }
+    public void unbind(UUID source, UUID expected) {
+        if (bindings.remove(source, expected)) setDirty();
+    }
     @Override public CompoundTag save(CompoundTag tag) {
         bindings.forEach((id, value) -> tag.putUUID(id.toString(), value));
         return tag;

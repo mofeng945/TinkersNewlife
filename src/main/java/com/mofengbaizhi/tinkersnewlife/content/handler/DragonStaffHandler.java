@@ -229,7 +229,19 @@ public class DragonStaffHandler {
         return id;
     }
 
-    private static boolean reconcileBindings(ToolStack tool, ListTag slots, DragonStaffBindings bindings) {
+    private static boolean belongsToAnotherPlayer(Player holder, UUID dragonId) {
+        if (!(holder.level() instanceof ServerLevel level)) return false;
+        for (ServerLevel world : level.getServer().getAllLevels()) {
+            Entity entity = world.getEntity(dragonId);
+            if (entity instanceof TamableAnimal dragon && isDragon(dragon) && dragon.isTame()) {
+                UUID owner = dragon.getOwnerUUID();
+                return owner != null && !owner.equals(holder.getUUID());
+            }
+        }
+        return false;
+    }
+
+    private static boolean reconcileBindings(Player holder, ToolStack tool, ListTag slots, DragonStaffBindings bindings) {
         if (slots.isEmpty()) return false;
         UUID id = staffId(tool);
         boolean changed = false;
@@ -246,6 +258,10 @@ public class DragonStaffHandler {
                 // Upgrade existing stored records. A legacy out-of-staff card cannot claim a binding.
                 bindings.bind(dragon, id);
             } else if (bound != null && !bound.equals(id)) {
+                slots.remove(i);
+                changed = true;
+            } else if (entry.getInt("state") == 0 && belongsToAnotherPlayer(holder, dragon)) {
+                bindings.unbind(dragon, id);
                 slots.remove(i);
                 changed = true;
             }
@@ -266,7 +282,7 @@ public class DragonStaffHandler {
             }
         }
         boolean needsId = !(tool.getPersistentData().get(KEY_STAFF_ID) instanceof net.minecraft.nbt.IntArrayTag id) || id.size() != 4;
-        if (reconcileBindings(tool, slots, bindings)) {
+        if (reconcileBindings(player, tool, slots, bindings)) {
             setSlots(player, tool, slots);
             tool.updateStack(stack);
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {

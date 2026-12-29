@@ -1,15 +1,8 @@
 package com.mofengbaizhi.tinkersnewlife.content;
 import com.mofengbaizhi.tinkersnewlife.content.codex.CodexItems;
-import com.mofengbaizhi.tinkersnewlife.content.codex.CodexStats;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
-import com.mofengbaizhi.tinkersnewlife.content.item.CurseCoreItem;
-import com.mofengbaizhi.tinkersnewlife.content.item.DragonStaffItem;
-import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
-import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
 import com.mofengbaizhi.tinkersnewlife.content.item.SilentGloveItem;
-import com.mofengbaizhi.tinkersnewlife.content.item.WarScytheItem;
-import com.mofengbaizhi.tinkersnewlife.content.item.YoYoItem;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -22,18 +15,13 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import slimeknights.tconstruct.library.materials.MaterialRegistry;
-import slimeknights.tconstruct.library.materials.definition.IMaterial;
 import slimeknights.tconstruct.library.materials.definition.MaterialId;
 import slimeknights.tconstruct.library.materials.definition.MaterialVariant;
-import slimeknights.tconstruct.library.materials.stats.MaterialStatsId;
-import slimeknights.tconstruct.library.tools.definition.module.material.ToolMaterialHook;
 import slimeknights.tconstruct.library.tools.helper.ToolBuildHandler;
 import slimeknights.tconstruct.library.tools.item.IModifiable;
-import slimeknights.tconstruct.library.tools.definition.ToolDefinition;
 import slimeknights.tconstruct.library.tools.nbt.MaterialNBT;
 import slimeknights.tconstruct.library.tools.part.ToolPartItem;
 
-import java.util.Collection;
 import java.util.List;
 
 public class ModCreativeTabs {
@@ -41,8 +29,6 @@ public class ModCreativeTabs {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, TinkersNewlife.MOD_ID);
 
-    private static final ToolDefinition DRAGON_STAFF_DEFINITION = DragonStaffItem.DRAGON_STAFF_DEFINITION;
-    private static final ToolDefinition SILENT_GLOVE_DEFINITION = SilentGloveItem.SILENT_GLOVE_DEFINITION;
 
     public static final RegistryObject<CreativeModeTab> TINKERS_NEW_LIFE_TAB =
             CREATIVE_MODE_TABS.register("tinkersnewlife",
@@ -245,41 +231,31 @@ public class ModCreativeTabs {
                             .withTabsBefore(new ResourceLocation(TinkersNewlife.MOD_ID, "buckets"))
                             .displayItems((parameters, output) -> {
                                 if (anyLoaded("iceandfire")) {
-                                    addAllToolVariants(output, DRAGON_STAFF_DEFINITION, ModItems.DRAGON_STAFF.get());
+                                    addAllToolVariants(output, ModItems.DRAGON_STAFF.get());
                                 }
-                                addAllToolVariants(output, SILENT_GLOVE_DEFINITION, ModItems.SILENT_GLOVE.get());
-                                addAllToolVariants(output, WarScytheItem.WAR_SCYTHE_DEFINITION, ModItems.WAR_SCYTHE.get());
+                                addAllToolVariants(output, ModItems.SILENT_GLOVE.get());
+                                addAllToolVariants(output, ModItems.WAR_SCYTHE.get());
                                 // ⭐ §1124 长短刃（一件工具两形态 ✓ 手持时主副手各一把 ✓ 原版 F 交换 ✓）
-                                addAllToolVariants(output,
-                                        com.mofengbaizhi.tinkersnewlife.content.item.LongShortBladeItem.LONG_SHORT_BLADE_DEFINITION,
-                                        ModItems.LONG_SHORT_BLADE.get());
-                                addAllToolVariants(output, com.mofengbaizhi.tinkersnewlife.content.item.TangHengDaoItem.TANG_HENG_DAO_DEFINITION, com.mofengbaizhi.tinkersnewlife.content.ModItems.TANG_HENG_DAO.get());   // §808 唐横刀
-                                addAllToolVariants(output, com.mofengbaizhi.tinkersnewlife.content.item.SpearItem.SPEAR_DEFINITION, com.mofengbaizhi.tinkersnewlife.content.ModItems.SPEAR.get());   // §835 长矛
-                                addAllToolVariants(output, com.mofengbaizhi.tinkersnewlife.content.item.RapierItem.RAPIER_DEFINITION, com.mofengbaizhi.tinkersnewlife.content.ModItems.RAPIER.get());   // §943 西洋剑
-                                addAllToolVariants(output, com.mofengbaizhi.tinkersnewlife.content.item.SlingshotItem.SLINGSHOT_DEFINITION, ModItems.SLINGSHOT.get());
-                                addAllToolVariants(output, com.mofengbaizhi.tinkersnewlife.content.item.WhipItem.WHIP_DEFINITION, ModItems.WHIP.get());   // §1047 鞭子
+                                addAllToolVariants(output, ModItems.LONG_SHORT_BLADE.get());
+                                addAllToolVariants(output, ModItems.TANG_HENG_DAO.get());   // §808 唐横刀
+                                addAllToolVariants(output, ModItems.SPEAR.get());   // §835 长矛
+                                addAllToolVariants(output, ModItems.RAPIER.get());   // §943 西洋剑
+                                addAllToolVariants(output, ModItems.SLINGSHOT.get());
+                                addAllToolVariants(output, ModItems.WHIP.get());   // §1047 鞭子
                                 if (anyLoaded("irons_spellbooks", "goety")) {
-                                    addAllToolVariants(output, ModularStaffItem.MODULAR_STAFF_DEFINITION, ModItems.MODULAR_STAFF.get());
+                                    addAllToolVariants(output, ModItems.MODULAR_STAFF.get());
                                 }
                                 if (anyLoaded("irons_spellbooks")) {
                                     addSpellbooks(output);
                                 }
-                                addAllToolVariants(output, FlyingSwordItem.FLYING_SWORD_DEFINITION, ModItems.FLYING_SWORD.get());
-                                addAllToolVariants(output, YoYoItem.YO_YO_DEFINITION, ModItems.YO_YO.get());
+                                addAllToolVariants(output, ModItems.FLYING_SWORD.get());
+                                addAllToolVariants(output, ModItems.YO_YO.get());
                                 // ----- 巫师套装（四件套 · 部件式）-----
-                                addAllToolVariants(output,
-                                        ModItems.WIZARD_ARMOR.getArmorDefinition(net.minecraft.world.item.ArmorItem.Type.HELMET),
-                                        ModItems.WIZARD_HELMET.get());
-                                addAllToolVariants(output,
-                                        ModItems.WIZARD_ARMOR.getArmorDefinition(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE),
-                                        ModItems.WIZARD_CHESTPLATE.get());
-                                addAllToolVariants(output,
-                                        ModItems.WIZARD_ARMOR.getArmorDefinition(net.minecraft.world.item.ArmorItem.Type.LEGGINGS),
-                                        ModItems.WIZARD_LEGGINGS.get());
-                                addAllToolVariants(output,
-                                        ModItems.WIZARD_ARMOR.getArmorDefinition(net.minecraft.world.item.ArmorItem.Type.BOOTS),
-                                        ModItems.WIZARD_BOOTS.get());
-                                addAllToolVariants(output, CurseCoreItem.CURSE_CORE_DEFINITION, ModItems.CURSE_CORE.get());
+                                addAllToolVariants(output, ModItems.WIZARD_HELMET.get());
+                                addAllToolVariants(output, ModItems.WIZARD_CHESTPLATE.get());
+                                addAllToolVariants(output, ModItems.WIZARD_LEGGINGS.get());
+                                addAllToolVariants(output, ModItems.WIZARD_BOOTS.get());
+                                addAllToolVariants(output, ModItems.CURSE_CORE.get());
                                 output.accept(ModItems.DURANDAL_SWORD.get());
                             })
                             .build()
@@ -405,6 +381,7 @@ public class ModCreativeTabs {
 
     private static void addSpellbooks(CreativeModeTab.Output output) {
         Item book = CodexItems.BOOK.get();
+        ItemStack starter = ItemStack.EMPTY;
         if (book instanceof IModifiable modifiable && CodexItems.DEFINITION.isDataLoaded() && MaterialRegistry.isFullyLoaded()) {
             List<String> names = List.of("leather", "paper", "wood", "flint");
             var parts = new java.util.ArrayList<MaterialVariant>();
@@ -414,37 +391,14 @@ public class ModCreativeTabs {
                 parts.add(MaterialVariant.of(material, ""));
             }
             if (parts.size() == names.size()) {
-                output.accept(ToolBuildHandler.buildItemFromMaterials(modifiable, new MaterialNBT(parts)));
+                starter = ToolBuildHandler.buildItemFromMaterials(modifiable, new MaterialNBT(parts));
             }
         }
-        addAllToolVariants(output, CodexItems.DEFINITION, book);
+        addAllToolVariants(output, book, starter);
     }
 
     private static void addAllPartVariants(CreativeModeTab.Output output, ToolPartItem partItem) {
-        boolean codexPart = CodexStats.isBookPart(partItem.getStatType());
-        Collection<IMaterial> materials = MaterialRegistry.getInstance().getAllMaterials();
-        for (IMaterial material : materials) {
-            MaterialId materialId = material.getIdentifier();
-            if (!materialId.getNamespace().equals(TinkersNewlife.MOD_ID)
-                    && !(codexPart && materialId.getNamespace().equals("tconstruct") && !material.isHidden())) continue;
-            if (!isMaterialDependencyLoaded(materialId)) continue;   // 联动来源 mod 未装 → 创造栏不显示
-            // ⭐ 与匠魂本体同款：材料用不了这个部件就跳过（IMaterialItem#setMaterial 遇到不可用材料会
-            //    原样返回，结果就是塞进一个"没有材料"的空部件 —— 之前创造栏出问题正是这里）
-            if (!partItem.canUseMaterial(materialId)) continue;
-
-            try {
-                ItemStack stack = new ItemStack(partItem);
-                partItem.setMaterial(stack, materialId);
-
-                if (!stack.isEmpty()) {
-                    output.accept(stack);
-                }
-            } catch (Throwable t) {
-                // 单个材料出问题（缺统计等）只跳过它，绝不让整个创造栏构建失败
-                TinkersNewlife.LOGGER.warn("[创造栏] 部件 {} 的材料变体 {} 生成失败，已跳过：{}",
-                        partItem, materialId, t.toString());
-            }
-        }
+        partItem.addVariants(output::accept, "");
     }
 
     // ============================================================
@@ -473,86 +427,16 @@ public class ModCreativeTabs {
         if (item != null && item != net.minecraft.world.item.Items.AIR) output.accept(item);
     }
 
-    // ============================================================
-    //  联动材料过滤：材料原料来自其它 mod（诡厄/冰火）时，该 mod 未加载则不显示在创造栏
-    // ============================================================
-
-    /** 材料 id（不含命名空间）→ 原料来源 mod；无映射 = 本 mod 原生材料 */
-    private static final java.util.Map<String, String> MATERIAL_SOURCE_MOD = new java.util.HashMap<>();
-    static {
-        MATERIAL_SOURCE_MOD.put("cursed_metal", "goety");        // 诡厄诅咒金属锭
-        MATERIAL_SOURCE_MOD.put("dark_metal", "goety");          // 诡厄黑暗金属锭
-        MATERIAL_SOURCE_MOD.put("divine_gold", "goety_revelation");   // 神灵金（诡厄启示录联动材料：broken_halo/ascension_halo）
-        MATERIAL_SOURCE_MOD.put("dragonsteel_fire", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("dragonsteel_ice", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("amphithere_feather", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("sea_serpent_fang", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("stymphalian_feather", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("ghost_ingot", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("stellar_steel", "enigmaticlegacy");
-        MATERIAL_SOURCE_MOD.put("dread_soulsteel", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("crystallized_dragonbone", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("pixie_silver", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("sea_beast_scales", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("death_worm_chitin", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("deathworm_tongue", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("hydra_fang", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("myrmex_chitin", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("troll_matter", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("dragon_scales", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("dragonsteel_lightning", "iceandfire");
-        MATERIAL_SOURCE_MOD.put("dreadsteel", "iceandfire");     // 悚怖碎片来自冰火
-        MATERIAL_SOURCE_MOD.put("dragonbone", "iceandfire");     // 龙骨
-        MATERIAL_SOURCE_MOD.put("void_metal", "goety_ladder");   // §730 虚空金属（虚空金属锭来自阶梯 ✓）
-    }
-
-    /** 材料是否可用：原生材料恒可用；联动材料仅其来源 mod 已加载时可用 */
-    private static boolean isMaterialDependencyLoaded(MaterialId materialId) {
-        String sourceMod = MATERIAL_SOURCE_MOD.get(materialId.getPath());
-        if (sourceMod == null) return true;
-        return com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader.isLoaded(sourceMod);
-    }
-
-    // ============================================================
-    //  辅助方法：添加所有工具材质变体（部件清单取自 ToolDefinition，与匠魂本体一致）
-    // ============================================================
-
-    private static void addAllToolVariants(CreativeModeTab.Output output, ToolDefinition definition, Item toolItem) {
-        if (definition == null || toolItem == null) return;
-
-        // ⭐ 与匠魂本体同款逻辑（ToolBuildHandler#createSingleMaterial）：
-        //    · 首选材料能用的部件 → 用该材料；
-        //    · 用不了的部件 → **自动换成"该部件统计类型的第一个可用材料"**（不因此丢掉整个变体）；
-        //    · 该材料在所有部件上都用不了 → 整个变体跳过（绝不生成"没有材料"的工具）。
-        //    于是 tall_skull（只有 tconstruct:skull 统计）这类材料会被自动跳过，无需硬编码名单。
+    private static void addAllToolVariants(CreativeModeTab.Output output, Item toolItem, ItemStack... starters) {
         if (!(toolItem instanceof IModifiable modifiable)) return;
-        if (!definition.isDataLoaded() || ToolMaterialHook.stats(definition).isEmpty()) {
-            output.accept(new ItemStack(toolItem));   // 定义/部件没读到：与匠魂一致，只放本体
-            return;
+        var seen = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndTagSet();
+        for (ItemStack starter : starters) {
+            if (!starter.isEmpty() && seen.add(starter)) output.accept(starter);
         }
-
-        Collection<IMaterial> materials = MaterialRegistry.getInstance().getAllMaterials();
-
-        for (IMaterial material : materials) {
-            MaterialId materialId = material.getIdentifier();
-            if (!materialId.getNamespace().equals(TinkersNewlife.MOD_ID)) continue;
-            if (!isMaterialDependencyLoaded(materialId)) continue;   // 联动来源 mod 未装 → 创造栏不显示
-
-            try {
-                // 匠魂本体语义：可用的部件用该材料，不可用的部件自动用该类型的第一个可用材料
-                ItemStack result = ToolBuildHandler.createSingleMaterial(modifiable, MaterialVariant.of(material));
-                if (result.isEmpty()) continue;   // 该材料在所有部件上都用不了 → 跳过这个变体
-
-                // ⭐ 噤默手套：生成时即确定额外戒指槽数量（1~6，服务端固定写入持久数据，之后不再变化）
-                if (result.getItem() instanceof SilentGloveItem) {
-                    SilentGloveItem.getOrCreateExtraRings(result);
-                }
-                output.accept(result);
-            } catch (Throwable t) {
-                // 单个材料出问题（缺部件统计等）只跳过它，绝不让整个创造栏构建失败
-                TinkersNewlife.LOGGER.warn("[创造栏] 工具 {} 的材料变体 {} 生成失败，已跳过：{}",
-                        toolItem, materialId, t.toString());
-            }
-        }
+        ToolBuildHandler.addVariants(stack -> {
+            if (stack.isEmpty() || !seen.add(stack.copy())) return;
+            if (stack.getItem() instanceof SilentGloveItem) SilentGloveItem.getOrCreateExtraRings(stack);
+            output.accept(stack);
+        }, modifiable, "");
     }
 }
