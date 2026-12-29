@@ -116,6 +116,7 @@ public class TinkersNewlife {
         ModEffects.EFFECTS.register(modEventBus);
         com.mofengbaizhi.tinkersnewlife.content.ModSounds.SOUNDS.register(modEventBus);
 
+        com.mofengbaizhi.tinkersnewlife.content.codex.CodexBonus.register();
         Modifiers.MODIFIERS.register(modEventBus);
         // ⭐ §1137 粒子（⚠ 漏挂这一步不会编译报错 ✗ 只会在运行时取到 null ✗）
         com.mofengbaizhi.tinkersnewlife.content.ModParticles.PARTICLES.register(modEventBus);

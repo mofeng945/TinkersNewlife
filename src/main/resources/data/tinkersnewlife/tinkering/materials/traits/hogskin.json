@@ -1,4 +1,10 @@
 {
+  "perStat": {
+    "tinkersnewlife:book_cover": [{"level": 1, "name": "tinkersnewlife:inscription"}, {"name": "tinkersnewlife:codex_archive", "level": 1}],
+    "tinkersnewlife:book_pages": [{"level": 1, "name": "tinkersnewlife:inscription"}, {"name": "tinkersnewlife:codex_archive", "level": 1}],
+    "tinkersnewlife:book_spine": [{"level": 1, "name": "tinkersnewlife:inscription"}, {"name": "tinkersnewlife:codex_archive", "level": 1}],
+    "tinkersnewlife:inscription": [{"level": 1, "name": "tinkersnewlife:inscription"}, {"name": "tinkersnewlife:codex_archive", "level": 1}]
+  },
   "default": [
     {
       "level": 1,

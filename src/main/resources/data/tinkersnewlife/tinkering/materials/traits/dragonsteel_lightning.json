@@ -10,10 +10,10 @@
     }
   ],
   "perStat": {
-    "tinkersnewlife:book_cover": [],
-    "tinkersnewlife:book_pages": [],
-    "tinkersnewlife:book_spine": [],
-    "tinkersnewlife:inscription": [],
+    "tinkersnewlife:book_cover": [{"name": "tinkersnewlife:codex_fluency", "level": 1}],
+    "tinkersnewlife:book_pages": [{"name": "tinkersnewlife:codex_fluency", "level": 1}],
+    "tinkersnewlife:book_spine": [{"name": "tinkersnewlife:codex_fluency", "level": 1}],
+    "tinkersnewlife:inscription": [{"name": "tinkersnewlife:codex_fluency", "level": 1}],
     "tconstruct:plating_helmet": [
       {
         "level": 1,

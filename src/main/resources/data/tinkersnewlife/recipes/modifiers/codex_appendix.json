@@ -1,0 +1,31 @@
+{
+  "type": "tconstruct:modifier",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ],
+  "allow_crystal": false,
+  "inputs": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:rabbit_hide"
+    }
+  ],
+  "level": {
+    "max": 3
+  },
+  "result": "tinkersnewlife:codex_appendix",
+  "slots": {
+    "upgrades": 1
+  },
+  "tools": {
+    "item": "tinkersnewlife:tinkers_spellbook"
+  }
+}

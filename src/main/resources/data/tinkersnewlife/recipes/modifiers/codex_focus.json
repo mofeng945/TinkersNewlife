@@ -1,0 +1,31 @@
+{
+  "type": "tconstruct:modifier",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ],
+  "allow_crystal": false,
+  "inputs": [
+    {
+      "item": "minecraft:amethyst_shard"
+    },
+    {
+      "item": "minecraft:diamond"
+    },
+    {
+      "item": "minecraft:glow_ink_sac"
+    }
+  ],
+  "level": {
+    "max": 3
+  },
+  "result": "tinkersnewlife:codex_focus",
+  "slots": {
+    "upgrades": 1
+  },
+  "tools": {
+    "item": "tinkersnewlife:tinkers_spellbook"
+  }
+}

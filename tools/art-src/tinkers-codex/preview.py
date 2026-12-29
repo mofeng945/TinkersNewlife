@@ -141,9 +141,9 @@ for row,name in enumerate(PARTS):
     for col,path in enumerate(paths):place(parts,texture(path),(290+col*207,cy),112)
 parts.convert('RGB').save(OUT/'casts.png')
 for group in range(2):
-    gallery=sheet((1470,1950),'匠造秘典   /   材料图鉴',f'{group+1}  /  2    ·    同材质组装效果')
+    gallery=sheet((1470,2080),'匠造秘典   /   材料图鉴',f'{group+1}  /  2    ·    同材质组装效果')
     for col,heading in enumerate(['材料',*NAMES,'闭合模型','展开书页']):text(gallery,([153,365,510,655,800,1000,1280][col],140),heading,21,'#aebdd4','mm')
-    for row,material in enumerate(IDS[group*14:(group+1)*14]):
+    for row,material in enumerate(IDS[group*15:(group+1)*15]):
         cy=220+row*126
         if row%2==0:ImageDraw.Draw(gallery).rectangle((37,cy-60,1433,cy+60),'#202432')
         text(gallery,(153,cy),label(material),21,anchor='mm')

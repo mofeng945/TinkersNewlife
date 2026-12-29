@@ -6,6 +6,10 @@
     }
   ],
   "perStat": {
+    "tinkersnewlife:book_cover": [{"level": 1, "name": "tinkersnewlife:child_of_the_stars"}, {"name": "tinkersnewlife:codex_fluency", "level": 1}],
+    "tinkersnewlife:book_pages": [{"level": 1, "name": "tinkersnewlife:child_of_the_stars"}, {"name": "tinkersnewlife:codex_fluency", "level": 1}],
+    "tinkersnewlife:book_spine": [{"level": 1, "name": "tinkersnewlife:child_of_the_stars"}, {"name": "tinkersnewlife:codex_fluency", "level": 1}],
+    "tinkersnewlife:inscription": [{"level": 1, "name": "tinkersnewlife:child_of_the_stars"}, {"name": "tinkersnewlife:codex_fluency", "level": 1}],
     "tconstruct:plating_helmet": [
       {
         "level": 1,

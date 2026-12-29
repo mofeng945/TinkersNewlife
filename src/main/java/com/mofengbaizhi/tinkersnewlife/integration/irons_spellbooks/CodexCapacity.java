@@ -7,11 +7,16 @@ import io.redspace.ironsspellbooks.api.util.Utils;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.OnDatapackSyncEvent;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
-import io.redspace.ironsspellbooks.api.spells.ISpellContainerMutable;
-import io.redspace.ironsspellbooks.api.spells.SpellData;
-import io.redspace.ironsspellbooks.api.spells.SpellSlot;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import slimeknights.tconstruct.library.materials.MaterialRegistry;
+import slimeknights.tconstruct.library.materials.definition.IMaterial;
+import slimeknights.tconstruct.library.materials.definition.MaterialVariantId;
 import slimeknights.tconstruct.library.modifiers.Modifier;
 import slimeknights.tconstruct.library.modifiers.ModifierEntry;
 import slimeknights.tconstruct.library.modifiers.ModifierHooks;
@@ -23,6 +28,7 @@ import slimeknights.tconstruct.library.tools.nbt.IToolStackView;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
 import slimeknights.tconstruct.library.utils.RestrictedCompoundTag;
 
+import java.util.HashSet;
 import java.util.List;
 
 public final class CodexCapacity extends NoLevelsModifier implements RawDataModifierHook, ValidateModifierHook {
@@ -35,6 +41,10 @@ public final class CodexCapacity extends NoLevelsModifier implements RawDataModi
         if (!(event.getEntity().containerMenu instanceof InscriptionTableMenu menu)) return;
         ItemStack book = menu.getSpellBookSlot().getItem();
         if (!(book.getItem() instanceof TinkersCodexItem)) return;
+        if (!canEdit(book)) {
+            event.setCanceled(true);
+            return;
+        }
         ISpellContainer spells = ISpellContainer.get(book);
         if (spells == null || spells.getActiveSpellCount() >= capacity(ToolStack.from(book))) event.setCanceled(true);
     }
@@ -51,6 +61,7 @@ public final class CodexCapacity extends NoLevelsModifier implements RawDataModi
 
     private static void refresh(ItemStack stack) {
         if (stack == null || !(stack.getItem() instanceof TinkersCodexItem) || !ToolStack.isInitialized(stack)) return;
+        if (!canEdit(stack)) return;
         ToolStack tool = ToolStack.from(stack);
         tool.rebuildStats();
         tool.updateStack(stack);
@@ -79,7 +90,9 @@ public final class CodexCapacity extends NoLevelsModifier implements RawDataModi
     @Override
     public Component validate(IToolStackView tool, ModifierEntry entry) {
         if (tool instanceof ToolStack stack) {
-            ISpellContainer spells = ISpellContainer.get(stack.createStack());
+            ItemStack book = stack.createStack();
+            if (!canEdit(book)) return Component.translatable("recipe.tinkersnewlife.codex_unavailable");
+            ISpellContainer spells = ISpellContainer.get(book);
             if (spells == null || spells.getMaxSpellCount() != capacity(tool)) {
                 return Component.translatable("recipe.tinkersnewlife.codex_capacity");
             }
@@ -87,28 +100,59 @@ public final class CodexCapacity extends NoLevelsModifier implements RawDataModi
         return null;
     }
 
-    static void resize(ItemStack stack, int capacity) {
-        ISpellContainer original = ISpellContainer.get(stack);
-        if (original == null) {
-            if (!ISpellContainer.isSpellContainer(stack)) ISpellContainer.set(stack, ISpellContainer.create(capacity, true, true));
-            return;
+    public static boolean canEdit(ItemStack stack) {
+        CompoundTag root = stack.getTag();
+        if (root == null || !MaterialRegistry.isFullyLoaded()) return false;
+        ListTag materials = root.getList(ToolStack.TAG_MATERIALS, Tag.TAG_STRING);
+        CodexStats.Part[] parts = CodexStats.Part.values();
+        if (materials.size() != parts.length) return false;
+        for (int i = 0; i < parts.length; i++) {
+            MaterialVariantId material = MaterialVariantId.tryParse(materials.getString(i));
+            if (material == null || MaterialRegistry.getMaterial(material.getId()) == IMaterial.UNKNOWN
+                    || MaterialRegistry.getInstance().getMaterialStats(material.getId(), parts[i].id).isEmpty()) return false;
         }
-        if (original.getMaxSpellCount() == capacity) return;
-        List<SpellSlot> occupied = original.getActiveSpells();
-        int target = Math.max(capacity, occupied.size());
-        if (target == original.getMaxSpellCount()) return;
-        ISpellContainerMutable result = ISpellContainer.create(target, original.isSpellWheel(), original.mustEquip()).mutableCopy();
-        result.setImproved(original.isImproved());
-        for (SpellSlot slot : occupied) {
-            if (slot.index() < target && !copy(result, slot.spellData(), slot.index())) return;
+        String key = root.contains(ISpellContainer.NBT) ? ISpellContainer.NBT : ISpellContainer.LEGACY_NBT;
+        if (!root.contains(key)) return true;
+        CompoundTag container = root.getCompound(key);
+        if (!(container.get("data") instanceof ListTag data)) return false;
+        int size = container.getInt("maxSpells");
+        if (size < 1 || data.size() > size) return false;
+        var indices = new HashSet<Integer>();
+        for (Tag tag : data) {
+            if (!(tag instanceof CompoundTag spell) || !spell.contains("index", Tag.TAG_ANY_NUMERIC)) return false;
+            int index = spell.getInt("index");
+            ResourceLocation id = ResourceLocation.tryParse(spell.getString("id"));
+            if (index < 0 || index >= size || !indices.add(index) || id == null
+                    || !SpellRegistry.REGISTRY.get().containsKey(id)) return false;
         }
-        for (SpellSlot slot : occupied) {
-            if (slot.index() >= target && !copy(result, slot.spellData(), result.getNextAvailableIndex())) return;
-        }
-        if (result.getActiveSpellCount() == occupied.size()) ISpellContainer.set(stack, result.toImmutable());
+        return true;
     }
 
-    private static boolean copy(ISpellContainerMutable result, SpellData data, int index) {
-        return result.addSpellAtIndex(data.getSpell(), data.getLevel(), index, data.isLocked());
+    static void resize(ItemStack stack, int capacity) {
+        CompoundTag root = stack.getTag();
+        if (root == null || (!root.contains(ISpellContainer.NBT) && !root.contains(ISpellContainer.LEGACY_NBT))) {
+            ISpellContainer.set(stack, ISpellContainer.create(capacity, true, true));
+            return;
+        }
+        String key = root.contains(ISpellContainer.NBT) ? ISpellContainer.NBT : ISpellContainer.LEGACY_NBT;
+        CompoundTag original = root.getCompound(key);
+        if (original.getInt("maxSpells") == capacity || !canEdit(stack)) return;
+        CompoundTag resized = original.copy();
+        ListTag spells = resized.getList("data", Tag.TAG_COMPOUND);
+        if (spells.size() > capacity) return;
+        boolean[] used = new boolean[capacity];
+        for (int i = 0; i < spells.size(); i++) {
+            int index = spells.getCompound(i).getInt("index");
+            if (index < capacity) used[index] = true;
+        }
+        int next = 0;
+        for (int i = 0; i < spells.size(); i++) {
+            CompoundTag spell = spells.getCompound(i);
+            if (spell.getInt("index") < capacity) continue;
+            while (used[next]) next++;
+            spell.putInt("index", next++);
+        }
+        resized.putInt("maxSpells", capacity);
+        root.put(key, resized);
     }
 }

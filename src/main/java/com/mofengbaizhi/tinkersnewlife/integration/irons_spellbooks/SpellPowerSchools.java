@@ -24,7 +24,16 @@ import java.util.function.Supplier;
 
 public final class SpellPowerSchools {
     // SchoolType#getPowerFor exposes the computed value, but the attribute supplier is private.
-    private static final Field POWER_ATTRIBUTE = ObfuscationReflectionHelper.findField(SchoolType.class, "powerAttribute");
+    private static final Field POWER_ATTRIBUTE = findPowerAttribute();
+
+    private static Field findPowerAttribute() {
+        try {
+            return ObfuscationReflectionHelper.findField(SchoolType.class, "powerAttribute");
+        } catch (ObfuscationReflectionHelper.UnableToFindFieldException exception) {
+            TinkersNewlife.LOGGER.warn("Cannot resolve spell school attributes. Specialization recipes disabled.", exception);
+            return null;
+        }
+    }
 
     private SpellPowerSchools() {}
 
@@ -33,6 +42,7 @@ public final class SpellPowerSchools {
         Map<ResourceLocation, JsonElement> expanded = new LinkedHashMap<>(recipes);
         SchoolRegistry.REGISTRY.get().getValues().stream()
                 .filter(school -> school.getFocus() != null && !context.getTag(school.getFocus()).isEmpty())
+                .filter(school -> powerAttribute(school) != null)
                 .sorted(Comparator.comparing(school -> school.getId().toString()))
                 .forEach(school -> {
                     ResourceLocation id = school.getId();
@@ -89,10 +99,13 @@ public final class SpellPowerSchools {
     }
 
     private static Attribute powerAttribute(SchoolType school) {
+        if (POWER_ATTRIBUTE == null) return null;
         try {
-            return (Attribute) ((Supplier<?>) POWER_ATTRIBUTE.get(school)).get();
-        } catch (IllegalAccessException exception) {
-            throw new IllegalStateException("Cannot read Iron's Spells school power attribute", exception);
+            Object value = POWER_ATTRIBUTE.get(school);
+            if (value instanceof Supplier<?> supplier && supplier.get() instanceof Attribute attribute) return attribute;
+        } catch (IllegalAccessException | IllegalStateException | NullPointerException exception) {
+            TinkersNewlife.LOGGER.debug("Spell power unavailable for {}", school.getId(), exception);
         }
+        return null;
     }
 }

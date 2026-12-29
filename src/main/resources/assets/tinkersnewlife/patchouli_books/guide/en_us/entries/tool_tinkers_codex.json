@@ -13,6 +13,26 @@
     {
       "type": "patchouli:text",
       "text": "Add the page capacity multiplied by the cover factor, rounded down, to 3 base slots. Default cap 60. Inscribe spells at the inscription table. Scroll for more slots. Remove excess spells before swapping parts. Equip in the spellbook slot. Starts with 3 upgrades and 1 ability. Supports specialization and upgrade orbs."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Exclusive upgrades",
+      "text": "One upgrade slot per level, up to level III.$(br2)$(bold)Appendix$()$(br)Adds 2 page capacity per level before the cover multiplier.$(br2)$(bold)Focusing Seal$()$(br)Adds 8% base spell power per level before the spine multiplier."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Exclusive upgrades",
+      "text": "One upgrade slot per level, up to level III.$(br2)$(bold)Loop Binding$()$(br)Adds 5% cooldown reduction per level.$(br2)$(bold)Shorthand$()$(br)Adds 5% cast time reduction per level."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Material traits",
+      "text": "$(bold)Archive$()$(br)Adds 1 base page capacity per matching part.$(br2)$(bold)Ink Resonance$()$(br)Adds 2.5% base spell power per matching part."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Material traits",
+      "text": "$(bold)Rhythm$()$(br)Adds 1.5% cooldown reduction per matching part.$(br2)$(bold)Fluency$()$(br)Adds 1.5% cast time reduction per matching part."
     }
   ]
 }

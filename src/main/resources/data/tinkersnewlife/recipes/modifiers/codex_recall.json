@@ -1,0 +1,31 @@
+{
+  "type": "tconstruct:modifier",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ],
+  "allow_crystal": false,
+  "inputs": [
+    {
+      "item": "minecraft:clock"
+    },
+    {
+      "item": "minecraft:lapis_lazuli"
+    },
+    {
+      "item": "minecraft:ender_pearl"
+    }
+  ],
+  "level": {
+    "max": 3
+  },
+  "result": "tinkersnewlife:codex_recall",
+  "slots": {
+    "upgrades": 1
+  },
+  "tools": {
+    "item": "tinkersnewlife:tinkers_spellbook"
+  }
+}

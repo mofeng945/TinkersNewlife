@@ -121,6 +121,11 @@ def book_layers():
             masks[layer].putpixel((col,row),pixel)
     for image,name in zip(masks, PARTS):save(image,'gui/tnl_codex/'+name)
     save(tint(part(3),'#bb81f2'),'gui/modifiers/codex_binding')
+    icons = [('appendix', 1, '#D8AD67'), ('focus', 3, '#BA81EA'), ('recall', 2, '#55CFDD'),
+             ('shorthand', 0, '#F5CA63'), ('archive', 1, '#DDAD73'), ('resonance', 3, '#CC8AF3'),
+             ('rhythm', 2, '#69D7D5'), ('fluency', 0, '#EDCB86')]
+    for name, index, color in icons:
+        save(tint(part(index), color), 'gui/modifiers/codex_' + name)
 
 
 def generate(archive):
