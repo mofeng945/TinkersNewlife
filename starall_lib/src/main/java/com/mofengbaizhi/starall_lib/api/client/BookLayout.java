@@ -1,5 +1,7 @@
 package com.mofengbaizhi.starall_lib.api.client;
 
+import net.minecraft.Util;
+import net.minecraft.util.Mth;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,19 +28,69 @@ public final class BookLayout {
 
     public static void cardsAt(GuiGraphics graphics, int center, int centerY, int selected, int count,
                                IntFunction<ResourceLocation> icons) {
-        if (count <= 0) return;
-        selected = Math.floorMod(selected, count);
-        for (int depth = Math.min(3, count - 1); depth > 0; depth--) {
-            int above = Math.floorMod(selected - depth, count);
-            int below = (selected + depth) % count;
-            card(graphics, icons.apply(above), center, centerY - DISTANCE[depth], depth);
-            card(graphics, icons.apply(below), center, centerY + DISTANCE[depth], depth);
-        }
-        card(graphics, icons.apply(selected), center, centerY, 0);
+        drawCards(graphics, center, centerY, selected, count, 0, icons);
     }
 
-    private static void card(GuiGraphics graphics, ResourceLocation spell, int centerX, int centerY, int depth) {
-        int size = SIZE[depth];
+    public static final class CardSlider {
+        private int previous;
+        private int previousCount;
+        private long started;
+        private float displacement;
+        private int scrollDirection;
+
+        public void scroll(int direction) {
+            scrollDirection = Integer.signum(direction);
+        }
+
+        private float remaining(long now) {
+            float time = Mth.clamp((now - started) / 180f, 0, 1);
+            return displacement * (1 - time) * (1 - time);
+        }
+
+        public void draw(GuiGraphics graphics, int center, int centerY, int selected, int count,
+                         IntFunction<ResourceLocation> icons) {
+            long now = Util.getMillis();
+            if (count != previousCount || count <= 1) {
+                displacement = 0;
+            } else if (selected != previous) {
+                int delta = Math.floorMod(selected - previous, count);
+                if (delta * 2 > count || (delta * 2 == count && scrollDirection < 0)) delta -= count;
+                displacement = Mth.clamp(remaining(now) + delta, -3f, 3f);
+                started = now;
+            }
+            previous = selected;
+            previousCount = count;
+            scrollDirection = 0;
+            drawCards(graphics, center, centerY, selected, count, remaining(now), icons);
+        }
+    }
+
+    private static void drawCards(GuiGraphics graphics, int center, int centerY, int selected, int count,
+                                  float shift, IntFunction<ResourceLocation> icons) {
+        if (count <= 0) return;
+        int radius = Math.min(3, count - 1);
+        int nearest = Math.round(-shift);
+        for (int depth = radius + 1; depth > 0; depth--) {
+            drawSlot(graphics, center, centerY, selected, count, nearest - depth, shift, radius, icons);
+            drawSlot(graphics, center, centerY, selected, count, nearest + depth, shift, radius, icons);
+        }
+        drawSlot(graphics, center, centerY, selected, count, nearest, shift, radius, icons);
+        graphics.blit(WIDGETS, center - 17, centerY - 17, 34, 32, 0, 22, 24, 22, 256, 256);
+    }
+
+    private static void drawSlot(GuiGraphics graphics, int centerX, int centerY, int selected, int count,
+                                 int offset, float shift, int radius, IntFunction<ResourceLocation> icons) {
+        float position = offset + shift;
+        float distance = Math.abs(position);
+        int depth = (int)distance;
+        if (depth > radius) return;
+        float fraction = distance - depth;
+        int nextSize = depth == radius ? 0 : SIZE[depth + 1];
+        int nextDistance = depth == radius ? DISTANCE[depth] + SIZE[depth] / 2 : DISTANCE[depth + 1];
+        int size = 2 * Math.round(Mth.lerp(fraction, SIZE[depth], nextSize) / 2f);
+        if (size < 4) return;
+        centerY += Math.round(Math.signum(position) * Mth.lerp(fraction, DISTANCE[depth], nextDistance));
+        ResourceLocation spell = icons.apply(Math.floorMod(selected + offset, count));
         int left = centerX - size / 2;
         int top = centerY - size / 2;
         int half = size / 2;
@@ -46,9 +98,6 @@ public final class BookLayout {
         graphics.blit(WIDGETS, centerX, top, half, size, 171, 0, 11, 22, 256, 256);
         int inset = Math.round(size * 3f / 22);
         icon(graphics, spell, left + inset, top + inset, size - inset * 2);
-        if (depth == 0) {
-            graphics.blit(WIDGETS, left - 1, top - 1, size + 2, size, 0, 22, 24, 22, 256, 256);
-        }
     }
 
     private static void icon(GuiGraphics graphics, ResourceLocation data, int left, int top, int size) {

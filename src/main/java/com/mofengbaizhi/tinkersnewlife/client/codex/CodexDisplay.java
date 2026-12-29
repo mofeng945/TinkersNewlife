@@ -25,6 +25,7 @@ import net.minecraft.world.entity.player.Player;
 public final class CodexDisplay {
     private static final ResourceLocation SPREAD = TinkersNewlife.prefix("textures/gui/tnl_codex/spread.png");
     private static final ResourceLocation COVER = TinkersNewlife.prefix("textures/gui/tnl_codex/cover.png");
+    private static final BookLayout.CardSlider CARDS = new BookLayout.CardSlider();
     private static final HeldBook BOOK = new HeldBook(SPREAD, COVER);
 
     private CodexDisplay() {}
@@ -79,6 +80,7 @@ public final class CodexDisplay {
         if (count > 1) {
             int direction = delta < 0 ? 1 : -1;
             manager.makeSelection(Math.floorMod(manager.getSelectionIndex() + direction, count));
+            CARDS.scroll(direction);
             BOOK.turn(direction);
         }
         return true;
@@ -87,12 +89,11 @@ public final class CodexDisplay {
     public static void renderCards(GuiGraphics graphics, int width, int height) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.player.isSpectator()
-                || SpellWheelOverlay.instance.active || minecraft.screen != null) return;
+                || minecraft.screen != null) return;
         SpellSelectionManager manager = ClientMagicData.getSpellSelectionManager();
         int count = manager.getSpellCount();
-        if (count == 0) return;
-        int selected = Mth.clamp(manager.getSelectionIndex(), 0, count - 1);
-        BookLayout.cardsAt(graphics, CurseHudConfig.getSpellX(width), CurseHudConfig.getSpellY(height), selected, count,
+        int selected = count == 0 ? 0 : Mth.clamp(manager.getSelectionIndex(), 0, count - 1);
+        CARDS.draw(graphics, CurseHudConfig.getSpellX(width), CurseHudConfig.getSpellY(height), selected, count,
                 index -> manager.getSpellData(index).getSpell().getSpellIconResource());
     }
 
