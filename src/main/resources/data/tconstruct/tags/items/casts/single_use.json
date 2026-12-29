@@ -1,6 +1,14 @@
 {
   "replace": false,
   "values": [
+    {"id": "tinkersnewlife:book_cover_sand_cast", "required": false},
+    {"id": "tinkersnewlife:book_pages_sand_cast", "required": false},
+    {"id": "tinkersnewlife:book_spine_sand_cast", "required": false},
+    {"id": "tinkersnewlife:inscription_sand_cast", "required": false},
+    {"id": "tinkersnewlife:book_cover_red_sand_cast", "required": false},
+    {"id": "tinkersnewlife:book_pages_red_sand_cast", "required": false},
+    {"id": "tinkersnewlife:book_spine_red_sand_cast", "required": false},
+    {"id": "tinkersnewlife:inscription_red_sand_cast", "required": false},
     "#tinkersnewlife:casts/single_use/dragon_core",
     "#tinkersnewlife:casts/single_use/spell_core",
     "#tinkersnewlife:casts/single_use/robe_lace",

@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    {"id": "tinkersnewlife:tinkers_codex", "required": false},
     "tinkersnewlife:dragon_staff",
     "tinkersnewlife:modular_staff",
     "tinkersnewlife:curse_core"

@@ -50,7 +50,12 @@ public final class CodexDisplay {
             }
             if (!showing) {
                 try {
-                    BOOK.open(Utils.getPlayerSpellbookStack(minecraft.player));
+                    var equipped = Utils.getPlayerSpellbookStack(minecraft.player);
+                    if (equipped.is(com.mofengbaizhi.tinkersnewlife.content.codex.CodexItems.BOOK.get())) {
+                        BOOK.openWithBinding(new CodexAppearance(equipped));
+                    } else {
+                        BOOK.open(equipped);
+                    }
                 } catch (RuntimeException | LinkageError modelFailure) {
                     BOOK.open();
                     TinkersNewlife.LOGGER.debug("Using default spellbook binding", modelFailure);

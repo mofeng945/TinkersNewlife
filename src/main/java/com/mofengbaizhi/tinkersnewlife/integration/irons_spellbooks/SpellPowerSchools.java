@@ -55,7 +55,10 @@ public final class SpellPowerSchools {
         inputs.add(ingredient("item", "minecraft:writable_book"));
         inputs.add(ingredient("tag", school.getFocus().location().toString()));
         recipe.add("inputs", inputs);
-        recipe.add("tools", ingredient("item", "tinkersnewlife:modular_staff"));
+        JsonArray tools = new JsonArray();
+        tools.add(ingredient("item", "tinkersnewlife:modular_staff"));
+        tools.add(ingredient("item", "tinkersnewlife:tinkers_codex"));
+        recipe.add("tools", tools);
         JsonObject slots = new JsonObject();
         slots.addProperty("upgrades", 1);
         recipe.add("slots", slots);

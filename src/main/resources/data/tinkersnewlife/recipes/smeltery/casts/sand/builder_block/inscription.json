@@ -1,0 +1,17 @@
+{
+  "type": "tconstruct:item_part_builder",
+  "pattern": "tinkersnewlife:inscription",
+  "pattern_item": {
+    "tag": "forge:sand/colorless"
+  },
+  "result": {
+    "count": 4,
+    "item": "tinkersnewlife:inscription_sand_cast"
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

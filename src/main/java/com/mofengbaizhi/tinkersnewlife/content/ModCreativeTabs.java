@@ -1,4 +1,5 @@
 package com.mofengbaizhi.tinkersnewlife.content;
+import com.mofengbaizhi.tinkersnewlife.content.codex.CodexItems;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.item.CurseCoreItem;
@@ -200,6 +201,11 @@ public class ModCreativeTabs {
                                     output.accept(ModItems.SPELL_CORE_CAST.get());
                                     output.accept(ModItems.SPELL_CORE_SAND_CAST.get());
                                     output.accept(ModItems.SPELL_CORE_RED_SAND_CAST.get());
+                                }
+                                if (anyLoaded("irons_spellbooks")) {
+                                    CodexItems.CASTS.forEach(cast -> output.accept(cast.get()));
+                                    CodexItems.PARTS.forEach(part -> addAllPartVariants(output, part.get()));
+                                    addAllToolVariants(output, CodexItems.DEFINITION, CodexItems.BOOK.get());
                                 }
                                 output.accept(ModItems.YO_YO_WHEEL_CAST.get());
                                 output.accept(ModItems.YO_YO_WHEEL_SAND_CAST.get());

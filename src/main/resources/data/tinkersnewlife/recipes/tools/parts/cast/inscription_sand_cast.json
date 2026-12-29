@@ -1,0 +1,15 @@
+{
+  "type": "tconstruct:table_casting_material",
+  "cast": {
+    "tag": "tinkersnewlife:casts/single_use/inscription"
+  },
+  "cast_consumed": true,
+  "item_cost": 1,
+  "result": "tinkersnewlife:inscription",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

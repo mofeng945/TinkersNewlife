@@ -1,0 +1,22 @@
+{
+  "type": "tconstruct:part_builder",
+  "cost": 1,
+  "pattern": "tinkersnewlife:book_spine",
+  "pattern_item": [
+    {
+      "tag": "tconstruct:patterns/default"
+    },
+    {
+      "item": "tinkersnewlife:book_spine_cast"
+    }
+  ],
+  "result": {
+    "item": "tinkersnewlife:book_spine"
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

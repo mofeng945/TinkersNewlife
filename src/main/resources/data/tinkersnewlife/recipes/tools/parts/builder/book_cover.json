@@ -1,0 +1,22 @@
+{
+  "type": "tconstruct:part_builder",
+  "cost": 2,
+  "pattern": "tinkersnewlife:book_cover",
+  "pattern_item": [
+    {
+      "tag": "tconstruct:patterns/default"
+    },
+    {
+      "item": "tinkersnewlife:book_cover_cast"
+    }
+  ],
+  "result": {
+    "item": "tinkersnewlife:book_cover"
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

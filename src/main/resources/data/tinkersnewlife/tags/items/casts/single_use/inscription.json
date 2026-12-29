@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "tinkersnewlife:inscription_sand_cast",
+      "required": false
+    },
+    {
+      "id": "tinkersnewlife:inscription_red_sand_cast",
+      "required": false
+    }
+  ]
+}

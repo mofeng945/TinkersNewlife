@@ -1,0 +1,11 @@
+{
+  "type": "tconstruct:table_casting_composite",
+  "item_cost": 1,
+  "result": "tinkersnewlife:book_spine",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

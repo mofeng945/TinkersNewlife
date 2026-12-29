@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
+    {"id": "tinkersnewlife:book_cover_cast", "required": false},
+    {"id": "tinkersnewlife:book_pages_cast", "required": false},
+    {"id": "tinkersnewlife:book_spine_cast", "required": false},
+    {"id": "tinkersnewlife:inscription_cast", "required": false},
     "#tinkersnewlife:casts/multi_use/dragon_core",
     "#tinkersnewlife:casts/multi_use/spell_core",
     "#tinkersnewlife:casts/multi_use/robe_lace",

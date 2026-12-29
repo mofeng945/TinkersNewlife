@@ -1,0 +1,18 @@
+{
+  "name": "Tinker's Codex",
+  "category": "tinkersnewlife:tools",
+  "icon": "tinkersnewlife:tinkers_codex",
+  "sortnum": 7,
+  "flag": "mod:irons_spellbooks",
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "tinkersnewlife:tinkers_codex",
+      "text": "Assemble a cover, pages, spine and inscription at the anvil. They cost 2, 2, 1 and 1 units. The cover and inscription add spell power. The spine scales power and reduces cooldowns. Pages and inscriptions reduce cast time."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Add the page capacity multiplied by the cover factor, rounded down, to 3 base slots. Default cap 60. Inscribe spells at the inscription table. Scroll for more slots. Remove excess spells before swapping parts. Equip in the spellbook slot. Starts with 3 upgrades and 1 ability. Supports specialization and upgrade orbs."
+    }
+  ]
+}

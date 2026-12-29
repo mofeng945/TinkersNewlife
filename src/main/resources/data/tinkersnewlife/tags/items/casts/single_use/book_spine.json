@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "tinkersnewlife:book_spine_sand_cast",
+      "required": false
+    },
+    {
+      "id": "tinkersnewlife:book_spine_red_sand_cast",
+      "required": false
+    }
+  ]
+}

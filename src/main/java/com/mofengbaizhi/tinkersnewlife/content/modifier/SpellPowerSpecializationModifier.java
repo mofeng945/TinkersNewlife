@@ -68,6 +68,10 @@ public final class SpellPowerSpecializationModifier extends NoLevelsModifier
         SpellPowerSchools.addAttributes(levels, id, PERCENT_PER_UPGRADE / 100.0, attributes);
     }
 
+    public static void addSchoolAttributes(IToolStackView tool, UUID id, BiConsumer<Attribute, AttributeModifier> attributes) {
+        SpellPowerSchools.addAttributes(schoolLevels(tool), id, PERCENT_PER_UPGRADE / 100.0, attributes);
+    }
+
     private static CompoundTag schoolLevels(IToolStackView tool) {
         return tool.getPersistentData().get(SCHOOL_LEVELS, CompoundTag::getCompound);
     }

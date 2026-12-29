@@ -191,6 +191,7 @@ public final class IntegrationLoader {
         LOGGER.info("[联动] 环境探测：{}", detected);
         warnAboutMisspelledIds();
         if (isIronSpells()) {
+            com.mofengbaizhi.tinkersnewlife.content.codex.CodexItems.registerParts();
             com.mofengbaizhi.tinkersnewlife.content.ModItems.IRON_SPELLBOOKS_ITEMS.register(bus);
             com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.IronSpellsEntities.ENTITIES.register(bus);
             com.mofengbaizhi.tinkersnewlife.integration.irons_spellbooks.ArtificeSchool.register(bus);

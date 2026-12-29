@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
+    {"id": "tinkersnewlife:book_cover_sand_cast", "required": false},
+    {"id": "tinkersnewlife:book_pages_sand_cast", "required": false},
+    {"id": "tinkersnewlife:book_spine_sand_cast", "required": false},
+    {"id": "tinkersnewlife:inscription_sand_cast", "required": false},
     "tinkersnewlife:dragon_core_sand_cast",
     "tinkersnewlife:spell_core_sand_cast",
     "tinkersnewlife:yo_yo_wheel_sand_cast",

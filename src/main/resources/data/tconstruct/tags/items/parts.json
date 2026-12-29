@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
+    {"id": "tinkersnewlife:book_cover", "required": false},
+    {"id": "tinkersnewlife:book_pages", "required": false},
+    {"id": "tinkersnewlife:book_spine", "required": false},
+    {"id": "tinkersnewlife:inscription", "required": false},
     "tinkersnewlife:dragon_core",
     "tinkersnewlife:spell_core",
     "tinkersnewlife:yo_yo_wheel",

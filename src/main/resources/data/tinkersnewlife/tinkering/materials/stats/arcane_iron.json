@@ -1,5 +1,9 @@
 {
     "stats": {
+    "tinkersnewlife:book_cover": {"spell_power": 0.08, "slot_multiplier": 1.2},
+    "tinkersnewlife:book_pages": {"spell_slots": 6, "cast_time_reduction": 0.03},
+    "tinkersnewlife:book_spine": {"cooldown_reduction": 0.06, "power_multiplier": 1.1},
+    "tinkersnewlife:inscription": {"cast_time_reduction": 0.05, "spell_power": 0.06},
         "tconstruct:head": {
             "durability": 290,
             "mining_speed": 6.5,

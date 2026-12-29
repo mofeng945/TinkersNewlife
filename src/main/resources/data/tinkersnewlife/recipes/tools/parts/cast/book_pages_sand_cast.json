@@ -1,0 +1,15 @@
+{
+  "type": "tconstruct:table_casting_material",
+  "cast": {
+    "tag": "tinkersnewlife:casts/single_use/book_pages"
+  },
+  "cast_consumed": true,
+  "item_cost": 2,
+  "result": "tinkersnewlife:book_pages",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

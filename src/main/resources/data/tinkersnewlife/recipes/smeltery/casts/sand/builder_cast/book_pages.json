@@ -1,0 +1,14 @@
+{
+  "type": "tconstruct:item_part_builder",
+  "pattern": "tinkersnewlife:book_pages",
+  "pattern_item": {
+    "tag": "tconstruct:casts/sand"
+  },
+  "result": "tinkersnewlife:book_pages_sand_cast",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ]
+}

@@ -224,6 +224,7 @@ public class TinkersNewlife {
      * <p>⚠ 整段 try/catch ✓：拔刀剑相关的东西出问题**绝不能**拖垮整个模组的启动 ✗。
      */
     public static void onCommonSetup(net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) {
+        event.enqueueWork(com.mofengbaizhi.tinkersnewlife.content.codex.CodexStats::register);
         event.enqueueWork(() -> {
             try {
                 LOGGER.info("[拔刀剑] 催化材料统计类型已注册");

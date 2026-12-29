@@ -36,6 +36,7 @@ public final class ModConfig {
      * 配置键 {@code auto_part_textures.enable_auto_part_textures}，默认关闭。
      */
     public static final ConfigValue<Boolean> AUTO_PART_TEXTURES;
+    public static final ForgeConfigSpec.IntValue CODEX_MAX_SLOTS;
 
     // ==================== 拔刀剑物品栏渲染优化（§871） ====================
     /** 总开关：拔刀剑物品栏渲染优化（用户口径 C：缓存 ＋ 拥挤时跳发光层 ✓ 默认开 ✓） */
@@ -419,6 +420,7 @@ public final class ModConfig {
     public static final ForgeConfigSpec SPEC;
     static {
         ForgeConfigSpec.Builder b = new ChineseConfigBuilder();
+        CODEX_MAX_SLOTS = b.defineInRange("codex_max_slots", 60, 3, 128);
 
         b.push("artifice");
         ARTIFICE_REQUIRES_LEARNING = b.comment("匠艺进阶法术须通过工匠手稿学习；关闭时可直接施放。")

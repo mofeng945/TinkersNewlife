@@ -1,0 +1,52 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ],
+  "translation_key": "item_group.tinkersnewlife.tinkers_codex",
+  "sortIndex": 15,
+  "icon": {
+    "item": "tinkersnewlife:tinkers_codex",
+    "nbt": "{tic_display:1b,tic_materials:[\"tconstruct:ui_render#head\",\"tconstruct:ui_render#extra\",\"tconstruct:ui_render#handle\",\"tconstruct:ui_render#large\"]}"
+  },
+  "input_slots": [
+    {
+      "translation_key": "item.tinkersnewlife.book_cover",
+      "icon": "tinkersnewlife:book_cover",
+      "filter": {
+        "item": "tinkersnewlife:book_cover"
+      },
+      "x": 19,
+      "y": 19
+    },
+    {
+      "translation_key": "item.tinkersnewlife.book_pages",
+      "icon": "tinkersnewlife:book_pages",
+      "filter": {
+        "item": "tinkersnewlife:book_pages"
+      },
+      "x": 55,
+      "y": 19
+    },
+    {
+      "translation_key": "item.tinkersnewlife.book_spine",
+      "icon": "tinkersnewlife:book_spine",
+      "filter": {
+        "item": "tinkersnewlife:book_spine"
+      },
+      "x": 19,
+      "y": 55
+    },
+    {
+      "translation_key": "item.tinkersnewlife.inscription",
+      "icon": "tinkersnewlife:inscription",
+      "filter": {
+        "item": "tinkersnewlife:inscription"
+      },
+      "x": 55,
+      "y": 55
+    }
+  ]
+}

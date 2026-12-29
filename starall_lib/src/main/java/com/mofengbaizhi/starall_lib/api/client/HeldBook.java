@@ -23,6 +23,12 @@ public final class HeldBook {
         void draw(GuiGraphics graphics);
     }
 
+    @FunctionalInterface
+    public interface Binding {
+        void draw(GuiGraphics graphics, int start, boolean leaf);
+    }
+
+    private Binding customBinding;
     private final ResourceLocation spread;
     private final ResourceLocation cover;
     private long openedAt;
@@ -44,9 +50,15 @@ public final class HeldBook {
 
     public void open() {
         binding = null;
+        customBinding = null;
         openedAt = Util.getMillis();
         direction = 0;
         previousLeft = previousRight = movingFront = null;
+    }
+
+    public void openWithBinding(Binding skin) {
+        open();
+        customBinding = skin;
     }
 
     public void open(ItemStack equipped) {
@@ -99,7 +111,8 @@ public final class HeldBook {
                     if (back) pose.mulPose(Axis.YP.rotationDegrees(180));
                     pose.translate(-160, -112, 0);
                     int start = side < 0 ? 9 : 160;
-                    graphics.blit(spread, start, 10, 151, 191, start, 10, 151, 191, 320, 224);
+                    if (customBinding != null) customBinding.draw(graphics, start, true);
+                    else graphics.blit(spread, start, 10, 151, 191, start, 10, 151, 191, 320, 224);
                     pose.translate(0, 0, 1);
                     Page movingBack = direction > 0 ? left : right;
                     (back ? movingBack : movingFront).draw(graphics);
@@ -149,7 +162,9 @@ public final class HeldBook {
             graphics.fill(0, 0, 13, 208, 0xff582858);
             graphics.fill(0, 7, 9, 201, 0xffcba570);
             pose.popPose();
-            if (binding == null) {
+            if (customBinding != null) {
+                customBinding.draw(graphics, start, false);
+            } else if (binding == null) {
                 graphics.blit(spread, start, 0, 160, 224, start, 0, 160, 224, 320, 224);
             } else {
                 drawBinding(graphics, start);
