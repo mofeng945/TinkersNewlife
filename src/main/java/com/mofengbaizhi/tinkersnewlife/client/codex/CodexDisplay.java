@@ -30,7 +30,7 @@ public final class CodexDisplay {
     private static final ResourceLocation SPREAD = TinkersNewlife.prefix("textures/gui/tnl_codex/spread.png");
     private static final ResourceLocation COVER = TinkersNewlife.prefix("textures/gui/tnl_codex/cover.png");
     private static final BookLayout.CardSlider CARDS = new BookLayout.CardSlider();
-    private static final HeldBook BOOK = new HeldBook(SPREAD, COVER);
+    static final HeldBook BOOK = new HeldBook(SPREAD, COVER);
 
     private CodexDisplay() {}
 
@@ -65,7 +65,8 @@ public final class CodexDisplay {
                     TinkersNewlife.LOGGER.debug("Using default spellbook binding", modelFailure);
                 }
             }
-            showing = renderBook(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(), event.getWindow().getGuiScaledHeight());
+            showing = !minecraft.options.getCameraType().isFirstPerson()
+                    || renderBook(event.getGuiGraphics(), event.getWindow().getGuiScaledWidth(), event.getWindow().getGuiScaledHeight());
             if (showing) event.setCanceled(true);
         }
     }

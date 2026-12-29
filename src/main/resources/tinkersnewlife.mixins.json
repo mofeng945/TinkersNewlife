@@ -105,6 +105,8 @@
     "YoYoArmPoseMixin",
     "YoYoHeldItemMixin",
     "SpearThirdPersonPoseMixin",
+    "ReadingPoseMixin",
+    "ReadingHandMixin",
     "SpearThirdPersonItemMixin",
     "DragonStaffRecallRenderMixin",
     "DragonStaffSoulRenderMixin",

@@ -80,6 +80,16 @@ public final class CodexAppearance implements HeldBook.Binding {
     }
 
     @SubscribeEvent
+    public static void playerLayers(net.minecraftforge.client.event.EntityRenderersEvent.AddLayers event) {
+        if (!IntegrationLoader.isIronSpells()) return;
+        for (String skin : event.getSkins()) {
+            if (event.getPlayerSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer) {
+                CodexDisplay.BOOK.addPlayerLayer(renderer, CodexInput::reading);
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         if (IntegrationLoader.isIronSpells()) event.enqueueWork(CurioRenderer::register);
     }
@@ -97,6 +107,7 @@ public final class CodexAppearance implements HeldBook.Binding {
                 float age, float yaw, float pitch) {
             if (!(parent.getModel() instanceof HumanoidModel<?> model)) return;
             LivingEntity wearer = slot.entity();
+            if (CodexInput.reading(wearer)) return;
             pose.pushPose();
             try {
                 model.body.translateAndRotate(pose);

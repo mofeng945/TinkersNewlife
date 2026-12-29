@@ -5,6 +5,15 @@ import com.mojang.math.Axis;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.model.BookModel;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import java.util.function.Predicate;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -18,6 +27,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraftforge.client.event.RenderHandEvent;
 
 public final class HeldBook {
+    private static final ResourceLocation BOOK_TEXTURE = new ResourceLocation("minecraft", "textures/entity/enchanting_table_book.png");
     @FunctionalInterface
     public interface Page {
         void draw(GuiGraphics graphics);
@@ -127,6 +137,46 @@ public final class HeldBook {
         } finally {
             pose.popPose();
         }
+    }
+
+    public void poseArm(HumanoidModel<?> model, HumanoidArm side) {
+        var arm = side == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
+        float lift = smooth((Util.getMillis() - openedAt) / 390f);
+        arm.xRot = Mth.lerp(lift, arm.xRot, -1.36f);
+        arm.yRot = Mth.lerp(lift, arm.yRot, side == HumanoidArm.RIGHT ? -0.48f : 0.48f);
+        arm.zRot = Mth.lerp(lift, arm.zRot, 0);
+    }
+
+    public void addPlayerLayer(PlayerRenderer renderer, Predicate<AbstractClientPlayer> active) {
+        renderer.addLayer(new RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>>(renderer) {
+            private final BookModel model = new BookModel(Minecraft.getInstance().getEntityModels().bakeLayer(ModelLayers.BOOK));
+
+            @Override
+            public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
+                               float swing, float amount, float partial, float age, float yaw, float pitch) {
+                if (!active.test(player)) return;
+                long now = Util.getMillis();
+                float open = smooth((now - openedAt - 90) / 370f);
+                float turn = smooth((now - turnedAt) / 245f);
+                float page = direction < 0 ? 1 - turn : turn;
+                model.setupAnim(0, page, page, open);
+                pose.pushPose();
+                try {
+                    HumanoidArm side = player.getMainArm();
+                    var arm = side == HumanoidArm.RIGHT ? getParentModel().rightArm : getParentModel().leftArm;
+                    getParentModel().translateToHand(side, pose);
+                    pose.translate(0, 0.625, 0);
+                    pose.mulPose(new org.joml.Quaternionf().rotationZYX(arm.zRot, arm.yRot, arm.xRot).conjugate());
+                    pose.translate(0, -0.1, -0.04);
+                    pose.mulPose(Axis.XP.rotationDegrees(52));
+                    pose.scale(0.78f, 0.78f, 0.78f);
+                    model.render(pose, buffers.getBuffer(model.renderType(BOOK_TEXTURE)), light,
+                            OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
+                } finally {
+                    pose.popPose();
+                }
+            }
+        });
     }
 
     private static float smooth(float fraction) {

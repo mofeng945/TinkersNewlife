@@ -16,6 +16,16 @@ import net.minecraftforge.fml.common.Mod;
 public final class CodexInput {
     private static boolean disabled;
 
+    public static boolean reading(net.minecraft.world.entity.LivingEntity entity) {
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        return !disabled && entity == minecraft.player && !minecraft.options.getCameraType().isFirstPerson()
+                && !entity.isSpectator() && !entity.isInvisible() && IntegrationLoader.isIronSpells() && CodexDisplay.ownsWheel();
+    }
+
+    public static void poseArm(net.minecraft.world.entity.LivingEntity entity, net.minecraft.client.model.HumanoidModel<?> model) {
+        if (reading(entity)) CodexDisplay.BOOK.poseArm(model, entity.getMainArm());
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void overlay(RenderGuiOverlayEvent.Pre event) {
         if (disabled || !IntegrationLoader.isIronSpells() || !event.getOverlay().id().getNamespace().equals("irons_spellbooks")) return;
