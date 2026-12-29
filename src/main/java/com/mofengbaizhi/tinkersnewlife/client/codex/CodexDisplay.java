@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import com.mofengbaizhi.starall_lib.api.client.BookLayout;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -124,7 +125,8 @@ public final class CodexDisplay {
         int level = spell.getLevelFor(data.getLevel(), player);
         ResourceLocation id = spell.getSpellResource();
         String guide = "spell." + id.getNamespace() + "." + id.getPath() + ".guide";
-        String lore = I18n.exists(guide) ? I18n.get(guide) : String.join(" ",
+        Language language = Language.getInstance();
+        String lore = language.has(guide) ? language.getOrDefault(guide).replace("%%", "%") : String.join(" ",
                 spell.getUniqueInfo(level, player).stream().map(Component::getString).toList());
         if (lore.isBlank()) lore = I18n.get("gui.tinkersnewlife.codex.unknown");
         BookLayout.lore(graphics, I18n.get("gui.tinkersnewlife.codex.lore"), lore, selected, count);
