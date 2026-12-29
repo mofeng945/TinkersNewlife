@@ -1,4 +1,7 @@
 {
+  "perStat": {
+    "tinkersnewlife:inscription": [{"name": "tinkersnewlife:codex_fluency", "level": 1}]
+  },
   "default": [
     {
       "name": "tinkersnewlife:copper_arrow",

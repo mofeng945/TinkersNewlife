@@ -6,6 +6,7 @@
     }
   ],
   "perStat": {
+    "tinkersnewlife:book_spine": [{"name": "tinkersnewlife:codex_resonance", "level": 1}],
     "tconstruct:ranged": [
       { "name": "tinkersnewlife:crystal_catalyst", "level": 1 },
       { "name": "tconstruct:crystalshot", "level": 1 }

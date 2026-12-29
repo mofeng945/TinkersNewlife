@@ -1,0 +1,26 @@
+{
+  "type": "tconstruct:item_part_builder",
+  "cost": 1,
+  "pattern": "tinkersnewlife:inscription",
+  "pattern_item": [
+    {
+      "tag": "tconstruct:patterns/default"
+    },
+    {
+      "item": "tinkersnewlife:inscription_cast"
+    }
+  ],
+  "result": {
+    "item": "tinkersnewlife:inscription",
+    "nbt": {
+      "Material": "tconstruct:quartz"
+    }
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ],
+  "material": "tconstruct:quartz"
+}

@@ -12,6 +12,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Choosing parts",
+      "text": "$(bold)Cover$() Hide, scales, cloth or wood.$(br)$(bold)Pages$() Paper, thin hides, membranes or woven cloth.$(br)$(bold)Spine$() Metal, bone, wood or thread.$(br)$(bold)Inscription$() Gold, gems, magical metals or ink.$(br2)Start with leather, paper, wood and flint. Older books can be refitted one part at a time."
+    },
+    {
+      "type": "patchouli:text",
       "text": "Add the page capacity multiplied by the cover factor, rounded down, to 3 base slots. Default cap 60. Inscribe spells at the inscription table. Scroll for more slots. Remove excess spells before swapping parts. Equip in the spellbook slot. Starts with 3 upgrades and 1 ability. Supports specialization and upgrade orbs."
     },
     {

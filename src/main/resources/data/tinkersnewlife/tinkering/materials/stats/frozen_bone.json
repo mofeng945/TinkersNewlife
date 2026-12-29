@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:book_spine": {"cooldown_reduction": 0.05, "power_multiplier": 1},
     "tconstruct:handle": {
       "durability": -0.27,
       "melee_damage": 0.1,

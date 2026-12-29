@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:inscription": {"cast_time_reduction": 0.08, "spell_power": 0.08},
     "tconstruct:head": {
       "durability": 350,
       "mining_tier": "minecraft:iron",

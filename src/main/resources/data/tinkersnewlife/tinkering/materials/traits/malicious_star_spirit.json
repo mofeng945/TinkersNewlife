@@ -3,6 +3,7 @@
     { "level": 1, "name": "tinkersnewlife:seven_curses_bound" }
   ],
   "perStat": {
+    "tinkersnewlife:inscription": [{"name": "tinkersnewlife:codex_resonance", "level": 1}],
     "tconstruct:head": [
       { "level": 1, "name": "tinkersnewlife:seven_curses_bound" },
       { "level": 1, "name": "tconstruct:expanded" },

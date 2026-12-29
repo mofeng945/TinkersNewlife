@@ -1,0 +1,12 @@
+{
+  "stats": {
+    "tinkersnewlife:book_spine": {
+      "cooldown_reduction": 0.11,
+      "power_multiplier": 1.22
+    },
+    "tinkersnewlife:inscription": {
+      "cast_time_reduction": 0.08,
+      "spell_power": 0.11
+    }
+  }
+}

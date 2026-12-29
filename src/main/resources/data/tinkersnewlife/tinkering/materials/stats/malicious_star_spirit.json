@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:inscription": {"cast_time_reduction": 0.08, "spell_power": 0.13},
     "tconstruct:head": { "durability": 750, "mining_speed": 6.25, "melee_attack": 4.75, "mining_tier": "minecraft:netherite" },
     "tconstruct:handle": { "durability": 0.28, "melee_speed": 0.14, "melee_damage": 0.28 },
     "tconstruct:limb": { "durability": 650, "draw_speed": 0.22, "velocity": 0.9, "accuracy": 0.27 },

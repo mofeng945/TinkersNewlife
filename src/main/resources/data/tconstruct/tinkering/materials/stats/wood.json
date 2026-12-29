@@ -4,17 +4,9 @@
       "spell_power": 0.0,
       "slot_multiplier": 0.8
     },
-    "tinkersnewlife:book_pages": {
-      "spell_slots": 2,
-      "cast_time_reduction": 0.0
-    },
     "tinkersnewlife:book_spine": {
       "cooldown_reduction": 0.0,
       "power_multiplier": 0.9
-    },
-    "tinkersnewlife:inscription": {
-      "cast_time_reduction": 0.0,
-      "spell_power": 0.0
     }
   }
 }

@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:book_spine": {"cooldown_reduction": 0.09, "power_multiplier": 1.14},
     "tconstruct:head": {
       "durability": 950,
       "mining_speed": 5.0,

@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:inscription": {"cast_time_reduction": 0.06, "spell_power": 0.1},
     "tconstruct:arrow_head": {}
   }
 }

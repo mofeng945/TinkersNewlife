@@ -22,6 +22,9 @@ import slimeknights.tconstruct.library.modifiers.ModifierEntry;
 import slimeknights.tconstruct.library.modifiers.ModifierHooks;
 import slimeknights.tconstruct.library.modifiers.hook.build.RawDataModifierHook;
 import slimeknights.tconstruct.library.modifiers.hook.build.ValidateModifierHook;
+import slimeknights.tconstruct.library.modifiers.hook.build.ToolStatsModifierHook;
+import slimeknights.tconstruct.library.tools.nbt.IToolContext;
+import slimeknights.tconstruct.library.tools.stat.ModifierStatsBuilder;
 import slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier;
 import slimeknights.tconstruct.library.module.ModuleHookMap;
 import slimeknights.tconstruct.library.tools.nbt.IToolStackView;
@@ -31,7 +34,7 @@ import slimeknights.tconstruct.library.utils.RestrictedCompoundTag;
 import java.util.HashSet;
 import java.util.List;
 
-public final class CodexCapacity extends NoLevelsModifier implements RawDataModifierHook, ValidateModifierHook {
+public final class CodexCapacity extends NoLevelsModifier implements RawDataModifierHook, ValidateModifierHook, ToolStatsModifierHook {
     public static void registerEvents() {
         MinecraftForge.EVENT_BUS.addListener(CodexCapacity::onInscribe);
         MinecraftForge.EVENT_BUS.addListener(CodexCapacity::onSync);
@@ -70,7 +73,22 @@ public final class CodexCapacity extends NoLevelsModifier implements RawDataModi
     @Override
     protected void registerHooks(ModuleHookMap.Builder hooks) {
         super.registerHooks(hooks);
-        hooks.addHook(this, ModifierHooks.RAW_DATA, ModifierHooks.VALIDATE);
+        hooks.addHook(this, ModifierHooks.RAW_DATA, ModifierHooks.VALIDATE, ModifierHooks.TOOL_STATS);
+    }
+
+    @Override
+    public void addToolStats(IToolContext tool, ModifierEntry entry, ModifierStatsBuilder builder) {
+        if (!(tool.getItem() instanceof TinkersCodexItem)) return;
+        var materials = tool.getMaterials().getList();
+        for (CodexStats.Part part : CodexStats.Part.values()) {
+            if (part.ordinal() >= materials.size()) break;
+            var id = materials.get(part.ordinal()).getId();
+            var previous = LegacyCodexStats.find(id, part);
+            if (previous != null && MaterialRegistry.getInstance().getMaterialStats(id, part.id).isEmpty()
+                    && MaterialRegistry.getMaterial(id) != IMaterial.UNKNOWN) {
+                previous.apply(builder, 1);
+            }
+        }
     }
 
     public static int capacity(IToolStackView tool) {
@@ -109,7 +127,8 @@ public final class CodexCapacity extends NoLevelsModifier implements RawDataModi
         for (int i = 0; i < parts.length; i++) {
             MaterialVariantId material = MaterialVariantId.tryParse(materials.getString(i));
             if (material == null || MaterialRegistry.getMaterial(material.getId()) == IMaterial.UNKNOWN
-                    || MaterialRegistry.getInstance().getMaterialStats(material.getId(), parts[i].id).isEmpty()) return false;
+                    || (MaterialRegistry.getInstance().getMaterialStats(material.getId(), parts[i].id).isEmpty()
+                    && LegacyCodexStats.find(material.getId(), parts[i]) == null)) return false;
         }
         String key = root.contains(ISpellContainer.NBT) ? ISpellContainer.NBT : ISpellContainer.LEGACY_NBT;
         if (!root.contains(key)) return true;

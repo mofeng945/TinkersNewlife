@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:book_cover": {"spell_power": 0.09, "slot_multiplier": 1.45},
     "tconstruct:head": {
       "durability": 400,
       "mining_tier": "minecraft:iron",

@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:inscription": {"cast_time_reduction": 0.06, "spell_power": 0.05},
     "tconstruct:fletching": {}
   }
 }

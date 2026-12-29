@@ -10,6 +10,7 @@
     }
   ],
   "perStat": {
+    "tinkersnewlife:book_spine": [{"name": "tinkersnewlife:codex_resonance", "level": 1}],
     "tconstruct:plating_helmet": [
       {
         "level": 1,

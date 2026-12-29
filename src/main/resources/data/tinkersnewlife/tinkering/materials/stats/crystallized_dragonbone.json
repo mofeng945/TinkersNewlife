@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:book_spine": {"cooldown_reduction": 0.09, "power_multiplier": 1.28},
     "tconstruct:head": {
       "durability": 750,
       "mining_tier": "minecraft:diamond",

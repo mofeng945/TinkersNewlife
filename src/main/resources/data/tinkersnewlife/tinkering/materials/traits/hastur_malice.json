@@ -2,5 +2,7 @@
   "default": [
     { "level": 1, "name": "tinkersnewlife:hastur_malice" }
   ],
-  "perStat": {}
+  "perStat": {
+    "tinkersnewlife:inscription": [{"name": "tinkersnewlife:codex_resonance", "level": 1}]
+  }
 }

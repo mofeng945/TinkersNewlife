@@ -66,6 +66,11 @@ public final class CodexStats {
         }
     }
 
+    public static boolean isBookPart(MaterialStatsId id) {
+        return Part.COVER.id.equals(id) || Part.PAGES.id.equals(id)
+                || Part.SPINE.id.equals(id) || Part.INSCRIPTION.id.equals(id);
+    }
+
     public static void register() {
         for (Part part : Part.values()) MaterialRegistry.getInstance().registerStatType(part.type);
     }

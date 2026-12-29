@@ -6,6 +6,7 @@
     }
   ],
   "perStat": {
+    "tinkersnewlife:book_cover": [{"name": "tinkersnewlife:codex_archive", "level": 1}],
     "tconstruct:plating_helmet": [
       {
         "level": 1,

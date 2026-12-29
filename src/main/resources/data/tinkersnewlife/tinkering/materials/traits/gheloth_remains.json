@@ -1,4 +1,7 @@
 {
+  "perStat": {
+    "tinkersnewlife:book_spine": [{"name": "tinkersnewlife:codex_rhythm", "level": 1}]
+  },
   "default": [
     { "name": "tinkersnewlife:cosmic_order_voice" }
   ]

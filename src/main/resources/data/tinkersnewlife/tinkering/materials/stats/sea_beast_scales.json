@@ -1,5 +1,6 @@
 {
   "stats": {
+    "tinkersnewlife:book_cover": {"spell_power": 0.09, "slot_multiplier": 1.35},
     "tconstruct:maille": {},
     "tconstruct:shield_core": {},
     "tconstruct:plating_helmet": {

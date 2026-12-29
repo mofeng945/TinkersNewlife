@@ -6,6 +6,7 @@
     }
   ],
   "perStat": {
+    "tinkersnewlife:book_spine": [{"name": "tinkersnewlife:codex_rhythm", "level": 1}],
     "tconstruct:maille": [
       {
         "level": 1,

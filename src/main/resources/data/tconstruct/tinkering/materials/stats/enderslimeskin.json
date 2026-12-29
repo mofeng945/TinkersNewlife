@@ -1,0 +1,12 @@
+{
+  "stats": {
+    "tinkersnewlife:book_cover": {
+      "spell_power": 0.13,
+      "slot_multiplier": 1.6
+    },
+    "tinkersnewlife:book_pages": {
+      "spell_slots": 11,
+      "cast_time_reduction": 0.08
+    }
+  }
+}

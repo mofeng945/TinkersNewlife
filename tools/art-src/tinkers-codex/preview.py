@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import sys
+from generate import material_catalog
 import zipfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageChops
@@ -15,9 +16,8 @@ NAMES = ['书封','书页','书脊','铭文']
 MODEL = json.loads((ASSETS / 'models/item/tinkers_spellbook.json').read_text('utf8'))
 LANG = json.loads(TIC.read('assets/tconstruct/lang/zh_cn.json'))
 LANG.update(json.loads((ASSETS/'lang/zh_cn.json').read_text('utf8')))
-COLORS = {}
-IDS = json.loads((ASSETS/'tinkering/generator_part_textures.json').read_text('utf8'))['overrides']['tinkersnewlife:book_cover']
-VARIANTS = {'wood_crimson':'绯红木','wood_warped':'诡异木','iron_oxidized':'氧化铁','copper_oxidized':'氧化铜'}
+CATALOG = list(material_catalog(TIC))
+COLORS = {material: tuple(bytes.fromhex(color[1:])) for material, _, color, _ in CATALOG}
 
 
 def texture(name):
@@ -25,17 +25,11 @@ def texture(name):
 
 
 def label(material):
-    name = material.split(':')[1]
-    return VARIANTS.get(name, LANG.get('material.'+material.replace(':','.'), name))
-
-
-for material in IDS:
-    namespace, name = material.split(':')
-    if name in VARIANTS: name = name.replace('_','/')
-    rel = 'assets/' + namespace + '/tinkering/materials/' + name + '.json'
-    local = ROOT/'src/main/resources'/rel
-    info = json.loads(local.read_text('utf8') if local.exists() else TIC.read(rel))
-    COLORS[material] = tuple(bytes.fromhex(info['color'][-6:]))
+    if material in ('tconstruct:slimeskin', 'tconstruct:skyslimeskin','tconstruct:enderslimeskin'):
+        return {'tconstruct:slimeskin':'大地黏液皮', 'tconstruct:skyslimeskin':'天空黏液皮',
+                'tconstruct:enderslimeskin':'末影黏液皮'}[material]
+    key = 'material.' + material.replace(':', '.').replace('#', '.')
+    return LANG.get(key, '毒液' if material == 'tconstruct:venom' else material.split(':')[1])
 
 
 def tint(source, color):
@@ -110,7 +104,7 @@ def opened(materials):
     return spread
 
 
-mix=['tconstruct:manyullyn','tconstruct:paper','tinkersnewlife:magic_gold','tinkersnewlife:arcane_iron']
+mix=['tinkersnewlife:dragon_scales','tconstruct:paper','tconstruct:rose_gold','tinkersnewlife:arcane_iron']
 hero=sheet((1500,920),'匠造秘典   /   模型与界面','材料混搭    ·    离线模型预览')
 for index,(title,view) in enumerate([('物品栏',(18,-28,-12)),('书脊与装订',(15,62,0)),('背面与展示框',(0,180,0))]):
     hero.alpha_composite(project(mix,260,view),(45+index*270,110));text(hero,(175+index*270,378),title,19,anchor='mm')
@@ -140,13 +134,28 @@ for row,name in enumerate(PARTS):
     paths=['item/tool/parts/'+name]+['item/tool/cast/'+name+suffix for suffix in ['_cast','_sand_cast','_red_sand_cast']]+['gui/tinker_pattern/'+name]
     for col,path in enumerate(paths):place(parts,texture(path),(290+col*207,cy),112)
 parts.convert('RGB').save(OUT/'casts.png')
-for group in range(2):
-    gallery=sheet((1470,2080),'匠造秘典   /   材料图鉴',f'{group+1}  /  2    ·    同材质组装效果')
-    for col,heading in enumerate(['材料',*NAMES,'闭合模型','展开书页']):text(gallery,([153,365,510,655,800,1000,1280][col],140),heading,21,'#aebdd4','mm')
-    for row,material in enumerate(IDS[group*15:(group+1)*15]):
-        cy=220+row*126
-        if row%2==0:ImageDraw.Draw(gallery).rectangle((37,cy-60,1433,cy+60),'#202432')
-        text(gallery,(153,cy),label(material),21,anchor='mm')
-        for col,name in enumerate(PARTS):place(gallery,texture('item/tool/parts/'+name+'_'+material.replace(':','_')),(365+145*col,cy),80)
-        gallery.alpha_composite(project([material]*4,132),(934,cy-66));gallery.alpha_composite(opened([material]*4).resize((156,109),0),(1202,cy-54))
-    gallery.convert('RGB').save(OUT/f'materials-{group+1}.png')
+def stat_label(name, stats):
+    if name == 'book_cover':
+        return f"法强 {stats['spell_power']:.0%}  ·  容量 ×{stats['slot_multiplier']:g}"
+    if name == 'book_pages':
+        return f"容量 {stats['spell_slots']}  ·  吟唱缩减 {stats['cast_time_reduction']:.0%}"
+    if name == 'book_spine':
+        return f"冷却缩减 {stats['cooldown_reduction']:.0%}  ·  法强 ×{stats['power_multiplier']:g}"
+    return f"吟唱缩减 {stats['cast_time_reduction']:.0%}  ·  法强 {stats['spell_power']:.0%}"
+
+
+for index, name in enumerate(PARTS):
+    rows = [(m, sprite, valid[name]) for m, sprite, _, valid in CATALOG if name in valid]
+    rows.sort(key=lambda row: (row[0].split(':')[0], row[0]))
+    count = sum('#' not in row[0] for row in rows)
+    gallery = sheet((1470, 150 + 106 * ((len(rows) + 2) // 3)), '匠造秘典   /   ' + NAMES[index],
+                    f'{count} 种材料    ·    含配色变体共 {len(rows)} 款    ·    部件基础数值')
+    for pos, (material, sprite, stats) in enumerate(rows):
+        x = 38 + pos % 3 * 468
+        y = 120 + pos // 3 * 106
+        if pos // 3 % 2 == 0:
+            ImageDraw.Draw(gallery).rectangle((x, y, x+458, y+102), '#202432')
+        place(gallery, texture('item/tool/parts/' + name + '_' + sprite.replace(':', '_')), (x+56, y+51), 80)
+        text(gallery, (x+113, y+33), label(material), 23, bold=True)
+        text(gallery, (x+113, y+70), stat_label(name, stats), 19, '#afbed5')
+    gallery.convert('RGB').save(OUT / f'materials-{index+1}.png')

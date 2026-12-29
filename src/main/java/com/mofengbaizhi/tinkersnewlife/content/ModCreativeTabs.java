@@ -1,5 +1,6 @@
 package com.mofengbaizhi.tinkersnewlife.content;
 import com.mofengbaizhi.tinkersnewlife.content.codex.CodexItems;
+import com.mofengbaizhi.tinkersnewlife.content.codex.CodexStats;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.content.item.CurseCoreItem;
@@ -400,10 +401,12 @@ public class ModCreativeTabs {
     // ============================================================
 
     private static void addAllPartVariants(CreativeModeTab.Output output, ToolPartItem partItem) {
+        boolean codexPart = CodexStats.isBookPart(partItem.getStatType());
         Collection<IMaterial> materials = MaterialRegistry.getInstance().getAllMaterials();
         for (IMaterial material : materials) {
             MaterialId materialId = material.getIdentifier();
-            if (!materialId.getNamespace().equals(TinkersNewlife.MOD_ID)) continue;
+            if (!materialId.getNamespace().equals(TinkersNewlife.MOD_ID)
+                    && !(codexPart && materialId.getNamespace().equals("tconstruct") && !material.isHidden())) continue;
             if (!isMaterialDependencyLoaded(materialId)) continue;   // 联动来源 mod 未装 → 创造栏不显示
             // ⭐ 与匠魂本体同款：材料用不了这个部件就跳过（IMaterialItem#setMaterial 遇到不可用材料会
             //    原样返回，结果就是塞进一个"没有材料"的空部件 —— 之前创造栏出问题正是这里）

@@ -135,26 +135,48 @@ def generate(archive):
         save(tint(image, '#817465'), 'gui/tinker_pattern/' + name)
         for suffix, color in [('_cast', '#e8a01b'), ('_sand_cast', '#d7c28a'), ('_red_sand_cast', '#c36b37')]:
             save(mold(image, color), 'item/tool/cast/' + name + suffix)
-        for path in sorted((ROOT / 'data').glob('*/tinkering/materials/stats/*.json')):
-            if 'tinkersnewlife:book_cover' not in path.read_text('utf-8-sig'): continue
-            namespace = path.relative_to(ROOT / 'data').parts[0]
-            location = f'assets/{namespace}/tinkering/materials/{path.name}'
-            local = ROOT / location
-            info = json.loads(local.read_text('utf-8-sig') if local.exists() else archive.read(location))
-            color = '#' + info['color'][-6:]
-            save(tint(image, color), f'item/tool/parts/{name}_{namespace}_{path.stem}')
-    variants(archive)
+    generate_materials(archive)
     book_layers()
 
 
-def variants(archive):
-    for variant in ['wood/crimson', 'wood/warped', 'iron/oxidized', 'copper/oxidized']:
-        info = json.loads(archive.read('assets/tconstruct/tinkering/materials/' + variant + '.json'))
-        for index, name in enumerate(PARTS):
-            path = 'item/tool/parts/' + name + '_tconstruct_' + variant.replace('/', '_')
-            save(tint(part(index), '#' + info['color'][-6:]), path)
+def material_catalog(archive):
+    for path in sorted((ROOT / 'data').glob('*/tinkering/materials/stats/*.json')):
+        stats = json.loads(path.read_text('utf-8-sig')).get('stats', {})
+        valid = {part: stats['tinkersnewlife:' + part] for part in PARTS if 'tinkersnewlife:' + part in stats}
+        if not valid:
+            continue
+        namespace = path.relative_to(ROOT / 'data').parts[0]
+        material = namespace + ':' + path.stem
+        folder = f'assets/{namespace}/tinkering/materials/'
+        location = folder + path.name
+        local = ROOT / location
+        info = json.loads(local.read_text('utf-8-sig') if local.exists() else archive.read(location))
+        sprite = info.get('texture', material)
+        if 'parent' in info and 'color' not in info:
+            info = json.loads(archive.read(folder + info['parent'].split(':')[1] + '.json'))
+        color = '#' + info.get('color', 'FFF4F0E5')[-6:]
+        yield material, sprite, color, valid
+        if namespace == 'tconstruct':
+            for entry in archive.namelist():
+                if entry.startswith(folder + path.stem + '/') and entry.endswith('.json'):
+                    variant = json.loads(archive.read(entry))
+                    name = Path(entry).stem
+                    texture = variant.get('texture', material + '_' + name)
+                    if texture != sprite:
+                        yield material + '#' + name, texture, '#' + variant.get('color', color)[-6:], valid
+
+
+def generate_materials(archive):
+    for material, sprite, color, valid in material_catalog(archive):
+        for name in valid:
+            path = 'item/tool/parts/' + name + '_' + sprite.replace(':', '_')
+            if not (TEXTURES / (path + '.png')).exists():
+                save(tint(part(PARTS.index(name)), color), path)
 
 
 if __name__ == '__main__':
     with zipfile.ZipFile(sys.argv[1]) as archive:
-        generate(archive)
+        if '--materials-only' in sys.argv:
+            generate_materials(archive)
+        else:
+            generate(archive)
