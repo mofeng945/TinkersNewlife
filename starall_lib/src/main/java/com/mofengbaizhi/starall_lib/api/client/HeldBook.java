@@ -7,6 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraftforge.client.model.data.ModelData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -27,6 +31,7 @@ public final class HeldBook {
     private Page previousLeft;
     private Page previousRight;
     private Page movingFront;
+    private TextureAtlasSprite binding;
 
     public HeldBook(ResourceLocation spread, ResourceLocation cover) {
         this.spread = spread;
@@ -38,9 +43,21 @@ public final class HeldBook {
     }
 
     public void open() {
+        binding = null;
         openedAt = Util.getMillis();
         direction = 0;
         previousLeft = previousRight = movingFront = null;
+    }
+
+    public void open(ItemStack equipped) {
+        open();
+        if (equipped.isEmpty()) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        var model = minecraft.getItemRenderer().getModel(equipped, minecraft.level, minecraft.player, 0);
+        var opened = model.applyTransform(ItemDisplayContext.HEAD, new PoseStack(), false);
+        if (opened == null || opened.isCustomRenderer()) return;
+        TextureAtlasSprite sprite = opened.getParticleIcon(ModelData.EMPTY);
+        if (sprite != null && sprite.contents().name().getPath().contains("spell_book_models/")) binding = sprite;
     }
 
     public void turn(int direction) {
@@ -53,15 +70,16 @@ public final class HeldBook {
         long now = Util.getMillis();
         float lift = smooth((now - openedAt) / 390f);
         float open = smooth((now - openedAt - 90) / 370f);
-        float angle = Mth.lerp(open, 83f, 9f);
-        float scale = Math.min(1.65f, Math.min(width / 350f, height / 280f));
+        float angle = Mth.lerp(open, 83f, 7f);
+        float scale = Math.min(2f, Math.min(width / 350f, height / 280f));
         PoseStack pose = graphics.pose();
         pose.pushPose();
         try {
             pose.translate(width * 0.5f, Mth.lerp(lift, height + 150 * scale, height * 0.46f), 60);
             pose.scale(scale, scale, scale);
-            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(lift, 37f, 6f)));
+            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(lift, 37f, 3f)));
             pose.mulPose(Axis.ZP.rotationDegrees(-9f * (1 - lift)));
+            drawHand(graphics);
             graphics.fill(-10, -105, 10, 105, 0xff46224d);
             for (int band = -78; band <= 78; band += 52) {
                 graphics.fill(-11, band - 3, 11, band + 3, 0xffc58c42);
@@ -73,24 +91,26 @@ public final class HeldBook {
             if (flipping) {
                 float rotation = direction * Mth.lerp(smooth(progress), -angle, angle - 180f);
                 pose.pushPose();
-                pose.translate(0, 0, 2);
-                pose.mulPose(Axis.YP.rotationDegrees(rotation));
-                boolean back = progress > 0.5f;
-                int side = back ? -direction : direction;
-                if (back) pose.mulPose(Axis.YP.rotationDegrees(180));
-                pose.translate(-160, -112, 0);
-                int start = side < 0 ? 9 : 160;
-                graphics.blit(spread, start, 10, 151, 191, start, 10, 151, 191, 320, 224);
-                pose.translate(0, 0, 0.5f);
-                Page movingBack = direction > 0 ? left : right;
-                (back ? movingBack : movingFront).draw(graphics);
-                pose.popPose();
+                try {
+                    pose.translate(0, 0, 4);
+                    pose.mulPose(Axis.YP.rotationDegrees(rotation));
+                    boolean back = progress > 0.5f;
+                    int side = back ? -direction : direction;
+                    if (back) pose.mulPose(Axis.YP.rotationDegrees(180));
+                    pose.translate(-160, -112, 0);
+                    int start = side < 0 ? 9 : 160;
+                    graphics.blit(spread, start, 10, 151, 191, start, 10, 151, 191, 320, 224);
+                    pose.translate(0, 0, 1);
+                    Page movingBack = direction > 0 ? left : right;
+                    (back ? movingBack : movingFront).draw(graphics);
+                } finally {
+                    pose.popPose();
+                }
             } else {
                 previousLeft = left;
                 previousRight = right;
                 movingFront = null;
             }
-            drawHand(graphics);
         } finally {
             pose.popPose();
         }
@@ -109,9 +129,13 @@ public final class HeldBook {
             pose.translate(-160, -112, 0);
             int start = side < 0 ? 0 : 160;
             pose.pushPose();
-            pose.translate(0, 0, -13);
-            graphics.blit(cover, start, 4, 160, 212, 0, 0, 30, 47, 30, 47);
-            pose.popPose();
+            try {
+                pose.translate(0, 0, -13);
+                if (binding == null) graphics.blit(cover, start, 4, 160, 212, 0, 0, 30, 47, 30, 47);
+                else drawBinding(graphics, start);
+            } finally {
+                pose.popPose();
+            }
             pose.pushPose();
             pose.translate(start, 211, 0);
             pose.mulPose(Axis.XP.rotationDegrees(-90));
@@ -125,12 +149,27 @@ public final class HeldBook {
             graphics.fill(0, 0, 13, 208, 0xff582858);
             graphics.fill(0, 7, 9, 201, 0xffcba570);
             pose.popPose();
-            graphics.blit(spread, start, 0, 160, 224, start, 0, 160, 224, 320, 224);
-            pose.translate(0, 0, 0.5f);
+            if (binding == null) {
+                graphics.blit(spread, start, 0, 160, 224, start, 0, 160, 224, 320, 224);
+            } else {
+                drawBinding(graphics, start);
+                pose.translate(0, 0, 1);
+                int paper = side < 0 ? 9 : 160;
+                graphics.blit(spread, paper, 10, 151, 193, paper, 10, 151, 193, 320, 224);
+            }
+            pose.translate(0, 0, 1);
             page.draw(graphics);
         } finally {
             pose.popPose();
         }
+    }
+
+    private void drawBinding(GuiGraphics graphics, int left) {
+        int atlasWidth = Math.round(64 / (binding.getU1() - binding.getU0()));
+        int atlasHeight = Math.round(64 / (binding.getV1() - binding.getV0()));
+        graphics.blit(binding.atlasLocation(), left, 4, 160, 212,
+                binding.getU0() * atlasWidth, binding.getV0() * atlasHeight + 9,
+                10, 7, atlasWidth, atlasHeight);
     }
 
     private static void drawHand(GuiGraphics graphics) {
@@ -144,10 +183,10 @@ public final class HeldBook {
         graphics.flush();
         pose.pushPose();
         try {
-            pose.translate(0, 90, 22);
-            pose.mulPose(Axis.ZP.rotationDegrees(180 - sign * 32));
-            pose.mulPose(Axis.XP.rotationDegrees(-13));
-            pose.scale(178, 178, 178);
+            pose.translate(0, 85, -45);
+            pose.mulPose(Axis.ZP.rotationDegrees(180 - sign * 26));
+            pose.mulPose(Axis.XP.rotationDegrees(-9));
+            pose.scale(162, 162, 162);
             pose.translate(sign * 5.5f / 16f, -12f / 16f, 0);
             if (right) renderer.renderRightHand(pose, graphics.bufferSource(), LightTexture.FULL_BRIGHT, player);
             else renderer.renderLeftHand(pose, graphics.bufferSource(), LightTexture.FULL_BRIGHT, player);
