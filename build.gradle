@@ -97,6 +97,12 @@ def generateMetadata = tasks.register('starallMetadata') {
 }
 
 tasks.named('processResources', ProcessResources).configure {
+    def spellbookTextures = file('tools/art-src/tinkers-codex/overrides')
+    from(spellbookTextures)
+    filesMatching('assets/tinkersnewlife/textures/**') { entry ->
+        def replacement = new File(spellbookTextures, entry.path)
+        if (entry.file != replacement && replacement.isFile()) entry.exclude()
+    }
     def metadata = [
         starall_range: libraryRange,
         minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,

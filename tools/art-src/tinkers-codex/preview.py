@@ -21,6 +21,9 @@ COLORS = {material: tuple(bytes.fromhex(color[1:])) for material, _, color, _ in
 
 
 def texture(name):
+    replacement = Path(__file__).parent / 'overrides/assets/tinkersnewlife/textures' / (name + '.png')
+    if replacement.exists():
+        return Image.open(replacement).convert('RGBA')
     return Image.open(ASSETS / 'textures' / (name + '.png')).convert('RGBA')
 
 
