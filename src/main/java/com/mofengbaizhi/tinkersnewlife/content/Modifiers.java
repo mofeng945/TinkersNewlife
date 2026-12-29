@@ -240,6 +240,13 @@ public class Modifiers {
     public static final StaticModifier<slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier> PHYSICAL_MAGIC =
         MODIFIERS.register("physical_magic", slimeknights.tconstruct.library.modifiers.impl.NoLevelsModifier::new);
 
+    static {
+        for (String school : SpellPowerSpecializationModifier.SCHOOLS) {
+            MODIFIERS.register(SpellPowerSpecializationModifier.modifierName(school),
+                    () -> new SpellPowerSpecializationModifier(school));
+        }
+    }
+
     /** Flight and sentience are single-install abilities with no displayed level. */
     private static final class FlyingSwordAbilityModifier extends Modifier {
         @Override

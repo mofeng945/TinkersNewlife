@@ -8,6 +8,8 @@ import com.mofengbaizhi.tinkersnewlife.content.item.CurseCoreItem;
 import com.mofengbaizhi.tinkersnewlife.content.item.FlyingSwordItem;
 import com.mofengbaizhi.tinkersnewlife.content.item.ModularStaffItem;
 import com.mofengbaizhi.tinkersnewlife.content.modifier.ModularStaffModifier;
+import com.mofengbaizhi.tinkersnewlife.content.modifier.SpellPowerSpecializationModifier;
+import com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader;
 import com.mofengbaizhi.tinkersnewlife.util.ToolHelper;
 
 import net.minecraft.ChatFormatting;
@@ -22,6 +24,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 import slimeknights.tconstruct.library.tools.nbt.ToolStack;
+import slimeknights.tconstruct.library.modifiers.ModifierId;
 
 /**
  * 物品额外描述提示（仅客户端）。
@@ -48,6 +51,20 @@ public class ModTooltips {
             event.getToolTip().add(Component.translatable(goety ? "tooltip.tinkersnewlife.staff_soul_discount"
                             : "tooltip.tinkersnewlife.staff_spell_damage", ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(bonus * 100F))
                     .withStyle(ChatFormatting.AQUA));
+            ToolStack tool = ToolHelper.getToolStack(stack);
+            if (tool != null && IntegrationLoader.isIronSpells()) {
+                for (String school : SpellPowerSpecializationModifier.SCHOOLS) {
+                    var id = new ModifierId(new ResourceLocation(TinkersNewlife.MOD_ID,
+                            SpellPowerSpecializationModifier.modifierName(school)));
+                    int level = tool.getModifierLevel(id);
+                    if (level > 0) {
+                        event.getToolTip().add(Component.translatable("tooltip.tinkersnewlife.staff_school_power",
+                                Component.translatable("school.irons_spellbooks." + school),
+                                level * SpellPowerSpecializationModifier.PERCENT_PER_UPGRADE)
+                                .withStyle(ChatFormatting.AQUA));
+                    }
+                }
+            }
         }
 
         // ⭐ §813：先把提示里的"通用词"（术式键 / 反转键 / 形态选择键）替换成**当前实际按键** ✓

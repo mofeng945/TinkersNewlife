@@ -1,0 +1,31 @@
+{
+  "type": "tconstruct:modifier",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "irons_spellbooks"
+    }
+  ],
+  "allow_crystal": false,
+  "inputs": [
+    {
+      "item": "irons_spellbooks:hogskin"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:writable_book"
+    },
+    {
+      "tag": "irons_spellbooks:lightning_focus"
+    }
+  ],
+  "result": "tinkersnewlife:spell_power_specialization_lightning",
+  "slots": {
+    "upgrades": 1
+  },
+  "tools": {
+    "item": "tinkersnewlife:modular_staff"
+  }
+}
