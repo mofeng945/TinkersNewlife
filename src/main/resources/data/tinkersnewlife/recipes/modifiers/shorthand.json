@@ -9,19 +9,19 @@
   "allow_crystal": false,
   "inputs": [
     {
-      "item": "minecraft:clock"
+      "item": "minecraft:feather"
     },
     {
-      "item": "minecraft:lapis_lazuli"
+      "item": "minecraft:phantom_membrane"
     },
     {
-      "item": "minecraft:ender_pearl"
+      "item": "minecraft:ink_sac"
     }
   ],
   "level": {
     "max": 3
   },
-  "result": "tinkersnewlife:codex_recall",
+  "result": "tinkersnewlife:shorthand",
   "slots": {
     "upgrades": 1
   },

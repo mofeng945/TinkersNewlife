@@ -109,10 +109,10 @@ public final class CodexCapacity extends NoLevelsModifier implements RawDataModi
     public Component validate(IToolStackView tool, ModifierEntry entry) {
         if (tool instanceof ToolStack stack) {
             ItemStack book = stack.createStack();
-            if (!canEdit(book)) return Component.translatable("recipe.tinkersnewlife.codex_unavailable");
+            if (!canEdit(book)) return Component.translatable("recipe.tinkersnewlife.spellbook_unavailable");
             ISpellContainer spells = ISpellContainer.get(book);
             if (spells == null || spells.getMaxSpellCount() != capacity(tool)) {
-                return Component.translatable("recipe.tinkersnewlife.codex_capacity");
+                return Component.translatable("recipe.tinkersnewlife.spellbook_capacity");
             }
         }
         return null;

@@ -1,7 +1,7 @@
 {
   "perStat": {
-    "tinkersnewlife:book_cover": [{"name": "tinkersnewlife:codex_fluency", "level": 1}],
-    "tinkersnewlife:book_pages": [{"name": "tinkersnewlife:codex_fluency", "level": 1}]
+    "tinkersnewlife:book_cover": [{"name": "tinkersnewlife:fluency", "level": 1}],
+    "tinkersnewlife:book_pages": [{"name": "tinkersnewlife:fluency", "level": 1}]
   },
   "default": [
     {

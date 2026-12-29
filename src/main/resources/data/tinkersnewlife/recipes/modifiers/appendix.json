@@ -9,19 +9,19 @@
   "allow_crystal": false,
   "inputs": [
     {
-      "item": "minecraft:feather"
+      "item": "minecraft:book"
     },
     {
-      "item": "minecraft:phantom_membrane"
+      "item": "minecraft:paper"
     },
     {
-      "item": "minecraft:ink_sac"
+      "item": "minecraft:rabbit_hide"
     }
   ],
   "level": {
     "max": 3
   },
-  "result": "tinkersnewlife:codex_shorthand",
+  "result": "tinkersnewlife:appendix",
   "slots": {
     "upgrades": 1
   },

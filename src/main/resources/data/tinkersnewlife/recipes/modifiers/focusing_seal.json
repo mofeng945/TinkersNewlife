@@ -9,19 +9,19 @@
   "allow_crystal": false,
   "inputs": [
     {
-      "item": "minecraft:book"
+      "item": "minecraft:amethyst_shard"
     },
     {
-      "item": "minecraft:paper"
+      "item": "minecraft:diamond"
     },
     {
-      "item": "minecraft:rabbit_hide"
+      "item": "minecraft:glow_ink_sac"
     }
   ],
   "level": {
     "max": 3
   },
-  "result": "tinkersnewlife:codex_appendix",
+  "result": "tinkersnewlife:focusing_seal",
   "slots": {
     "upgrades": 1
   },

@@ -1,6 +1,6 @@
 {
   "perStat": {
-    "tinkersnewlife:book_cover": [{"name": "tinkersnewlife:codex_rhythm", "level": 1}]
+    "tinkersnewlife:book_cover": [{"name": "tinkersnewlife:rhythm", "level": 1}]
   },
   "default": [
     { "name": "tinkersnewlife:dark_denizen", "level": 1 },

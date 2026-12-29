@@ -1,9 +1,9 @@
 {
   "perStat": {
-    "tinkersnewlife:book_cover": [{"level": 1, "name": "tinkersnewlife:focus"}, {"level": 1, "name": "tinkersnewlife:spell_break"}, {"name": "tinkersnewlife:codex_fluency", "level": 1}],
-    "tinkersnewlife:book_pages": [{"level": 1, "name": "tinkersnewlife:focus"}, {"level": 1, "name": "tinkersnewlife:spell_break"}, {"name": "tinkersnewlife:codex_fluency", "level": 1}],
-    "tinkersnewlife:book_spine": [{"level": 1, "name": "tinkersnewlife:focus"}, {"level": 1, "name": "tinkersnewlife:spell_break"}, {"name": "tinkersnewlife:codex_fluency", "level": 1}],
-    "tinkersnewlife:inscription": [{"level": 1, "name": "tinkersnewlife:focus"}, {"level": 1, "name": "tinkersnewlife:spell_break"}, {"name": "tinkersnewlife:codex_fluency", "level": 1}]
+    "tinkersnewlife:book_cover": [{"level": 1, "name": "tinkersnewlife:focus"}, {"level": 1, "name": "tinkersnewlife:spell_break"}, {"name": "tinkersnewlife:fluency", "level": 1}],
+    "tinkersnewlife:book_pages": [{"level": 1, "name": "tinkersnewlife:focus"}, {"level": 1, "name": "tinkersnewlife:spell_break"}, {"name": "tinkersnewlife:fluency", "level": 1}],
+    "tinkersnewlife:book_spine": [{"level": 1, "name": "tinkersnewlife:focus"}, {"level": 1, "name": "tinkersnewlife:spell_break"}, {"name": "tinkersnewlife:fluency", "level": 1}],
+    "tinkersnewlife:inscription": [{"level": 1, "name": "tinkersnewlife:focus"}, {"level": 1, "name": "tinkersnewlife:spell_break"}, {"name": "tinkersnewlife:fluency", "level": 1}]
   },
     "default": [
         {

@@ -32,7 +32,7 @@ public final class CodexItems {
 
     public static void registerParts() {
         MinecraftForge.EVENT_BUS.addListener(CodexItems::remapBook);
-        Modifiers.MODIFIERS.register("codex_binding", CodexCapacity::new);
+        Modifiers.MODIFIERS.register("binding", CodexCapacity::new);
         CodexCapacity.registerEvents();
         for (CodexStats.Part part : CodexStats.Part.values()) {
             String name = part.id.getPath();

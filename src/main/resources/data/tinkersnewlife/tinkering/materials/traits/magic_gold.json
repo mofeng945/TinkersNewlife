@@ -5,10 +5,10 @@
     { "level": 1, "name": "tinkersnewlife:arcane_domination" }
   ],
   "perStat": {
-    "tinkersnewlife:book_cover": [{"level": 1, "name": "tinkersnewlife:super_tier_magic"}, {"level": 1, "name": "tinkersnewlife:all_spells_unity"}, {"level": 1, "name": "tinkersnewlife:arcane_domination"}, {"name": "tinkersnewlife:codex_resonance", "level": 1}],
-    "tinkersnewlife:book_pages": [{"level": 1, "name": "tinkersnewlife:super_tier_magic"}, {"level": 1, "name": "tinkersnewlife:all_spells_unity"}, {"level": 1, "name": "tinkersnewlife:arcane_domination"}, {"name": "tinkersnewlife:codex_resonance", "level": 1}],
-    "tinkersnewlife:book_spine": [{"level": 1, "name": "tinkersnewlife:super_tier_magic"}, {"level": 1, "name": "tinkersnewlife:all_spells_unity"}, {"level": 1, "name": "tinkersnewlife:arcane_domination"}, {"name": "tinkersnewlife:codex_resonance", "level": 1}],
-    "tinkersnewlife:inscription": [{"level": 1, "name": "tinkersnewlife:super_tier_magic"}, {"level": 1, "name": "tinkersnewlife:all_spells_unity"}, {"level": 1, "name": "tinkersnewlife:arcane_domination"}, {"name": "tinkersnewlife:codex_resonance", "level": 1}],
+    "tinkersnewlife:book_cover": [{"level": 1, "name": "tinkersnewlife:super_tier_magic"}, {"level": 1, "name": "tinkersnewlife:all_spells_unity"}, {"level": 1, "name": "tinkersnewlife:arcane_domination"}, {"name": "tinkersnewlife:ink_resonance", "level": 1}],
+    "tinkersnewlife:book_pages": [{"level": 1, "name": "tinkersnewlife:super_tier_magic"}, {"level": 1, "name": "tinkersnewlife:all_spells_unity"}, {"level": 1, "name": "tinkersnewlife:arcane_domination"}, {"name": "tinkersnewlife:ink_resonance", "level": 1}],
+    "tinkersnewlife:book_spine": [{"level": 1, "name": "tinkersnewlife:super_tier_magic"}, {"level": 1, "name": "tinkersnewlife:all_spells_unity"}, {"level": 1, "name": "tinkersnewlife:arcane_domination"}, {"name": "tinkersnewlife:ink_resonance", "level": 1}],
+    "tinkersnewlife:inscription": [{"level": 1, "name": "tinkersnewlife:super_tier_magic"}, {"level": 1, "name": "tinkersnewlife:all_spells_unity"}, {"level": 1, "name": "tinkersnewlife:arcane_domination"}, {"name": "tinkersnewlife:ink_resonance", "level": 1}],
     "tconstruct:plating_helmet": [
       { "level": 1, "name": "tinkersnewlife:all_spells_unity" },
       { "level": 1, "name": "tinkersnewlife:arcane_domination" },

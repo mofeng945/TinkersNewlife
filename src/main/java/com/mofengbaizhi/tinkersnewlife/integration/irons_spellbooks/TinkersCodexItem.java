@@ -8,6 +8,7 @@ import com.mofengbaizhi.tinkersnewlife.content.modifier.SpellPowerSpecialization
 import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
 import io.redspace.ironsspellbooks.item.SpellBook;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -40,7 +41,31 @@ public final class TinkersCodexItem extends SpellBook implements IModifiableDisp
     @Override public ToolDefinition getToolDefinition() { return CodexItems.DEFINITION; }
     @Override public ItemStack getRenderTool() { return ToolBuildHandler.buildToolForRendering(this, getToolDefinition()); }
     @Override public Component getName(ItemStack stack) { return TooltipUtil.getDisplayName(stack, getToolDefinition()); }
-    @Override public void verifyTagAfterLoad(CompoundTag tag) { ToolStack.verifyTag(this, tag, getToolDefinition()); }
+    @Override
+    public void verifyTagAfterLoad(CompoundTag tag) {
+        migrateModifiers(tag, ToolStack.TAG_UPGRADES);
+        migrateModifiers(tag, ToolStack.TAG_MODIFIERS);
+        ToolStack.verifyTag(this, tag, getToolDefinition());
+    }
+
+    private static void migrateModifiers(CompoundTag tag, String key) {
+        for (Tag value : tag.getList(key, Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) value;
+            String replacement = switch (entry.getString("name")) {
+                case "tinkersnewlife:codex_binding" -> "tinkersnewlife:binding";
+                case "tinkersnewlife:codex_appendix" -> "tinkersnewlife:appendix";
+                case "tinkersnewlife:codex_recall" -> "tinkersnewlife:recall";
+                case "tinkersnewlife:codex_shorthand" -> "tinkersnewlife:shorthand";
+                case "tinkersnewlife:codex_archive" -> "tinkersnewlife:archive";
+                case "tinkersnewlife:codex_rhythm" -> "tinkersnewlife:rhythm";
+                case "tinkersnewlife:codex_fluency" -> "tinkersnewlife:fluency";
+                case "tinkersnewlife:codex_focus" -> "tinkersnewlife:focusing_seal";
+                case "tinkersnewlife:codex_resonance" -> "tinkersnewlife:ink_resonance";
+                default -> null;
+            };
+            if (replacement != null) entry.putString("name", replacement);
+        }
+    }
 
     @Override
     public void onCraftedBy(ItemStack stack, Level level, Player player) {
@@ -90,7 +115,7 @@ public final class TinkersCodexItem extends SpellBook implements IModifiableDisp
     }
 
     private static void add(Multimap<Attribute, AttributeModifier> attributes, Attribute attribute, float amount) {
-        if (amount != 0) attributes.put(attribute, new AttributeModifier(POWER_ID, "tinkersnewlife.codex",
+        if (amount != 0) attributes.put(attribute, new AttributeModifier(POWER_ID, "tinkersnewlife.tinkers_spellbook",
                 amount, AttributeModifier.Operation.MULTIPLY_BASE));
     }
 }

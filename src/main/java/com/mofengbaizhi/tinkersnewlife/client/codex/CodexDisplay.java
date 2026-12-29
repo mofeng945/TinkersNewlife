@@ -125,7 +125,7 @@ public final class CodexDisplay {
         BookLayout.stats(graphics, spell.getSpellIconResource(), spell.getDisplayName(player).getString(),
                 spell.getSchoolType().getDisplayName().getString(), I18n.get("ui.irons_spellbooks.level", level),
                 I18n.get("ui.irons_spellbooks.mana_cost", spell.getManaCost(level)),
-                I18n.get("gui.tinkersnewlife.codex.cast", Utils.timeFromTicks(spell.getEffectiveCastTime(level, player), 1)),
+                I18n.get("gui.tinkersnewlife.spellbook.cast", Utils.timeFromTicks(spell.getEffectiveCastTime(level, player), 1)),
                 I18n.get("ui.irons_spellbooks.cooldown", Utils.timeFromTicks(MagicManager.getEffectiveSpellCooldown(spell, player, source), 1)));
     }
 
@@ -139,13 +139,13 @@ public final class CodexDisplay {
         String lore = Language.getInstance().getOrDefault(guide, "").replace("%%", "%");
         String effects = spell.getUniqueInfo(level, player).stream()
                 .map(Component::getString).filter(line -> !line.isBlank()).collect(Collectors.joining("\n"));
-        String effectTitle = I18n.get("gui.tinkersnewlife.codex.effects");
+        String effectTitle = I18n.get("gui.tinkersnewlife.spellbook.effects");
         if (lore.isBlank() && !effects.isBlank()) {
             BookLayout.lore(graphics, effectTitle, effects, selected, count);
             return;
         }
-        if (lore.isBlank()) lore = I18n.get("gui.tinkersnewlife.codex.unknown");
-        BookLayout.lore(graphics, I18n.get("gui.tinkersnewlife.codex.lore"), lore,
+        if (lore.isBlank()) lore = I18n.get("gui.tinkersnewlife.spellbook.unknown");
+        BookLayout.lore(graphics, I18n.get("gui.tinkersnewlife.spellbook.lore"), lore,
                 effectTitle, effects, selected, count);
     }
 }

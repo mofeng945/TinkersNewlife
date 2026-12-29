@@ -48,7 +48,7 @@
       "type": "tconstruct:traits",
       "traits": [
         {
-          "name": "tinkersnewlife:codex_binding",
+          "name": "tinkersnewlife:binding",
           "level": 1
         }
       ]

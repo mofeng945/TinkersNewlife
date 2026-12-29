@@ -21,14 +21,14 @@ public final class CodexBonus extends Modifier implements ToolStatsModifierHook 
     }
 
     public static void register() {
-        Modifiers.MODIFIERS.register("codex_appendix", () -> new CodexBonus(CodexStats.SLOTS, 2));
-        Modifiers.MODIFIERS.register("codex_focus", () -> new CodexBonus(CodexStats.POWER, 0.08f));
-        Modifiers.MODIFIERS.register("codex_recall", () -> new CodexBonus(CodexStats.COOLDOWN, 0.05f));
-        Modifiers.MODIFIERS.register("codex_shorthand", () -> new CodexBonus(CodexStats.CAST, 0.05f));
-        Modifiers.MODIFIERS.register("codex_archive", () -> new CodexBonus(CodexStats.SLOTS, 1));
-        Modifiers.MODIFIERS.register("codex_resonance", () -> new CodexBonus(CodexStats.POWER, 0.025f));
-        Modifiers.MODIFIERS.register("codex_rhythm", () -> new CodexBonus(CodexStats.COOLDOWN, 0.015f));
-        Modifiers.MODIFIERS.register("codex_fluency", () -> new CodexBonus(CodexStats.CAST, 0.015f));
+        Modifiers.MODIFIERS.register("appendix", () -> new CodexBonus(CodexStats.SLOTS, 2));
+        Modifiers.MODIFIERS.register("focusing_seal", () -> new CodexBonus(CodexStats.POWER, 0.08f));
+        Modifiers.MODIFIERS.register("recall", () -> new CodexBonus(CodexStats.COOLDOWN, 0.05f));
+        Modifiers.MODIFIERS.register("shorthand", () -> new CodexBonus(CodexStats.CAST, 0.05f));
+        Modifiers.MODIFIERS.register("archive", () -> new CodexBonus(CodexStats.SLOTS, 1));
+        Modifiers.MODIFIERS.register("ink_resonance", () -> new CodexBonus(CodexStats.POWER, 0.025f));
+        Modifiers.MODIFIERS.register("rhythm", () -> new CodexBonus(CodexStats.COOLDOWN, 0.015f));
+        Modifiers.MODIFIERS.register("fluency", () -> new CodexBonus(CodexStats.CAST, 0.015f));
     }
 
     @Override

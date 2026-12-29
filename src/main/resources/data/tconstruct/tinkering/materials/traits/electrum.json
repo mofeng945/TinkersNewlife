@@ -2,13 +2,13 @@
   "perStat": {
     "tinkersnewlife:book_spine": [
       {
-        "name": "tinkersnewlife:codex_fluency",
+        "name": "tinkersnewlife:fluency",
         "level": 1
       }
     ],
     "tinkersnewlife:inscription": [
       {
-        "name": "tinkersnewlife:codex_fluency",
+        "name": "tinkersnewlife:fluency",
         "level": 1
       }
     ]

@@ -2,13 +2,13 @@
   "perStat": {
     "tinkersnewlife:book_cover": [
       {
-        "name": "tinkersnewlife:codex_rhythm",
+        "name": "tinkersnewlife:rhythm",
         "level": 1
       }
     ],
     "tinkersnewlife:book_spine": [
       {
-        "name": "tinkersnewlife:codex_rhythm",
+        "name": "tinkersnewlife:rhythm",
         "level": 1
       }
     ]

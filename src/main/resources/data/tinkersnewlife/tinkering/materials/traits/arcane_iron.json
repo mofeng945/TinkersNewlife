@@ -10,10 +10,10 @@
         }
     ],
     "perStat": {
-    "tinkersnewlife:book_cover": [{"level": 1, "name": "tinkersnewlife:arcane_conduction"}, {"level": 1, "name": "tconstruct:magnetic"}, {"name": "tinkersnewlife:codex_resonance", "level": 1}],
-    "tinkersnewlife:book_pages": [{"level": 1, "name": "tinkersnewlife:arcane_conduction"}, {"level": 1, "name": "tconstruct:magnetic"}, {"name": "tinkersnewlife:codex_resonance", "level": 1}],
-    "tinkersnewlife:book_spine": [{"level": 1, "name": "tinkersnewlife:arcane_conduction"}, {"level": 1, "name": "tconstruct:magnetic"}, {"name": "tinkersnewlife:codex_resonance", "level": 1}],
-    "tinkersnewlife:inscription": [{"level": 1, "name": "tinkersnewlife:arcane_conduction"}, {"level": 1, "name": "tconstruct:magnetic"}, {"name": "tinkersnewlife:codex_resonance", "level": 1}],
+    "tinkersnewlife:book_cover": [{"level": 1, "name": "tinkersnewlife:arcane_conduction"}, {"level": 1, "name": "tconstruct:magnetic"}, {"name": "tinkersnewlife:ink_resonance", "level": 1}],
+    "tinkersnewlife:book_pages": [{"level": 1, "name": "tinkersnewlife:arcane_conduction"}, {"level": 1, "name": "tconstruct:magnetic"}, {"name": "tinkersnewlife:ink_resonance", "level": 1}],
+    "tinkersnewlife:book_spine": [{"level": 1, "name": "tinkersnewlife:arcane_conduction"}, {"level": 1, "name": "tconstruct:magnetic"}, {"name": "tinkersnewlife:ink_resonance", "level": 1}],
+    "tinkersnewlife:inscription": [{"level": 1, "name": "tinkersnewlife:arcane_conduction"}, {"level": 1, "name": "tconstruct:magnetic"}, {"name": "tinkersnewlife:ink_resonance", "level": 1}],
     "tconstruct:plating_helmet": [
             {
                 "level": 1,
