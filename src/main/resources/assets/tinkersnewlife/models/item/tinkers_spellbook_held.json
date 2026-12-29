@@ -1,0 +1,90 @@
+{
+  "parent": "tinkersnewlife:item/tinkers_spellbook",
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        -25.16,
+        89.14,
+        28.91
+      ],
+      "translation": [
+        -0.5,
+        -1.5,
+        0
+      ],
+      "scale": [
+        0.61328,
+        0.67383,
+        0.79102
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        -25.16,
+        89.14,
+        28.91
+      ],
+      "translation": [
+        -0.5,
+        -1.5,
+        0
+      ],
+      "scale": [
+        0.61328,
+        0.67383,
+        0.79102
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        179.85,
+        84.69,
+        171.95
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.62695,
+        0.77539,
+        0.71289
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        179.85,
+        84.69,
+        171.95
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.62695,
+        0.77539,
+        0.71289
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        2.25,
+        0
+      ],
+      "scale": [
+        0.58594,
+        0.65039,
+        0.83789
+      ]
+    }
+  }
+}

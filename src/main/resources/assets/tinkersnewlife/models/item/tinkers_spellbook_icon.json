@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "tinkersnewlife:item/tool/tinkers_spellbook/gui/book_cover",
+    "layer1": "tinkersnewlife:item/tool/tinkers_spellbook/gui/book_pages",
+    "layer2": "tinkersnewlife:item/tool/tinkers_spellbook/gui/book_spine",
+    "layer3": "tinkersnewlife:item/tool/tinkers_spellbook/gui/inscription",
+    "layer4": "tinkersnewlife:item/tool/tinkers_spellbook/gui/trim"
+  }
+}

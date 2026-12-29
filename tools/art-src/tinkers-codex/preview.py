@@ -104,10 +104,22 @@ def opened(materials):
     return spread
 
 
+def inventory(materials):
+    icon = Image.new('RGBA', (16, 16))
+    for name, material in zip(PARTS, materials):
+        icon.alpha_composite(tint(texture('item/tool/tinkers_spellbook/gui/' + name), COLORS[material]))
+    icon.alpha_composite(texture('item/tool/tinkers_spellbook/gui/trim'))
+    return icon
+
+
 mix=['tinkersnewlife:dragon_scales','tconstruct:paper','tconstruct:rose_gold','tinkersnewlife:arcane_iron']
 hero=sheet((1500,920),'匠造秘典   /   模型与界面','材料混搭    ·    离线模型预览')
 for index,(title,view) in enumerate([('物品栏',(18,-28,-12)),('书脊与装订',(15,62,0)),('背面与展示框',(0,180,0))]):
-    hero.alpha_composite(project(mix,260,view),(45+index*270,110));text(hero,(175+index*270,378),title,19,anchor='mm')
+    if index == 0:
+        place(hero, inventory(mix), (175, 237), 224)
+    else:
+        hero.alpha_composite(project(mix, 260, view), (45 + index * 270, 110))
+    text(hero, (175 + index * 270, 378), title, 19, anchor='mm')
 for index,material in enumerate(mix):
     place(hero,texture('item/tool/parts/'+PARTS[index]+'_'+material.replace(':','_')),(948,150+index*65),52)
     text(hero,(998,150+index*65),NAMES[index],20,'#b2a0da');text(hero,(1110,150+index*65),label(material),23)
@@ -159,3 +171,18 @@ for index, name in enumerate(PARTS):
         text(gallery, (x+113, y+33), label(material), 23, bold=True)
         text(gallery, (x+113, y+70), stat_label(name, stats), 19, '#afbed5')
     gallery.convert('RGB').save(OUT / f'materials-{index+1}.png')
+
+examples = [
+    ['tconstruct:leather', 'tconstruct:paper', 'tconstruct:wood', 'tconstruct:flint'],
+    mix,
+    ['tconstruct:enderslimeskin', 'tconstruct:paper', 'tconstruct:amethyst_bronze', 'tconstruct:ender_pearl'],
+    ['tconstruct:blazewood', 'tinkersnewlife:arcane_cloth', 'tinkersnewlife:dragonsteel_fire', 'tconstruct:gold'],
+]
+icons = sheet((1040, 414), '匠造秘典   /   物品栏', '16 × 16    ·    离线分层换色预览')
+for i, materials in enumerate(examples):
+    x = 145 + i * 250
+    image = inventory(materials)
+    place(icons, image, (x, 223), 192)
+    place(icons, image, (x, 345), 16)
+    text(icons, (x, 380), label(materials[0]) + '书封', 20, anchor='mm')
+icons.convert('RGB').save(OUT / 'inventory.png')

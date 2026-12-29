@@ -7,6 +7,10 @@
     "tinkersnewlife:inscription": ["tconstruct:amethyst", "tconstruct:amethyst_bronze", "tconstruct:blaze", "tconstruct:chorus", "tconstruct:cinderslime", "tconstruct:copper", "tconstruct:copper_oxidized", "tconstruct:electrum", "tconstruct:ender_pearl", "tconstruct:flint", "tconstruct:flint_basalt", "tconstruct:glass", "tconstruct:glowstone", "tconstruct:gold", "tconstruct:hepatizon", "tconstruct:ichor", "tconstruct:jadeite", "tconstruct:nautilus", "tconstruct:nicrosil", "tconstruct:obsidian", "tconstruct:prismarine", "tconstruct:quartz", "tconstruct:redstone", "tconstruct:rose_gold", "tconstruct:silver", "tconstruct:venom", "tconstruct:wool_white", "tinkersnewlife:amphithere_feather", "tinkersnewlife:arcane_iron", "tinkersnewlife:ashen_ink", "tinkersnewlife:cursed_metal", "tinkersnewlife:dark_metal", "tinkersnewlife:divine_gold", "tinkersnewlife:etherium", "tinkersnewlife:formless_ice", "tinkersnewlife:ghost_ingot", "tinkersnewlife:hastur_malice", "tinkersnewlife:holy_spirit", "tinkersnewlife:hydra_fang_recolor", "tinkersnewlife:magic_gold", "tinkersnewlife:malicious_star_spirit", "tinkersnewlife:mithril", "tinkersnewlife:origin_alloy", "tinkersnewlife:pixie_silver", "tinkersnewlife:pyrium", "tinkersnewlife:sea_serpent_fang", "tinkersnewlife:stymphalian_feather", "tinkersnewlife:void_metal"]
   },
   "parts": [
+    {"path": "tinkersnewlife:item/tool/tinkers_spellbook/gui/book_cover", "stat_type": "tinkersnewlife:book_cover"},
+    {"path": "tinkersnewlife:item/tool/tinkers_spellbook/gui/book_pages", "stat_type": "tinkersnewlife:book_pages"},
+    {"path": "tinkersnewlife:item/tool/tinkers_spellbook/gui/book_spine", "stat_type": "tinkersnewlife:book_spine"},
+    {"path": "tinkersnewlife:item/tool/tinkers_spellbook/gui/inscription", "stat_type": "tinkersnewlife:inscription"},
     {"path": "tinkersnewlife:item/tool/parts/book_cover", "stat_type": "tinkersnewlife:book_cover"},
     {"path": "tinkersnewlife:item/tool/parts/book_pages", "stat_type": "tinkersnewlife:book_pages"},
     {"path": "tinkersnewlife:item/tool/parts/book_spine", "stat_type": "tinkersnewlife:book_spine"},

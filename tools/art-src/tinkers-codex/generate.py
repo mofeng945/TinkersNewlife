@@ -128,6 +128,44 @@ def book_layers():
         save(tint(part(index), color), 'gui/modifiers/' + name)
 
 
+def inventory_icon():
+    pixels = [
+        '..........####..',
+        '.......###YGg#..',
+        '....###HHHhGG#..',
+        '..##YGHhhcccd#..',
+        '.#SYGhcdd*ccd#..',
+        '.#Ssdcdd*+*cd#..',
+        '.#Ssdc*+@W@+*#..',
+        '.#Ssdccd*+*cd#..',
+        '.#Ssdcccd*dcg#..',
+        '.#YGdhccchhGY#..',
+        '.#GgdchhhGG##p#.',
+        '.#SsGYG###PPpp#.',
+        '.#s#g##PPPpp##..',
+        '..#pppppp###....',
+        '...#gg###.......',
+        '....##..........',
+    ]
+    palettes = [
+        {'d': 76, 'c': 155, 'h': 202, 'H': 251},
+        {'P': 254, 'p': 177},
+        {'S': 242, 's': 129},
+        {'*': 190, '+': 248, '@': 105},
+        {'#': '#211624', 'Y': '#fff1ab', 'G': '#e7a643', 'g': '#985128', 'W': '#fffbd9'},
+    ]
+    for name, palette in zip(PARTS + ['trim'], palettes):
+        image = Image.new('RGBA', (16, 16))
+        draw = ImageDraw.Draw(image)
+        for y, row in enumerate(pixels):
+            assert len(row) == 16
+            for x, key in enumerate(row):
+                if key in palette:
+                    color = palette[key]
+                    draw.point((x, y), (color, color, color) if isinstance(color, int) else color)
+        save(image, 'item/tool/tinkers_spellbook/gui/' + name)
+
+
 def generate(archive):
     for index, name in enumerate(PARTS):
         image = part(index)
@@ -137,6 +175,7 @@ def generate(archive):
             save(mold(image, color), 'item/tool/cast/' + name + suffix)
     generate_materials(archive)
     book_layers()
+    inventory_icon()
 
 
 def material_catalog(archive):

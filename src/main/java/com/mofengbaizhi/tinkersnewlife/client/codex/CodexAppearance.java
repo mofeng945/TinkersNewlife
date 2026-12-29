@@ -60,11 +60,24 @@ public final class CodexAppearance implements HeldBook.Binding {
         if (IntegrationLoader.isIronSpells()) event.register(CodexAppearance::color, CodexItems.BOOK.get());
     }
 
+    private static final ResourceLocation HELD = TinkersNewlife.prefix("item/tinkers_spellbook_held");
+    private static final ResourceLocation ICON = TinkersNewlife.prefix("item/tinkers_spellbook_icon");
+
+    @SubscribeEvent
+    public static void registerModels(ModelEvent.RegisterAdditional event) {
+        if (!IntegrationLoader.isIronSpells()) return;
+        event.register(HELD);
+        event.register(ICON);
+    }
+
     @SubscribeEvent
     public static void models(ModelEvent.ModifyBakingResult event) {
         if (!IntegrationLoader.isIronSpells()) return;
         var id = new ModelResourceLocation(CodexItems.BOOK.getId(), "inventory");
-        event.getModels().computeIfPresent(id, (key, model) -> new CodexModel(model));
+        var models = event.getModels();
+        var icon = models.get(ICON);
+        var held = models.get(HELD);
+        if (icon != null && held != null) models.put(id, new CodexModel(held, icon));
     }
 
     @SubscribeEvent

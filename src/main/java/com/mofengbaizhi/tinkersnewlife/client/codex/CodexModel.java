@@ -41,23 +41,41 @@ final class CodexModel extends BakedModelWrapper<BakedModel> {
         }
     };
 
-    CodexModel(BakedModel base) { super(base); }
+    private final BakedModel icon;
+
+    CodexModel(BakedModel held, BakedModel icon) {
+        super(held);
+        this.icon = icon;
+    }
+
     @Override public ItemOverrides getOverrides() { return overrides; }
 
     private BakedModel bake(List<String> materials) {
+        BakedModel flat = retextureModel(icon, materials, "item/tool/tinkers_spellbook/gui/");
+        BakedModel solid = retextureModel(originalModel, materials, "item/tool/tinkers_codex/");
+        return new BakedModelWrapper<BakedModel>(solid) {
+            @Override
+            public BakedModel applyTransform(ItemDisplayContext context, PoseStack pose, boolean left) {
+                BakedModel selected = context == ItemDisplayContext.GUI ? flat : solid;
+                return selected.applyTransform(context, pose, left);
+            }
+        };
+    }
+
+    private static BakedModel retextureModel(BakedModel model, List<String> materials, String folder) {
         TextureAtlasSprite[] sprites = new TextureAtlasSprite[4];
         var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
         for (int index = 0; index < sprites.length; index++) {
             if (materials.get(index) == null) continue;
-            String base = "item/tool/tinkers_codex/" + CodexAppearance.PARTS[index];
+            String base = folder + CodexAppearance.PARTS[index];
             String path = WizardArmorTextures.generatedTexturePath(base, materials.get(index));
             if (path == null) continue;
             TextureAtlasSprite sprite = atlas.apply(TinkersNewlife.prefix(path.substring(0, path.length() - 4)));
             if (!sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation())) sprites[index] = sprite;
         }
-        List<BakedQuad> faces = originalModel.getQuads(null, null, RandomSource.create(42), ModelData.EMPTY, null)
+        List<BakedQuad> faces = model.getQuads(null, null, RandomSource.create(42), ModelData.EMPTY, null)
                 .stream().map(face -> retexture(face, sprites)).toList();
-        return new BakedModelWrapper<BakedModel>(originalModel) {
+        return new BakedModelWrapper<BakedModel>(model) {
             @Override public List<BakedModel> getRenderPasses(ItemStack stack, boolean fabulous) { return List.of(this); }
             @Override public BakedModel applyTransform(ItemDisplayContext context, PoseStack pose, boolean left) {
                 originalModel.applyTransform(context, pose, left);
