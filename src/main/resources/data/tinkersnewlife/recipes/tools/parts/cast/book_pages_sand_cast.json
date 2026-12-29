@@ -4,7 +4,7 @@
     "tag": "tinkersnewlife:casts/single_use/book_pages"
   },
   "cast_consumed": true,
-  "item_cost": 2,
+  "item_cost": 4,
   "result": "tinkersnewlife:book_pages",
   "conditions": [
     {

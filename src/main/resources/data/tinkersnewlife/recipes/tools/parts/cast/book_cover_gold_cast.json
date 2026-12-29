@@ -3,7 +3,7 @@
   "cast": {
     "tag": "tinkersnewlife:casts/multi_use/book_cover"
   },
-  "item_cost": 2,
+  "item_cost": 3,
   "result": "tinkersnewlife:book_cover",
   "conditions": [
     {

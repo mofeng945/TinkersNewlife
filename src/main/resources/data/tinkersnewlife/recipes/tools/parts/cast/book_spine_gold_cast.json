@@ -3,7 +3,7 @@
   "cast": {
     "tag": "tinkersnewlife:casts/multi_use/book_spine"
   },
-  "item_cost": 1,
+  "item_cost": 2,
   "result": "tinkersnewlife:book_spine",
   "conditions": [
     {

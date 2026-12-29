@@ -8,7 +8,7 @@
     {
       "type": "patchouli:spotlight",
       "item": "tinkersnewlife:tinkers_spellbook",
-      "text": "Assemble a cover, pages, spine and inscription at the anvil. They cost 2, 2, 1 and 1 units. The cover and inscription add spell power. The spine scales power and reduces cooldowns. Pages and inscriptions reduce cast time."
+      "text": "Assemble a cover, pages, spine and inscription at the anvil. They cost 3, 4, 2 and 1 units. The cover and inscription add spell power. The spine scales power and reduces cooldowns. Pages and inscriptions reduce cast time."
     },
     {
       "type": "patchouli:text",
