@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.function.IntFunction;
 
 public final class BookLayout {
+    private static final ResourceLocation WIDGETS = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/widgets.png");
     private static final int INK = 0xff482e38;
     private static final int VIOLET = 0xff612c6a;
     private static final int[] DISTANCE = {0, 24, 43, 58};
@@ -20,22 +21,34 @@ public final class BookLayout {
 
     public static void cards(GuiGraphics graphics, int width, int height, int selected, int count,
                              IntFunction<ResourceLocation> icons) {
-        int center = width - 25;
-        for (int depth = 3; depth > 0; depth--) {
-            if (selected >= depth) card(graphics, icons.apply(selected - depth), center, height / 2 - DISTANCE[depth], depth);
-            if (selected + depth < count) card(graphics, icons.apply(selected + depth), center, height / 2 + DISTANCE[depth], depth);
+        cardsAt(graphics, width - 25, height / 2, selected, count, icons);
+    }
+
+    public static void cardsAt(GuiGraphics graphics, int center, int centerY, int selected, int count,
+                               IntFunction<ResourceLocation> icons) {
+        if (count <= 0) return;
+        selected = Math.floorMod(selected, count);
+        for (int depth = Math.min(3, count - 1); depth > 0; depth--) {
+            int above = Math.floorMod(selected - depth, count);
+            int below = (selected + depth) % count;
+            card(graphics, icons.apply(above), center, centerY - DISTANCE[depth], depth);
+            card(graphics, icons.apply(below), center, centerY + DISTANCE[depth], depth);
         }
-        card(graphics, icons.apply(selected), center, height / 2, 0);
+        card(graphics, icons.apply(selected), center, centerY, 0);
     }
 
     private static void card(GuiGraphics graphics, ResourceLocation spell, int centerX, int centerY, int depth) {
         int size = SIZE[depth];
         int left = centerX - size / 2;
         int top = centerY - size / 2;
-        graphics.fill(left - 1, top - 1, left + size + 1, top + size + 1, 0xd0191028);
-        graphics.fill(left, top, left + size, top + size, depth == 0 ? 0xffffd475 : 0xff917496);
-        graphics.fill(left + 1, top + 1, left + size - 1, top + size - 1, 0xff271836);
-        icon(graphics, spell, left + 3, top + 3, size - 6);
+        int half = size / 2;
+        graphics.blit(WIDGETS, left, top, half, size, 0, 0, 11, 22, 256, 256);
+        graphics.blit(WIDGETS, centerX, top, half, size, 171, 0, 11, 22, 256, 256);
+        int inset = Math.round(size * 3f / 22);
+        icon(graphics, spell, left + inset, top + inset, size - inset * 2);
+        if (depth == 0) {
+            graphics.blit(WIDGETS, left - 1, top - 1, size + 2, size, 0, 22, 24, 22, 256, 256);
+        }
     }
 
     private static void icon(GuiGraphics graphics, ResourceLocation data, int left, int top, int size) {

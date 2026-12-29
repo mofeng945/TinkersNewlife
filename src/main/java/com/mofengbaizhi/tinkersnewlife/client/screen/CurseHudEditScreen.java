@@ -2,6 +2,10 @@ package com.mofengbaizhi.tinkersnewlife.client.screen;
 
 import com.mofengbaizhi.tinkersnewlife.client.hud.CurseHudRenderer;
 import com.mofengbaizhi.tinkersnewlife.client.hud.CurseHudConfig;
+import com.mofengbaizhi.starall_lib.api.client.BookLayout;
+import com.mofengbaizhi.tinkersnewlife.integration.IntegrationLoader;
+import net.minecraft.resources.ResourceLocation;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -23,15 +27,23 @@ public class CurseHudEditScreen extends Screen {
     private int planetX;
     private int planetY;
 
+    private static final List<ResourceLocation> SPELL_PREVIEW = List.of("blizzard", "chain_lightning", "black_hole",
+            "fireball", "angel_wing", "acid_orb", "blood_slash").stream()
+            .map(name -> ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "textures/gui/spell_icons/" + name + ".png"))
+            .toList();
+    private final boolean showSpells = IntegrationLoader.isIronSpells();
+    private int spellX;
+    private int spellY;
     private boolean dragging = false;
-    /** 正在拖哪一块：0 = 咒力条 / 1 = 星象仪 */
     private int dragTarget = 0;
     private double grabOffsetX;
     private double grabOffsetY;
 
     public CurseHudEditScreen() {
         super(Component.translatable("screen.tinkersnewlife.curse_hud.title"));
-        this.hudX = CurseHudConfig.x;
+        this.hudX = CurseHudConfig.getX();
+        this.spellX = CurseHudConfig.spellX;
+        this.spellY = CurseHudConfig.spellY;
         this.hudY = CurseHudConfig.y;
         this.hudW = CurseHudConfig.width;
         this.planetX = CurseHudConfig.planetariumX;
@@ -106,12 +118,28 @@ public class CurseHudEditScreen extends Screen {
         com.mofengbaizhi.tinkersnewlife.client.hud.PlanetariumHud.drawBox(graphics, this.font, planetX, planetY);
         com.mofengbaizhi.tinkersnewlife.client.hud.PlanetariumHud.drawEditFrame(graphics, planetX, planetY);
 
+        if (showSpells) {
+            int centerX = CurseHudConfig.spellCenterX(spellX, width);
+            int centerY = CurseHudConfig.spellCenterY(spellY, height);
+            BookLayout.cardsAt(graphics, centerX, centerY, 3, SPELL_PREVIEW.size(), SPELL_PREVIEW::get);
+            graphics.renderOutline(centerX - 19, centerY - 68, 38, 136, 0xffa0e8ff);
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
+            int centerX = CurseHudConfig.spellCenterX(spellX, width);
+            int centerY = CurseHudConfig.spellCenterY(spellY, height);
+            if (showSpells && Math.abs(mouseX - centerX) <= 19 && Math.abs(mouseY - centerY) <= 68
+                    && getChildAt(mouseX, mouseY).isEmpty()) {
+                dragging = true;
+                dragTarget = 2;
+                grabOffsetX = mouseX - centerX;
+                grabOffsetY = mouseY - centerY;
+                return true;
+            }
             // 先判星象仪（它在下面、可能压在咒力条框外 ✓ 两块互不重叠时这里就是精确命中 ✓）
             if (com.mofengbaizhi.tinkersnewlife.client.hud.PlanetariumHud.inside(planetX, planetY, mouseX, mouseY)) {
                 dragging = true;
@@ -134,7 +162,10 @@ public class CurseHudEditScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (dragging && button == 0) {
-            if (dragTarget == 1) {
+            if (dragTarget == 2) {
+                spellX = CurseHudConfig.spellCenterX(Math.max(0, (int) Math.round(mouseX - grabOffsetX)), width);
+                spellY = CurseHudConfig.spellCenterY(Math.max(0, (int) Math.round(mouseY - grabOffsetY)), height);
+            } else if (dragTarget == 1) {
                 planetX = clampX((int) Math.round(mouseX - grabOffsetX));
                 planetY = clampY((int) Math.round(mouseY - grabOffsetY));
             } else {
@@ -166,6 +197,8 @@ public class CurseHudEditScreen extends Screen {
         CurseHudConfig.width = hudW;
         CurseHudConfig.planetariumX = planetX;
         CurseHudConfig.planetariumY = planetY;
+        CurseHudConfig.spellX = spellX;
+        CurseHudConfig.spellY = spellY;
         CurseHudConfig.conscienceHud = conscienceHud;   // §818 心的 HUD 开关 ✓
         CurseHudConfig.save();
         super.onClose();

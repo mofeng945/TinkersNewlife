@@ -435,7 +435,7 @@
   "hud.tinkersnewlife.chant": "§d咏唱咒言：%s",
   "hud.tinkersnewlife.curse": "咒力: %s / %s",
   "hud.tinkersnewlife.curse.infinite_value": "咒力 ∞",
-  "hud.tinkersnewlife.curse_hud.hint": "拖动进度条调整位置 · 滚轮调宽度 · ESC 保存",
+  "hud.tinkersnewlife.curse_hud.hint": "拖动各组件调整位置 · 滚轮调进度条宽度 · ESC 保存",
   "hud.tinkersnewlife.curse_vault": "呪蔵：%s / %s 咒力",
   "hud.tinkersnewlife.curse_vault.unknown": "呪蔵：查询中…",
   "hud.tinkersnewlife.domain_active": "§e领域展开中",

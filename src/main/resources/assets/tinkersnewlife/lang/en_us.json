@@ -435,7 +435,7 @@
   "hud.tinkersnewlife.chant": "§dChanting curse speech: %s",
   "hud.tinkersnewlife.curse": "Curse: %s / %s",
   "hud.tinkersnewlife.curse.infinite_value": "Curse ∞",
-  "hud.tinkersnewlife.curse_hud.hint": "Drag the bar to move · scroll to resize · ESC to save",
+  "hud.tinkersnewlife.curse_hud.hint": "Drag HUD elements · scroll to resize bar · ESC to save",
   "hud.tinkersnewlife.curse_vault": "Curse Vault: %s / %s curse",
   "hud.tinkersnewlife.curse_vault.unknown": "Curse Vault: querying…",
   "hud.tinkersnewlife.domain_active": "§eDomain unfolded",

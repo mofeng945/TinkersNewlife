@@ -1,6 +1,7 @@
 package com.mofengbaizhi.tinkersnewlife.client.codex;
 
 import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
+import com.mofengbaizhi.tinkersnewlife.client.hud.CurseHudConfig;
 import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
@@ -91,7 +92,7 @@ public final class CodexDisplay {
         int count = manager.getSpellCount();
         if (count == 0) return;
         int selected = Mth.clamp(manager.getSelectionIndex(), 0, count - 1);
-        BookLayout.cards(graphics, width, height, selected, count,
+        BookLayout.cardsAt(graphics, CurseHudConfig.getSpellX(width), CurseHudConfig.getSpellY(height), selected, count,
                 index -> manager.getSpellData(index).getSpell().getSpellIconResource());
     }
 

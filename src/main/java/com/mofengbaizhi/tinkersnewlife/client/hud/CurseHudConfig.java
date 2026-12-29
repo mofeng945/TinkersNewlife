@@ -35,6 +35,8 @@ public final class CurseHudConfig {
      */
     public static int planetariumX = 6;
     public static int planetariumY = 46;
+    public static int spellX = -1;
+    public static int spellY = -1;
 
     /**
      * §818 <b>「心」的 HUD 显示开关</b>（用户口径：在 HUD 调整界面里自由开关 ✓ 默认开 ✓）。
@@ -63,6 +65,8 @@ public final class CurseHudConfig {
             if (o.has("width")) width = o.get("width").getAsInt();
             if (o.has("planetarium_x")) planetariumX = o.get("planetarium_x").getAsInt();
             if (o.has("planetarium_y")) planetariumY = o.get("planetarium_y").getAsInt();
+            if (o.has("spell_x")) spellX = o.get("spell_x").getAsInt();
+            if (o.has("spell_y")) spellY = o.get("spell_y").getAsInt();
             if (o.has("conscience_hud")) conscienceHud = o.get("conscience_hud").getAsBoolean();
         } catch (Throwable t) {
             TinkersNewlife.LOGGER.warn("[咒术HUD] 读取 curse_hud.json 失败，使用默认位置: {}", t.toString());
@@ -78,12 +82,32 @@ public final class CurseHudConfig {
             o.addProperty("width", width);
             o.addProperty("planetarium_x", planetariumX);
             o.addProperty("planetarium_y", planetariumY);
+            o.addProperty("spell_x", spellX);
+            o.addProperty("spell_y", spellY);
             o.addProperty("conscience_hud", conscienceHud);
             Files.createDirectories(PATH.getParent());
             Files.writeString(PATH, GSON.toJson(o), StandardCharsets.UTF_8);
         } catch (Throwable t) {
             TinkersNewlife.LOGGER.warn("[咒术HUD] 写入 curse_hud.json 失败: {}", t.toString());
         }
+    }
+
+    public static int spellCenterX(int value, int width) {
+        return width < 34 ? width / 2 : Math.max(17, Math.min(width - 17, value < 0 ? width - 25 : value));
+    }
+
+    public static int spellCenterY(int value, int height) {
+        return height < 132 ? height / 2 : Math.max(66, Math.min(height - 66, value < 0 ? height / 2 : value));
+    }
+
+    public static int getSpellX(int width) {
+        ensureLoaded();
+        return spellCenterX(spellX, width);
+    }
+
+    public static int getSpellY(int height) {
+        ensureLoaded();
+        return spellCenterY(spellY, height);
     }
 
     public static boolean isEnabled() {
