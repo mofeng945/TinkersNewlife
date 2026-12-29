@@ -13,6 +13,7 @@ import io.redspace.ironsspellbooks.gui.overlays.SpellBarOverlay;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import io.redspace.ironsspellbooks.player.ClientMagicData;
 import com.mofengbaizhi.starall_lib.api.client.HeldBook;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import com.mofengbaizhi.starall_lib.api.client.BookLayout;
 import net.minecraft.client.gui.GuiGraphics;
@@ -111,10 +112,25 @@ public final class CodexDisplay {
         if (count == 0) return false;
         int selected = Mth.clamp(manager.getSelectionIndex(), 0, count - 1);
         SpellData data = manager.getSpellData(selected);
+        if (data.getSpell().obfuscateStats(Minecraft.getInstance().player)) {
+            drawObfuscatedBook(graphics, width, height, data.getSpell().getSpellIconResource(), selected, count);
+            return true;
+        }
         CastSource source = manager.getSpellSlot(selected).getCastSource();
         BOOK.render(graphics, width, height, page -> drawStats(page, data, source),
                 page -> drawLore(page, data, selected, count));
         return true;
+    }
+
+    private static void drawObfuscatedBook(GuiGraphics graphics, int width, int height, ResourceLocation icon,
+                                           int selected, int count) {
+        String title = ChatFormatting.OBFUSCATED + "XXXXXXXXXX";
+        String stat = ChatFormatting.OBFUSCATED + "XXXXXX XXX";
+        String line = ChatFormatting.OBFUSCATED + "XXXX XXXX XXXX";
+        BOOK.render(graphics, width, height,
+                page -> BookLayout.stats(page, icon, title, stat, stat, stat, stat, stat),
+                page -> BookLayout.lore(page, title, line + "\n" + line + "\n" + stat,
+                        title, line + "\n" + stat, selected, count));
     }
 
     private static void drawStats(GuiGraphics graphics, SpellData data, CastSource source) {

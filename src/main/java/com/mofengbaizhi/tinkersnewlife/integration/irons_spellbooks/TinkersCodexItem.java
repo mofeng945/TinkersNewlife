@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import slimeknights.mantle.client.SafeClientAccess;
 import slimeknights.mantle.client.TooltipKey;
 import slimeknights.tconstruct.library.tools.definition.ToolDefinition;
 import slimeknights.tconstruct.library.tools.helper.ToolBuildHandler;
@@ -89,6 +90,13 @@ public final class TinkersCodexItem extends SpellBook implements IModifiableDisp
     @Override
     public void curioTick(SlotContext context, ItemStack stack) {
         if (!context.entity().level().isClientSide && context.entity().tickCount % 20 == 0) initializeSpellContainer(stack);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+        TooltipKey key = SafeClientAccess.getTooltipKey();
+        TooltipUtil.addInformation(this, stack, level, lines, key, flag);
+        if (key != TooltipKey.CONTROL) super.appendHoverText(stack, level, lines, flag);
     }
 
     @Override
