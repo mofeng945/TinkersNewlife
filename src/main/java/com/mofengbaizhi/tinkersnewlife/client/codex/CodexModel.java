@@ -51,7 +51,7 @@ final class CodexModel extends BakedModelWrapper<BakedModel> {
     @Override public ItemOverrides getOverrides() { return overrides; }
 
     private BakedModel bake(List<String> materials) {
-        BakedModel flat = retextureModel(icon, materials, "item/tool/tinkers_spellbook/diamond/");
+        BakedModel flat = retextureModel(icon, materials, "item/tool/tinkers_spellbook/gilded/");
         BakedModel solid = retextureModel(originalModel, materials, "item/tool/tinkers_codex/");
         return new BakedModelWrapper<BakedModel>(solid) {
             @Override

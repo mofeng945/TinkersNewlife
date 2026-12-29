@@ -107,7 +107,7 @@ def opened(materials):
 def inventory(materials):
     icon = Image.new('RGBA', (16, 16))
     for name, material in zip(PARTS, materials):
-        icon.alpha_composite(tint(texture('item/tool/tinkers_spellbook/diamond/' + name), COLORS[material]))
+        icon.alpha_composite(tint(texture('item/tool/tinkers_spellbook/gilded/' + name), COLORS[material]))
     return icon
 
 
