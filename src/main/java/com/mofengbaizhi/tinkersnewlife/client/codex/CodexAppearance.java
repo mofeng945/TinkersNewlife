@@ -18,7 +18,6 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -98,13 +97,10 @@ public final class CodexAppearance implements HeldBook.Binding {
                 float age, float yaw, float pitch) {
             if (!(parent.getModel() instanceof HumanoidModel<?> model)) return;
             LivingEntity wearer = slot.entity();
-            boolean armored = !wearer.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
-                    || !wearer.getItemBySlot(EquipmentSlot.LEGS).isEmpty();
             pose.pushPose();
             try {
                 model.body.translateAndRotate(pose);
-                double hipOffset = 4.86016 + (armored ? 1 : 0);
-                pose.translate(-hipOffset / 16, 12.5 / 16, 0.04688 / 16);
+                pose.translate(-4.86016 / 16, 12.5 / 16, 0.04688 / 16);
                 pose.mulPose(Axis.YP.rotationDegrees(-90));
                 pose.mulPose(Axis.ZP.rotationDegrees(90));
                 pose.scale(0.44f, 0.44f, 0.44f);
