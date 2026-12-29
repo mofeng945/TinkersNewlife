@@ -4,7 +4,9 @@ import com.mofengbaizhi.tinkersnewlife.TinkersNewlife;
 import com.mofengbaizhi.tinkersnewlife.client.hud.CurseHudConfig;
 import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
+import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.gui.overlays.SpellWheelOverlay;
 import io.redspace.ironsspellbooks.gui.overlays.SpellBarOverlay;
@@ -21,6 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
+import java.util.stream.Collectors;
 
 public final class CodexDisplay {
     private static final ResourceLocation SPREAD = TinkersNewlife.prefix("textures/gui/tnl_codex/spread.png");
@@ -108,12 +111,13 @@ public final class CodexDisplay {
         if (count == 0) return false;
         int selected = Mth.clamp(manager.getSelectionIndex(), 0, count - 1);
         SpellData data = manager.getSpellData(selected);
-        BOOK.render(graphics, width, height, page -> drawStats(page, data),
+        CastSource source = manager.getSpellSlot(selected).getCastSource();
+        BOOK.render(graphics, width, height, page -> drawStats(page, data, source),
                 page -> drawLore(page, data, selected, count));
         return true;
     }
 
-    private static void drawStats(GuiGraphics graphics, SpellData data) {
+    private static void drawStats(GuiGraphics graphics, SpellData data, CastSource source) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         AbstractSpell spell = data.getSpell();
@@ -122,7 +126,7 @@ public final class CodexDisplay {
                 spell.getSchoolType().getDisplayName().getString(), I18n.get("ui.irons_spellbooks.level", level),
                 I18n.get("ui.irons_spellbooks.mana_cost", spell.getManaCost(level)),
                 I18n.get("gui.tinkersnewlife.codex.cast", Utils.timeFromTicks(spell.getEffectiveCastTime(level, player), 1)),
-                I18n.get("ui.irons_spellbooks.cooldown", Utils.timeFromTicks(Utils.applyCooldownReduction(spell.getSpellCooldown(), player), 1)));
+                I18n.get("ui.irons_spellbooks.cooldown", Utils.timeFromTicks(MagicManager.getEffectiveSpellCooldown(spell, player, source), 1)));
     }
 
     private static void drawLore(GuiGraphics graphics, SpellData data, int selected, int count) {
@@ -132,10 +136,16 @@ public final class CodexDisplay {
         int level = spell.getLevelFor(data.getLevel(), player);
         ResourceLocation id = spell.getSpellResource();
         String guide = "spell." + id.getNamespace() + "." + id.getPath() + ".guide";
-        Language language = Language.getInstance();
-        String lore = language.has(guide) ? language.getOrDefault(guide).replace("%%", "%") : String.join(" ",
-                spell.getUniqueInfo(level, player).stream().map(Component::getString).toList());
+        String lore = Language.getInstance().getOrDefault(guide, "").replace("%%", "%");
+        String effects = spell.getUniqueInfo(level, player).stream()
+                .map(Component::getString).filter(line -> !line.isBlank()).collect(Collectors.joining("\n"));
+        String effectTitle = I18n.get("gui.tinkersnewlife.codex.effects");
+        if (lore.isBlank() && !effects.isBlank()) {
+            BookLayout.lore(graphics, effectTitle, effects, selected, count);
+            return;
+        }
         if (lore.isBlank()) lore = I18n.get("gui.tinkersnewlife.codex.unknown");
-        BookLayout.lore(graphics, I18n.get("gui.tinkersnewlife.codex.lore"), lore, selected, count);
+        BookLayout.lore(graphics, I18n.get("gui.tinkersnewlife.codex.lore"), lore,
+                effectTitle, effects, selected, count);
     }
 }

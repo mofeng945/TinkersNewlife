@@ -127,19 +127,37 @@ public final class BookLayout {
     }
 
     public static void lore(GuiGraphics graphics, String title, String lore, int selected, int count) {
+        lore(graphics, title, lore, "", "", selected, count);
+    }
+
+    public static void lore(GuiGraphics graphics, String title, String lore, String effectTitle,
+                            String effects, int selected, int count) {
         Font font = Minecraft.getInstance().font;
         centered(graphics, font, title, 240, 36, VIOLET);
         float scale = 1;
-        List<FormattedCharSequence> lines = font.split(Component.literal(lore), 116);
-        while (lines.size() * 12 * scale > 110 && scale > 0.25f) {
-            scale *= 0.9f;
-            lines = font.split(Component.literal(lore), (int)(116 / scale));
+        List<FormattedCharSequence> description;
+        List<FormattedCharSequence> details;
+        int heading = effects.isBlank() ? 0 : 18;
+        while (true) {
+            int width = (int)(116 / scale);
+            description = font.split(Component.literal(lore), width);
+            details = heading == 0 ? List.of() : font.split(Component.literal(effects), width);
+            if ((description.size() + details.size()) * 12 * scale + heading <= 110 || scale <= 0.25f) break;
+            scale = Math.max(0.25f, scale * 0.9f);
         }
+        int height = (description.size() + details.size()) * 12 + heading;
+        scale = Math.min(scale, 110f / Math.max(1, height));
         graphics.pose().pushPose();
         graphics.pose().translate(182, 56, 0);
         graphics.pose().scale(scale, scale, 1);
-        for (int line = 0; line < lines.size() && line * 12 * scale < 110; line++) {
-            graphics.drawString(font, lines.get(line), 0, line * 12, INK, false);
+        for (int line = 0; line < description.size(); line++) {
+            graphics.drawString(font, description.get(line), 0, line * 12, INK, false);
+        }
+        if (!details.isEmpty()) {
+            centered(graphics, font, effectTitle, Math.round(58 / scale), description.size() * 12 + 4, VIOLET);
+            for (int line = 0; line < details.size(); line++) {
+                graphics.drawString(font, details.get(line), 0, (description.size() + line) * 12 + 18, INK, false);
+            }
         }
         graphics.pose().popPose();
         centered(graphics, font, (selected + 1) + " / " + count, 240, 171, VIOLET);

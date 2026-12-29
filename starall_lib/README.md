@@ -1,14 +1,14 @@
-# starall_lib 1.4.0
+# starall_lib 1.4.1
 
 面向 Minecraft 1.20.1、Forge 47 和 Java 17。客户端实现集中在 `api.client`，只在物理客户端入口引用。包名为 `com.mofengbaizhi.starall_lib.api`。
 
 ## 在其他模组中使用
 
-在本仓库根目录运行 `gradlew :starall_lib:publishToMavenLocal`，或用 `gradlew :starall_lib:build` 生成 `starall_lib/build/libs/starall_lib-1.4.0.jar`。消费方的 ForgeGradle 配置如下。
+在本仓库根目录运行 `gradlew :starall_lib:publishToMavenLocal`，或用 `gradlew :starall_lib:build` 生成 `starall_lib/build/libs/starall_lib-1.4.1.jar`。消费方的 ForgeGradle 配置如下。
 
 ```groovy
 repositories { mavenLocal() }
-dependencies { implementation fg.deobf('com.mofengbaizhi:starall_lib:1.4.0') }
+dependencies { implementation fg.deobf('com.mofengbaizhi:starall_lib:1.4.1') }
 ```
 
 在消费方 `META-INF/mods.toml` 声明依赖，将 `examplemod` 替换为实际模组 ID。
@@ -17,7 +17,7 @@ dependencies { implementation fg.deobf('com.mofengbaizhi:starall_lib:1.4.0') }
 [[dependencies.examplemod]]
 modId="starall_lib"
 mandatory=true
-versionRange="[1.4.0,2.0.0)"
+versionRange="[1.4.1,2.0.0)"
 ordering="AFTER"
 side="BOTH"
 ```

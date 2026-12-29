@@ -1,6 +1,7 @@
 {
   "entity.tinkersnewlife.slime_cannon": "黏液大炮",
   "gui.tinkersnewlife.codex.cast": "吟唱时间  %s",
+  "gui.tinkersnewlife.codex.effects": "法术效果",
   "gui.tinkersnewlife.codex.lore": "法术介绍",
   "gui.tinkersnewlife.codex.unknown": "暂无该法术的记载。",
   "spell.tinkersnewlife.slime_cannon": "黏液大炮",
