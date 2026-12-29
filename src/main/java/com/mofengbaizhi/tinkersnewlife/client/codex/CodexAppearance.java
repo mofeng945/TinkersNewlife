@@ -61,7 +61,7 @@ public final class CodexAppearance implements HeldBook.Binding {
     }
 
     private static final ResourceLocation HELD = TinkersNewlife.prefix("item/tinkers_spellbook_held");
-    private static final ResourceLocation ICON = TinkersNewlife.prefix("item/tinkers_spellbook_icon");
+    private static final ResourceLocation ICON = TinkersNewlife.prefix("item/tinkers_spellbook_diamond");
 
     @SubscribeEvent
     public static void registerModels(ModelEvent.RegisterAdditional event) {
