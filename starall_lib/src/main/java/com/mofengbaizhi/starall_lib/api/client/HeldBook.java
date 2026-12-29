@@ -1,0 +1,159 @@
+package com.mofengbaizhi.starall_lib.api.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraftforge.client.event.RenderHandEvent;
+
+public final class HeldBook {
+    @FunctionalInterface
+    public interface Page {
+        void draw(GuiGraphics graphics);
+    }
+
+    private final ResourceLocation spread;
+    private final ResourceLocation cover;
+    private long openedAt;
+    private long turnedAt;
+    private int direction;
+    private Page previousLeft;
+    private Page previousRight;
+    private Page movingFront;
+
+    public HeldBook(ResourceLocation spread, ResourceLocation cover) {
+        this.spread = spread;
+        this.cover = cover;
+    }
+
+    public static void hideMainHand(RenderHandEvent event, boolean visible) {
+        if (visible && event.getHand() == InteractionHand.MAIN_HAND) event.setCanceled(true);
+    }
+
+    public void open() {
+        openedAt = Util.getMillis();
+        direction = 0;
+        previousLeft = previousRight = movingFront = null;
+    }
+
+    public void turn(int direction) {
+        this.direction = Integer.signum(direction);
+        movingFront = direction > 0 ? previousRight : previousLeft;
+        turnedAt = Util.getMillis();
+    }
+
+    public void render(GuiGraphics graphics, int width, int height, Page left, Page right) {
+        long now = Util.getMillis();
+        float lift = smooth((now - openedAt) / 390f);
+        float open = smooth((now - openedAt - 90) / 370f);
+        float angle = Mth.lerp(open, 83f, 9f);
+        float scale = Math.min(1.65f, Math.min(width / 350f, height / 280f));
+        PoseStack pose = graphics.pose();
+        pose.pushPose();
+        try {
+            pose.translate(width * 0.5f, Mth.lerp(lift, height + 150 * scale, height * 0.46f), 60);
+            pose.scale(scale, scale, scale);
+            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(lift, 37f, 6f)));
+            pose.mulPose(Axis.ZP.rotationDegrees(-9f * (1 - lift)));
+            graphics.fill(-10, -105, 10, 105, 0xff46224d);
+            for (int band = -78; band <= 78; band += 52) {
+                graphics.fill(-11, band - 3, 11, band + 3, 0xffc58c42);
+            }
+            float progress = (now - turnedAt) / 245f;
+            boolean flipping = direction != 0 && progress < 1 && open > 0.95f && movingFront != null;
+            board(graphics, -1, angle, flipping && direction > 0 ? previousLeft : left);
+            board(graphics, 1, angle, flipping && direction < 0 ? previousRight : right);
+            if (flipping) {
+                float rotation = direction * Mth.lerp(smooth(progress), -angle, angle - 180f);
+                pose.pushPose();
+                pose.translate(0, 0, 2);
+                pose.mulPose(Axis.YP.rotationDegrees(rotation));
+                boolean back = progress > 0.5f;
+                int side = back ? -direction : direction;
+                if (back) pose.mulPose(Axis.YP.rotationDegrees(180));
+                pose.translate(-160, -112, 0);
+                int start = side < 0 ? 9 : 160;
+                graphics.blit(spread, start, 10, 151, 191, start, 10, 151, 191, 320, 224);
+                pose.translate(0, 0, 0.5f);
+                Page movingBack = direction > 0 ? left : right;
+                (back ? movingBack : movingFront).draw(graphics);
+                pose.popPose();
+            } else {
+                previousLeft = left;
+                previousRight = right;
+                movingFront = null;
+            }
+            drawHand(graphics);
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    private static float smooth(float fraction) {
+        float value = Mth.clamp(fraction, 0, 1);
+        return value * value * (3 - 2 * value);
+    }
+
+    private void board(GuiGraphics graphics, int side, float angle, Page page) {
+        PoseStack pose = graphics.pose();
+        pose.pushPose();
+        try {
+            pose.mulPose(Axis.YP.rotationDegrees(-side * angle));
+            pose.translate(-160, -112, 0);
+            int start = side < 0 ? 0 : 160;
+            pose.pushPose();
+            pose.translate(0, 0, -13);
+            graphics.blit(cover, start, 4, 160, 212, 0, 0, 30, 47, 30, 47);
+            pose.popPose();
+            pose.pushPose();
+            pose.translate(start, 211, 0);
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            graphics.fill(0, 0, 160, 13, 0xff652a67);
+            graphics.fill(6, 0, 154, 9, 0xffd3ad76);
+            graphics.fill(6, 4, 154, 5, 0xff987349);
+            pose.popPose();
+            pose.pushPose();
+            pose.translate(160 + side * 158, 4, 0);
+            pose.mulPose(Axis.YP.rotationDegrees(90));
+            graphics.fill(0, 0, 13, 208, 0xff582858);
+            graphics.fill(0, 7, 9, 201, 0xffcba570);
+            pose.popPose();
+            graphics.blit(spread, start, 0, 160, 224, start, 0, 160, 224, 320, 224);
+            pose.translate(0, 0, 0.5f);
+            page.draw(graphics);
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    private static void drawHand(GuiGraphics graphics) {
+        Minecraft minecraft = Minecraft.getInstance();
+        var player = minecraft.player;
+        if (player == null || player.isInvisible() || player.isSpectator()
+                || !(minecraft.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
+        boolean right = player.getMainArm() == HumanoidArm.RIGHT;
+        int sign = right ? 1 : -1;
+        PoseStack pose = graphics.pose();
+        graphics.flush();
+        pose.pushPose();
+        try {
+            pose.translate(0, 90, 22);
+            pose.mulPose(Axis.ZP.rotationDegrees(180 - sign * 32));
+            pose.mulPose(Axis.XP.rotationDegrees(-13));
+            pose.scale(178, 178, 178);
+            pose.translate(sign * 5.5f / 16f, -12f / 16f, 0);
+            if (right) renderer.renderRightHand(pose, graphics.bufferSource(), LightTexture.FULL_BRIGHT, player);
+            else renderer.renderLeftHand(pose, graphics.bufferSource(), LightTexture.FULL_BRIGHT, player);
+            graphics.flush();
+        } finally {
+            pose.popPose();
+        }
+    }
+}

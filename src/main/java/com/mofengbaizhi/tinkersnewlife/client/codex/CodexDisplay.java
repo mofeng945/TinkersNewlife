@@ -7,7 +7,7 @@ import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.gui.overlays.SpellWheelOverlay;
 import io.redspace.ironsspellbooks.player.ClientMagicData;
-import net.minecraft.Util;
+import com.mofengbaizhi.starall_lib.api.client.HeldBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,15 +27,18 @@ public final class CodexDisplay {
     private static final int VIOLET = 0xff612c6a;
     private static final int[] DISTANCE = {0, 24, 43, 58};
     private static final int[] SIZE = {32, 24, 20, 16};
-    private static long openedAt;
-    private static long turnedAt;
-    private static int direction;
+    private static final HeldBook BOOK = new HeldBook(SPREAD, COVER);
 
     private CodexDisplay() {}
 
     public static void open() {
-        openedAt = Util.getMillis();
-        direction = 0;
+        BOOK.open();
+    }
+
+    public static boolean visible() {
+        Minecraft minecraft = Minecraft.getInstance();
+        return SpellWheelOverlay.instance.active && minecraft.screen == null && !minecraft.options.hideGui
+                && minecraft.player != null && ClientMagicData.getSpellSelectionManager().getSpellCount() > 0;
     }
 
     public static boolean turn(double delta) {
@@ -46,9 +49,9 @@ public final class CodexDisplay {
         SpellSelectionManager manager = ClientMagicData.getSpellSelectionManager();
         int count = manager.getSpellCount();
         if (count > 1) {
-            direction = delta < 0 ? 1 : -1;
+            int direction = delta < 0 ? 1 : -1;
             manager.makeSelection(Math.floorMod(manager.getSelectionIndex() + direction, count));
-            turnedAt = Util.getMillis();
+            BOOK.turn(direction);
         }
         return true;
     }
@@ -88,35 +91,13 @@ public final class CodexDisplay {
         int count = manager.getSpellCount();
         if (count == 0) return false;
         int selected = Mth.clamp(manager.getSelectionIndex(), 0, count - 1);
-        long now = Util.getMillis();
-        float progress = Mth.clamp((now - openedAt) / 260f, 0, 1);
-        float opening = 1 - (1 - progress) * (1 - progress);
-        float scale = Math.min(1.65f, Math.min(width / 350f, height / 248f)) * (0.8f + 0.2f * opening);
-        graphics.fill(0, 0, width, height, 0x850e091b);
-        graphics.pose().pushPose();
-        graphics.pose().translate(width / 2f, height / 2f + (1 - opening) * height / 3f, 0);
-        graphics.pose().scale(scale, scale, 1);
-        graphics.pose().translate(-160, -112, 0);
-        int leftWidth = (int)(160 * opening);
-        graphics.blit(SPREAD, 160, 0, 160, 224, 160, 0, 160, 224, 320, 224);
-        if (leftWidth > 0) graphics.blit(SPREAD, 160 - leftWidth, 0, leftWidth, 224, 0, 0, 160, 224, 320, 224);
-        if (progress < 1) {
-            graphics.blit(COVER, 160, 4, 160 - leftWidth, 212, 0, 0, 30, 47, 30, 47);
-        } else {
-            drawEntry(graphics, manager.getSpellData(selected), selected, count);
-            float turn = (now - turnedAt) / 205f;
-            if (direction != 0 && turn < 1) {
-                int edge = Math.round(146 * direction * Mth.cos(turn * Mth.PI));
-                int rise = Math.round(8 * Mth.sin(turn * Mth.PI));
-                graphics.blit(SPREAD, 160 + Math.min(0, edge), 7 - rise, Math.abs(edge), 197 + rise,
-                        edge < 0 ? 9 : 164, 8, 146, 195, 320, 224);
-            }
-        }
-        graphics.pose().popPose();
+        SpellData data = manager.getSpellData(selected);
+        BOOK.render(graphics, width, height, page -> drawStats(page, data),
+                page -> drawLore(page, data, selected, count));
         return true;
     }
 
-    private static void drawEntry(GuiGraphics graphics, SpellData data, int selected, int count) {
+    private static void drawStats(GuiGraphics graphics, SpellData data) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         Font font = minecraft.font;
@@ -134,6 +115,14 @@ public final class CodexDisplay {
                 Utils.timeFromTicks(spell.getEffectiveCastTime(level, player), 1)), 80, 147, INK);
         centered(graphics, font, I18n.get("ui.irons_spellbooks.cooldown",
                 Utils.timeFromTicks(Utils.applyCooldownReduction(spell.getSpellCooldown(), player), 1)), 80, 163, INK);
+    }
+
+    private static void drawLore(GuiGraphics graphics, SpellData data, int selected, int count) {
+        Minecraft minecraft = Minecraft.getInstance();
+        Player player = minecraft.player;
+        Font font = minecraft.font;
+        AbstractSpell spell = data.getSpell();
+        int level = spell.getLevelFor(data.getLevel(), player);
         centered(graphics, font, I18n.get("gui.tinkersnewlife.codex.lore"), 240, 36, VIOLET);
         ResourceLocation id = spell.getSpellResource();
         String guide = "spell." + id.getNamespace() + "." + id.getPath() + ".guide";
