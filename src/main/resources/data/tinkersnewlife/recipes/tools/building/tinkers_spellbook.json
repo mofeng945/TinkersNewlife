@@ -1,6 +1,6 @@
 {
   "type": "tconstruct:tool_building",
-  "result": "tinkersnewlife:tinkers_codex",
+  "result": "tinkersnewlife:tinkers_spellbook",
   "result_count": 1,
   "conditions": [
     {

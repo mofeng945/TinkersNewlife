@@ -5,10 +5,10 @@
       "modid": "irons_spellbooks"
     }
   ],
-  "translation_key": "item_group.tinkersnewlife.tinkers_codex",
+  "translation_key": "item_group.tinkersnewlife.tinkers_spellbook",
   "sortIndex": 15,
   "icon": {
-    "item": "tinkersnewlife:tinkers_codex",
+    "item": "tinkersnewlife:tinkers_spellbook",
     "nbt": "{tic_display:1b,tic_materials:[\"tconstruct:ui_render#head\",\"tconstruct:ui_render#extra\",\"tconstruct:ui_render#handle\",\"tconstruct:ui_render#large\"]}"
   },
   "input_slots": [

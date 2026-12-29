@@ -12,7 +12,7 @@ OUT.mkdir(exist_ok=True)
 TIC = zipfile.ZipFile(sys.argv[1])
 PARTS = ['book_cover','book_pages','book_spine','inscription']
 NAMES = ['书封','书页','书脊','铭文']
-MODEL = json.loads((ASSETS / 'models/item/tinkers_codex.json').read_text('utf8'))
+MODEL = json.loads((ASSETS / 'models/item/tinkers_spellbook.json').read_text('utf8'))
 LANG = json.loads(TIC.read('assets/tconstruct/lang/zh_cn.json'))
 LANG.update(json.loads((ASSETS/'lang/zh_cn.json').read_text('utf8')))
 COLORS = {}
@@ -125,7 +125,7 @@ if (ROOT/'codex-spell-preview.png').exists():
         if top==29:mask=Image.new('L',cut.size,255)
         hero.paste(cut,(52+rect[0],425+rect[1]),mask)
 text(hero,(762,470),'工匠砧  ·  组装布局',25,'#f5d391',bold=True)
-layout=json.loads((ROOT/'src/main/resources/data/tinkersnewlife/tinkering/station_layouts/tinkers_codex.json').read_text('utf8'))
+layout=json.loads((ROOT/'src/main/resources/data/tinkersnewlife/tinkering/station_layouts/tinkers_spellbook.json').read_text('utf8'))
 for slot in layout['input_slots']:
     cx=760+slot['x']*4;cy=516+slot['y']*4
     ImageDraw.Draw(hero).rectangle((cx-38,cy-38,cx+38,cy+38),'#8b8b8b',outline='#d7d8d8',width=4)

@@ -57,7 +57,7 @@ public final class SpellPowerSchools {
         recipe.add("inputs", inputs);
         JsonArray tools = new JsonArray();
         tools.add(ingredient("item", "tinkersnewlife:modular_staff"));
-        tools.add(ingredient("item", "tinkersnewlife:tinkers_codex"));
+        tools.add(ingredient("item", "tinkersnewlife:tinkers_spellbook"));
         recipe.add("tools", tools);
         JsonObject slots = new JsonObject();
         slots.addProperty("upgrades", 1);

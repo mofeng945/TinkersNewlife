@@ -1,13 +1,13 @@
 {
   "name": "Tinker's Codex",
   "category": "tinkersnewlife:tools",
-  "icon": "tinkersnewlife:tinkers_codex",
+  "icon": "tinkersnewlife:tinkers_spellbook",
   "sortnum": 7,
   "flag": "mod:irons_spellbooks",
   "pages": [
     {
       "type": "patchouli:spotlight",
-      "item": "tinkersnewlife:tinkers_codex",
+      "item": "tinkersnewlife:tinkers_spellbook",
       "text": "Assemble a cover, pages, spine and inscription at the anvil. They cost 2, 2, 1 and 1 units. The cover and inscription add spell power. The spine scales power and reduces cooldowns. Pages and inscriptions reduce cast time."
     },
     {

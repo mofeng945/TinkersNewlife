@@ -1,13 +1,13 @@
 {
   "name": "匠造秘典",
   "category": "tinkersnewlife:tools",
-  "icon": "tinkersnewlife:tinkers_codex",
+  "icon": "tinkersnewlife:tinkers_spellbook",
   "sortnum": 7,
   "flag": "mod:irons_spellbooks",
   "pages": [
     {
       "type": "patchouli:spotlight",
-      "item": "tinkersnewlife:tinkers_codex",
+      "item": "tinkersnewlife:tinkers_spellbook",
       "text": "在工匠砧组合书封、书页、书脊和铭文，用量依次为 2、2、1、1。$(br2)书封与铭文提供法强，书脊决定法强倍率和冷却缩减。书页与铭文缩短吟唱。"
     },
     {
