@@ -17,6 +17,13 @@
       "primary_part": 0
     },
     {
+      "type": "tconstruct:stat_types_name",
+      "stat_types": [
+        "tinkersnewlife:book_cover",
+        "tinkersnewlife:book_pages"
+      ]
+    },
+    {
       "type": "tconstruct:default_materials",
       "materials": [
         {
