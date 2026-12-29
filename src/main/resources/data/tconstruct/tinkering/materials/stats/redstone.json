@@ -1,8 +1,8 @@
 {
   "stats": {
     "tinkersnewlife:inscription": {
-      "cast_time_reduction": 0.04,
-      "spell_power": 0.05
+      "cast_time_reduction": 0.12,
+      "spell_power": -0.03
     }
   }
 }

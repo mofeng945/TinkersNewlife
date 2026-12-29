@@ -420,7 +420,7 @@ public final class ModConfig {
     public static final ForgeConfigSpec SPEC;
     static {
         ForgeConfigSpec.Builder b = new ChineseConfigBuilder();
-        CODEX_MAX_SLOTS = b.defineInRange("codex_max_slots", 60, 3, 128);
+        CODEX_MAX_SLOTS = b.defineInRange("codex_max_slots", 50, 9, 50);
 
         b.push("artifice");
         ARTIFICE_REQUIRES_LEARNING = b.comment("匠艺进阶法术须通过工匠手稿学习；关闭时可直接施放。")

@@ -18,22 +18,29 @@ import slimeknights.tconstruct.library.tools.stat.ToolStats;
 import java.util.List;
 
 public final class CodexStats {
+    public static final int MIN_SLOTS = 9;
+    public static final int MAX_SLOTS = 50;
+
     private CodexStats() {}
+
+    public static int limitSlots(int slots) {
+        return Math.max(MIN_SLOTS, Math.min(slots, Math.min(MAX_SLOTS, ModConfig.CODEX_MAX_SLOTS.get())));
+    }
 
     public static final FloatToolStat POWER = percent("spell_power", 0xc279ff);
     public static final FloatToolStat COOLDOWN = percent("cooldown_reduction", 0x62d9ff);
     public static final FloatToolStat CAST = percent("cast_time_reduction", 0xffd66b);
     public static final FloatToolStat SLOTS = ToolStats.register(new FloatToolStat(
-            new ToolStatId(TinkersNewlife.MOD_ID, "spell_slots"), 0x87e8b0, 0, 0, 128) {
+            new ToolStatId(TinkersNewlife.MOD_ID, "spell_slots"), 0x87e8b0, 0, 0, MAX_SLOTS) {
         @Override
         public Float build(ModifierStatsBuilder builder, Object values) {
             int bonus = (int)Math.floor(super.build(builder, values) + 0.00001f);
-            return (float)Math.min(ModConfig.CODEX_MAX_SLOTS.get(), 3 + bonus);
+            return (float)limitSlots(3 + bonus);
         }
     });
 
     private static FloatToolStat percent(String name, int color) {
-        return ToolStats.register(new FloatToolStat(new ToolStatId(TinkersNewlife.MOD_ID, name), color, 0, 0, 10) {
+        return ToolStats.register(new FloatToolStat(new ToolStatId(TinkersNewlife.MOD_ID, name), color, 0, -1, 10) {
             @Override
             public Component formatValue(float value) {
                 return IToolStat.formatNumberPercent(getTranslationKey(), getColor(), value);
@@ -58,9 +65,12 @@ public final class CodexStats {
             this.primary = primary;
             this.secondaryKey = secondaryKey;
             this.secondary = secondary;
+            FloatLoadable signedPercent = FloatLoadable.range(-1, 10);
+            FloatLoadable firstValue = primary == SLOTS ? FloatLoadable.FROM_ZERO : signedPercent;
+            FloatLoadable secondValue = secondary == null ? FloatLoadable.FROM_ZERO : signedPercent;
             RecordLoadable<Values> loader = RecordLoadable.create(
-                    FloatLoadable.FROM_ZERO.requiredField(primary.getName().getPath(), Values::first),
-                    FloatLoadable.FROM_ZERO.requiredField(secondaryKey, Values::second),
+                    firstValue.requiredField(primary.getName().getPath(), Values::first),
+                    secondValue.requiredField(secondaryKey, Values::second),
                     (first, second) -> new Values(this, first, second));
             type = new MaterialStatType<>(id, new Values(this, 0, secondary == null ? 1 : 0), loader);
         }

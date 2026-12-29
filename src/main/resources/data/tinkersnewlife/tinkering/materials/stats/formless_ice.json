@@ -1,6 +1,6 @@
 {
     "stats": {
-    "tinkersnewlife:inscription": {"cast_time_reduction": 0.06, "spell_power": 0.08},
+    "tinkersnewlife:inscription": {"cast_time_reduction": 0.17, "spell_power": -0.06},
         "tconstruct:handle": {
             "durability": -0.08,
             "mining_speed": 0.05,

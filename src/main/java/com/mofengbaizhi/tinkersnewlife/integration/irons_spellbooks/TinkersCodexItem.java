@@ -34,7 +34,7 @@ public final class TinkersCodexItem extends SpellBook implements IModifiableDisp
     private static final UUID SCHOOL_ID = UUID.fromString("13260a51-dc64-4aa3-baff-dadcbdf742bd");
 
     public TinkersCodexItem() {
-        super(3, new Properties().stacksTo(1));
+        super(CodexStats.MIN_SLOTS, new Properties().stacksTo(1));
     }
 
     @Override public ToolDefinition getToolDefinition() { return CodexItems.DEFINITION; }

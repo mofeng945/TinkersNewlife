@@ -92,7 +92,7 @@ public final class CodexCapacity extends NoLevelsModifier implements RawDataModi
     }
 
     public static int capacity(IToolStackView tool) {
-        return Math.max(3, tool.getStats().get(CodexStats.SLOTS).intValue());
+        return CodexStats.limitSlots(tool.getStats().get(CodexStats.SLOTS).intValue());
     }
 
     @Override

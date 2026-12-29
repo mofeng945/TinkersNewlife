@@ -17,7 +17,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Add the page capacity multiplied by the cover factor, rounded down, to 3 base slots. Default cap 60. Inscribe spells at the inscription table. Scroll for more slots. Remove excess spells before swapping parts. Equip in the spellbook slot. Starts with 3 upgrades and 1 ability. Supports specialization and upgrade orbs."
+      "text": "Slots: 3 plus page capacity times cover factor, rounded down. Final range: 9–50. Negative reductions increase cast time or cooldown. Inscribe spells at the inscription table. Scroll for more slots. Remove excess spells before swapping parts. Equip in the spellbook slot. Starts with 3 upgrades and 1 ability. Supports specialization and upgrade orbs."
     },
     {
       "type": "patchouli:text",

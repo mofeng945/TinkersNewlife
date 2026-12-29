@@ -1,7 +1,7 @@
 {
   "stats": {
     "tinkersnewlife:book_cover": {"spell_power": 0.06, "slot_multiplier": 1.2},
-    "tinkersnewlife:book_pages": {"spell_slots": 6, "cast_time_reduction": 0.06},
+    "tinkersnewlife:book_pages": {"spell_slots": 13, "cast_time_reduction": 0.08},
     "tconstruct:binding": {},
     "tconstruct:maille": {}
   }

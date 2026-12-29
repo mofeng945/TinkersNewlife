@@ -5,8 +5,8 @@
       "slot_multiplier": 1.2
     },
     "tinkersnewlife:book_pages": {
-      "spell_slots": 5,
-      "cast_time_reduction": 0.0
+      "spell_slots": 9,
+      "cast_time_reduction": -0.03
     }
   }
 }

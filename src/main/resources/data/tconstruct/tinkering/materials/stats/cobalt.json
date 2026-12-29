@@ -1,8 +1,8 @@
 {
   "stats": {
     "tinkersnewlife:book_spine": {
-      "cooldown_reduction": 0.1,
-      "power_multiplier": 1
+      "cooldown_reduction": 0.14,
+      "power_multiplier": 0.85
     }
   }
 }

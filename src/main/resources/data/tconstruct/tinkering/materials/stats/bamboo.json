@@ -1,8 +1,8 @@
 {
   "stats": {
     "tinkersnewlife:book_cover": {
-      "spell_power": 0.03,
-      "slot_multiplier": 1.2
+      "spell_power": -0.03,
+      "slot_multiplier": 1.35
     },
     "tinkersnewlife:book_spine": {
       "cooldown_reduction": 0.03,
