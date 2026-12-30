@@ -36,14 +36,15 @@ vec3 antiAlias() {
     float middle = edgeLuma(center);
     float low = min(middle, min(min(ne, nw), min(se, sw)));
     float high = max(middle, max(max(ne, nw), max(se, sw)));
-    if (high - low < max(0.031, high * 0.13)) return center;
+    if (high - low < max(0.034, high * 0.17)) return center;
     vec2 tangent = vec2(sw + se - nw - ne, ne + se - nw - sw);
     float bias = max(0.008, 0.03 * (ne + nw + sw + se));
     tangent = pixel * clamp(tangent / (min(abs(tangent.x), abs(tangent.y)) + bias), -5.0, 5.0);
     vec3 inner = 0.5 * (textureLod(colortex0, screenUV - tangent / 6.0, 0.0).rgb + textureLod(colortex0, screenUV + tangent / 6.0, 0.0).rgb);
     vec3 outer = 0.5 * inner + 0.25 * (textureLod(colortex0, screenUV - tangent * 0.5, 0.0).rgb + textureLod(colortex0, screenUV + tangent * 0.5, 0.0).rgb);
     float test = edgeLuma(outer);
-    return mix(center, test < low || test > high ? inner : outer, 0.82);
+    float edge = smoothstep(0.15, 0.68, (high - low) / max(high, 0.04));
+    return mix(center, test < low || test > high ? inner : outer, 0.39 + 0.40 * edge);
 #else
     return center;
 #endif
@@ -54,7 +55,7 @@ void main() {
     vec3 scene = max(antiAlias(), vec3(0.0)) * EXPOSURE;
     float luminance = dot(scene, vec3(0.2126, 0.7152, 0.0722));
     float dimArea = 1.0 - smoothstep(32.0, 228.0, float(max(eyeBrightnessSmooth.x, eyeBrightnessSmooth.y)));
-    float lift = 0.10 + 0.14 * dimArea + 0.17 * clamp(nlBrightness, 0.0, 1.0);
+    float lift = 0.064 + 0.21 * dimArea + 0.18 * clamp(nlBrightness, 0.0, 1.0);
 #if defined(NL_OVERWORLD)
     float sunHeight = normalize(mat3(gbufferModelViewInverse) * sunPosition).y;
     float night = 1.0 - smoothstep(-0.17, 0.13, sunHeight);
@@ -64,10 +65,12 @@ void main() {
     float midtone = max(luminance, 0.000001);
     float gain = pow(midtone / 0.18, CONTRAST - 1.0);
     gain *= 1.0 + lift / (1.0 + 28.0 * midtone);
+    float toe = 1.0 - smoothstep(0.023, 0.12, midtone);
+    gain *= 0.90 + 0.16 * smoothstep(0.012, 0.27, midtone) + 0.16 * toe;
     scene *= pow(midtone * gain, 1.0 / GAMMA) / midtone;
     float brightest = max(scene.r, max(scene.g, scene.b));
-    float shoulder = max(0.0, brightest - 0.62);
-    float mapped = min(brightest, 0.62) + 0.38 * shoulder / (0.38 + shoulder);
+    float shoulder = max(0.0, brightest - 0.54);
+    float mapped = min(brightest, 0.54) + 0.46 * shoulder / (0.46 + shoulder);
     scene = displayColor(scene * (mapped / max(brightest, 0.000001)));
     float dither = fract(52.371 * fract(dot(gl_FragCoord.xy, vec2(0.0637, 0.0171)))) - 0.5;
     gl_FragData[0] = vec4(clamp(scene + dither / 255.0, 0.0, 1.0), 1.0);

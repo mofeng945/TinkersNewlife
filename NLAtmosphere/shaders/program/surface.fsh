@@ -3,6 +3,7 @@
 #include "/lib/atmosphere.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/material.glsl"
+#include "/lib/lighting.glsl"
 #include "/lib/rain.glsl"
 #include "/lib/buffers.glsl"
 #include "/lib/pbr.glsl"
@@ -54,7 +55,8 @@ void shadeSurface() {
     if (base.a < 0.001) discard;
     if (emissive || missingNormal) {
         vec3 energy = emissive ? vec3(1.0) : light;
-        if (kind == LAVA) energy = vec3(1.90, 1.47, 1.11);
+        if (kind == GLOW) energy *= 1.0 + 1.48 * smoothstep(0.22, 0.92, peak(base.rgb));
+        if (kind == LAVA) energy = vec3(2.42, 1.85, 1.27);
         gl_FragData[0] = vec4(base.rgb * energy, base.a);
         gl_FragData[1] = surfaceData(0.0, 0.0, kind == LAVA ? MOLTEN : RADIANT);
         gl_FragData[2] = vec4(0.5, 0.5, 1.0, 1.0);
@@ -72,33 +74,17 @@ void shadeSurface() {
         normal = waveNormal(normal, world, distanceToEye, exposed);
         if (dot(normal, toEye) < 0.0) normal = -normal;
     }
-    float direct = 0.0;
-    float sunPower = 0.0;
+    float direct;
     float sunlit = 1.0;
-#if defined(NL_NETHER) || defined(NL_END)
 #if !defined(NL_HAND)
-    sunlit = visibility(relativePos, geometric, max(dot(geometric, toLight), 0.0), distanceToEye);
+    vec3 receiver = kind == FOLIAGE && dot(geometric, toLight) < 0.0 ? -geometric : geometric;
+#if !defined(NL_NETHER) && !defined(NL_END)
+    if (openAir > 0.0)
 #endif
-#else
-#if !defined(NL_HAND)
-    if (openAir > 0.0) sunlit = visibility(relativePos, geometric, max(dot(geometric, toLight), 0.0), distanceToEye);
+        sunlit = visibility(relativePos, receiver, max(dot(receiver, toLight), 0.0), distanceToEye);
 #endif
-    sunPower = mix(0.47, 1.0, daylight(toSun.y)) * (1.0 - 0.63 * stormCover());
-    direct = sunlit * max(dot(normal, toLight), 0.0) * openAir * sunPower;
-#endif
-    float indirect = 0.74 + 0.26 * clamp(0.5 + 0.5 * normal.y, 0.0, 1.0);
-    float localLight = lightLevel.x * lightLevel.x;
-    float shading = indirect + (0.65 * direct - 0.415 * openAir * sunPower) * (1.0 - 0.75 * localLight);
-    vec3 diffuse = base.rgb * light * shading * cavity;
-#if defined(NL_NETHER) || defined(NL_END)
-    diffuse *= 1.0 - 0.20 * (1.0 - sunlit) * max(0.0, dot(geometric, toLight));
-#endif
-#if defined(NL_NETHER)
-#ifdef NETHER_ATMOSPHERE
-    diffuse += base.rgb * vec3(0.135, 0.047, 0.012) * localLight;
-#endif
-#endif
-    diffuse += base.rgb * (0.065 * lightning() * openAir);
+    vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind == FOLIAGE, direct);
+    vec3 diffuse = base.rgb * irradiance * cavity;
     float wet = filmAmount() * exposed * response.absorb * smoothstep(-0.5, -0.04, geometric.y);
     float pool = 0.0;
 #if defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)
@@ -112,7 +98,7 @@ void shadeSurface() {
     }
 #endif
 #endif
-    diffuse *= 1.0 - 0.21 * wet - 0.035 * pool;
+    diffuse *= 1.0 - 0.205 * wet - 0.042 * pool;
     bool allowReflection = kind == WATER ? WATER_REFLECTION > 0 : REFLECTION_QUALITY > 0;
 #ifndef ARMOR_REFLECTION
     allowReflection = allowReflection && !armor;
@@ -127,21 +113,26 @@ void shadeSurface() {
         if (wet > 0.01) {
             float runoff;
             normal = waterFilmNormal(normal, world, wet, pool, distanceToEye, runoff);
-            diffuse += mix(linearColor(fogColor), linearColor(skyColor), 0.32) * runoff * (0.052 + 0.073 * (1.0 - abs(dot(toEye, normal))));
+            float glancing = 1.0 - abs(dot(toEye, normal));
+            diffuse += linearColor(fogColor) * runoff * (0.018 + 0.119 * glancing * glancing);
+            wet *= mix(0.58 + 0.42 * runoff, 1.0, smoothstep(0.0, 0.48, abs(geometric.y)));
         }
 #endif
         rough = coatedRoughness(response, wet, pool);
-        diffuse = reflectSurface(diffuse, base.rgb, response, normal, toEye, toLight, toSun, openAir, direct, wet, pool, rough, strength);
+#if defined(NL_OVERWORLD) && WATER_QUALITY > 0
+        if (kind == WATER && isEyeInWater == 0) {
+            vec3 reflected = reflect(-toEye, normal);
+            float glint = pow(max(0.0, dot(reflected, toLight)), 480.0);
+            vec3 tint = mix(vec3(0.24, 0.44, 0.85), sunTint(toSun.y), daylight(toSun.y));
+            diffuse += tint * (glint * direct * 6.0);
+        } else
+#endif
+        {
+            diffuse = reflectSurface(diffuse, base.rgb, response, normal, toEye, toLight, toSun, openAir, direct, wet, pool, rough, strength);
+        }
         if (kind == WATER) {
             float edge = 1.0 - max(0.0, dot(normal, toEye));
-            strength = max(strength, 0.13 + 0.46 * edge * edge);
-#if defined(NL_OVERWORLD)
-            vec3 ray = reflect(-toEye, normal);
-            float night = 1.0 - daylight(toSun.y);
-            float lunar = pow(max(0.0, dot(ray, -toSun)), 420.0);
-            float spark = smoothstep(0.985, 1.0, cellSeed(floor(ray.xz * 133.0)));
-            diffuse += vec3(0.50, 0.69, 0.92) * (0.58 * lunar + 0.034 * spark) * night * exposed * (1.0 - stormCover());
-#endif
+            strength = 0.085 + 0.62 * edge * edge * edge;
         }
     }
     int category = GROUND;
@@ -157,12 +148,12 @@ void shadeSurface() {
     category = FIRST_PERSON;
 #endif
 #if defined(NL_TRANSLUCENT) && WATER_QUALITY > 0
-    if (kind == WATER) base.a = clamp(base.a * 0.75, 0.30, 0.62);
+    if (kind == WATER) base.a = clamp(base.a * 0.34, 0.13, 0.32);
 #endif
     if (glow > 0.85) category = RADIANT;
     if (rough > 0.56 || category == FIRST_PERSON || category == RADIANT) strength = 0.0;
     gl_FragData[0] = vec4(diffuse + base.rgb * glow * 1.5, base.a);
-    gl_FragData[1] = surfaceData(exposed, strength, category);
+    gl_FragData[1] = surfaceData(lightLevel.y, strength, category);
     gl_FragData[2] = vec4(packNormal(normal), rough, 1.0);
 }
 

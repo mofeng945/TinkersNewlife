@@ -24,8 +24,8 @@ float puddleCover(vec3 world, float film, float lowSpot) {
 #if REFLECTION_QUALITY == 3
     basin += (field(plane * 4.3) - 0.5) * 0.09;
 #endif
-    float level = 1.05 - 0.45 * film - 0.085 * lowSpot;
-    return film * smoothstep(level - 0.085, level + 0.075, basin);
+    float level = 1.02 - 0.45 * film - 0.082 * lowSpot;
+    return film * smoothstep(level - 0.052, level + 0.071, basin);
 }
 
 vec2 rainRings(vec2 plane, float clock) {
@@ -54,7 +54,7 @@ vec3 waveNormal(vec3 normal, vec3 world, float distanceToEye, float exposed) {
 #if WATER_QUALITY == 3
     waves += (vec2(field(plane * 3.25 + clock * 0.24), field(plane.yx * 3.7 - clock * 0.32)) - 0.5) * 0.72;
 #endif
-    normal.xz += waves * (0.046 * (1.0 - smoothstep(20.0, 105.0, distanceToEye)));
+    normal.xz += waves * ((0.029 + 0.012 * stormCover()) * (1.0 - smoothstep(16.0, 86.0, distanceToEye)));
 #ifdef RAIN_RIPPLES
     float impact = rainArea() * rainStrength * exposed * (1.0 - smoothstep(7.0, 23.0, distanceToEye));
     if (impact > 0.01) normal.xz += rainRings(plane * 1.19, clock * 1.26) * impact * 0.135;
@@ -77,10 +77,15 @@ vec3 waterFilmNormal(vec3 normal, vec3 world, float wet, float pool, float dista
 #endif
         float strength = wet * (1.0 - smoothstep(18.0, 36.0, distanceToEye));
         runoff = smoothstep(0.34, 0.79, film) * strength;
-        tilted += across * (film - 0.5) * strength * 0.15;
-        tilted.y += runoff * 0.064;
+        tilted += across * (film - 0.5) * strength * 0.108;
+        tilted.y += runoff * 0.051;
     }
 #endif
+    if (pool > 0.02 && distanceToEye < 38.0) {
+        vec2 contour = world.xz * 2.75;
+        vec2 slope = vec2(field(contour), field(contour.yx + 7.82)) - 0.5;
+        tilted.xz += slope * pool * (0.026 + 0.024 * rainStrength) * (1.0 - smoothstep(13.0, 38.0, distanceToEye));
+    }
 #ifdef RAIN_RIPPLES
     if (pool > 0.015 && rainStrength > 0.01 && distanceToEye < 20.0) {
         vec2 rings = rainRings(world.xz * 1.37, frameTimeCounter * 1.25);

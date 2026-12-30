@@ -2,6 +2,7 @@ uniform vec3 cameraPosition;
 uniform ivec3 cameraPositionInt;
 uniform float nlClimate;
 uniform ivec2 eyeBrightnessSmooth;
+uniform int moonPhase;
 
 float skyField(vec2 point) {
     mat2 turn = mat2(1.73, 1.14, -1.14, 1.73);
@@ -51,33 +52,100 @@ vec3 northernLights(vec3 direction, float night) {
 #endif
 }
 
-vec3 overworldSky(vec3 air, vec3 direction, vec3 sunDir) {
-    if (direction.y < 0.0 || isEyeInWater != 0) return air;
-    float night = 1.0 - smoothstep(-0.33, -0.066, sunDir.y);
-    float clearNight = night * (1.0 - stormCover());
-    if (clearNight > 0.01) {
-        air += starLayer(direction, 71.0, 0.84) * clearNight * 0.27;
-        air += northernLights(direction, night);
-    }
-    float sunDisc = smoothstep(0.99908, 0.99982, dot(direction, sunDir));
-    float moonHalo = pow(max(0.0, dot(direction, -sunDir)), 95.0);
-    air += vec3(1.22, 0.95, 0.57) * sunDisc * (1.0 - stormCover());
-    air += vec3(0.030, 0.052, 0.098) * moonHalo * clearNight;
 #if CLOUDS > 0
-    vec2 drift = direction.xz / (direction.y + 0.12) * 1.6 + cameraPosition.xz * 0.002;
-    drift += frameTimeCounter * vec2(0.005, 0.001);
-#if CLOUDS == 2
-    float vapor = skyField(drift + field(drift * 0.57) * 1.3);
-#else
-    float vapor = field(drift);
+uniform sampler2D noisetex;
+
+vec3 vaporNoise(vec2 point) {
+    vec2 blend = fract(point);
+    vec2 pixel = floor(point) + blend * blend * (3.0 - 2.0 * blend);
+    return textureLod(noisetex, (pixel + 0.5) / vec2(textureSize(noisetex, 0)), 0.0).rgb;
+}
 #endif
-    float opacity = smoothstep(0.51 - rainStrength * 0.22, 0.86, vapor) * smoothstep(0.015, 0.17, direction.y);
-    vec3 cloud = mix(vec3(0.023, 0.034, 0.059), vec3(0.92, 0.95, 0.99), daylight(sunDir.y));
-    cloud *= 1.0 - stormCover() * (0.41 + 0.29 * vapor);
-    cloud += lightning() * vec3(0.22, 0.26, 0.34);
-    air = mix(air, cloud, opacity * (0.23 + 0.52 * stormCover()));
+
+vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
+#if CLOUDS > 0
+    if (direction.y < 0.012) return air;
+    float day = daylight(sunDir.y);
+    float dusk = goldenHour(sunDir.y);
+    float rain = stormCover();
+    vec2 plane = direction.xz / (direction.y + 0.092);
+    vec2 wind = frameTimeCounter * vec2(0.0065, 0.0014);
+    vec2 point = 2.13 * plane + cameraPosition.xz * 0.0072 + wind;
+    mat2 rotate = mat2(1.68, 1.21, -1.21, 1.68);
+    vec3 broad = vaporNoise(point * 0.52 + vec2(8.9, 2.3));
+    point += 0.85 * (broad.gb - 0.5);
+    vec3 puffs = vaporNoise(point);
+    vec2 detail = rotate * point + vec2(4.32, 1.93) - wind * 0.46;
+    vec3 lobes = vaporNoise(detail);
+    float body = broad.r * 0.41 + puffs.r * 0.36 + lobes.g * 0.23;
+    float low = puffs.r;
+#if CLOUDS == 2
+    vec2 folds = rotate * detail + 0.42 * lobes.rb + 3.7;
+    vec3 billows = vaporNoise(folds);
+    vec2 wisps = rotate * folds + 0.65 * billows.gb + 9.3;
+    float fine = vaporNoise(wisps).g;
+    float fringe = vaporNoise(rotate * wisps).b;
+    float haze = smoothstep(0.09, 0.44, direction.y);
+    float threads = mix(0.5, vaporNoise(rotate * rotate * wisps - 5.7).r, haze);
+    body = body * 0.715 + 0.123 * billows.r + 0.078 * fine + 0.051 * fringe + 0.033 * threads;
+#endif
+    float depth = body - (0.516 - 0.235 * rain);
+    float horizonFade = smoothstep(0.012, 0.19, direction.y);
+    float opacity = smoothstep(-0.034, 0.071, depth) * horizonFade;
+    float thin = 1.0 - smoothstep(-0.023, 0.168, depth);
+    float facing = max(dot(direction, sunDir), 0.0);
+    float silver = thin * thin * (0.19 + 2.53 * pow(facing, 12.0));
+    float light = 0.44 * thin + 0.38 * (1.0 - low);
+#if CLOUDS == 2
+    vec2 toward = (sunDir.xz - 0.49 * direction.xz) * 0.27;
+    float blocker = vaporNoise(point + toward).r;
+    float ridge = vaporNoise(detail + rotate * toward * 0.67).g;
+    light = clamp(light + (low - blocker) * 1.04 + (lobes.g - ridge) * 0.69 + 0.19 * billows.r + 0.09 * fine, 0.0, 1.0);
+#endif
+    vec3 shadow = mix(vec3(0.005, 0.011, 0.027), vec3(0.23, 0.335, 0.485), day);
+    vec3 glow = mix(vec3(0.026, 0.044, 0.084), vec3(1.24, 1.25, 1.19), day);
+    shadow = mix(shadow, vec3(0.19, 0.12, 0.18), dusk * 0.90);
+    glow = mix(glow, vec3(1.83, 0.605, 0.223), dusk);
+    vec3 cloud = mix(shadow, glow, light) + silver * sunTint(sunDir.y) * day;
+    cloud += vec3(0.017, 0.038, 0.083) * (1.0 - day) * pow(max(0.0, dot(direction, -sunDir)), 12.0) * thin;
+    vec3 storm = mix(vec3(0.004, 0.009, 0.019), vec3(0.073, 0.119, 0.173), day);
+    storm *= 0.54 + light * 1.67 + thin * 0.47 + facing * 0.36;
+    cloud = mix(cloud, storm, rain) + lightning() * (0.21 + 0.42 * thin) * vec3(0.68, 0.82, 1.0);
+    air = mix(air, cloud, opacity * (0.77 + 0.19 * smoothstep(0.08, 0.24, depth)));
 #endif
     return air;
+}
+
+vec3 lunarDisc(vec3 ray, vec3 center) {
+    float alignment = dot(ray, center);
+    if (alignment < 0.9986) return vec3(0.0);
+    vec3 east = normalize(cross(center, vec3(0.0, 0.0, 1.0)));
+    vec3 north = cross(east, center);
+    vec2 disc = vec2(dot(ray, east), dot(ray, north)) * 24.0;
+    float radiusSq = dot(disc, disc);
+    float phase = float(moonPhase) * 0.78539816;
+    float facing = sqrt(max(0.0, 1.0 - radiusSq));
+    float lit = smoothstep(-0.065, 0.065, facing * cos(phase) + disc.x * sin(phase));
+    float surface = 0.64 + 0.20 * facing + 0.36 * skyField(disc * 4.6);
+    return vec3(0.80, 1.07, 1.36) * surface * (0.045 + lit) * (1.0 - smoothstep(0.94, 1.035, radiusSq));
+}
+
+vec3 overworldSky(vec3 air, vec3 direction, vec3 sunDir) {
+    if (direction.y < -0.055 || isEyeInWater != 0) return air;
+    float night = 1.0 - smoothstep(-0.33, -0.066, sunDir.y);
+    float clear = 1.0 - stormCover();
+    float clearNight = night * clear;
+    if (clearNight > 0.01) {
+        air += starLayer(direction, 71.0, 0.84) * clearNight * 0.37 * smoothstep(0.0, 0.17, direction.y);
+        air += northernLights(direction, night);
+    }
+    float alignment = dot(direction, sunDir);
+    float sunDisc = smoothstep(0.99932, 0.99948, alignment);
+    float corona = exp2(-max(0.0, 1.0 - alignment) * 254.0);
+    float moonHalo = pow(max(0.0, -alignment), 82.0);
+    air += (vec3(4.25, 3.61, 2.54) * sunDisc * clear + sunTint(sunDir.y) * corona * 0.97) * clear;
+    air += (vec3(0.032, 0.061, 0.127) * moonHalo + lunarDisc(direction, -sunDir)) * clear;
+    return cloudDeck(air, direction, sunDir);
 }
 
 vec3 deepField(vec3 direction) {

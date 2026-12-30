@@ -45,6 +45,19 @@ vec4 sceneReflection(vec2 originUV, vec3 origin, vec3 normal, float rough, float
         vec3 hit = viewAt(uv, hitDepth);
         float thickness = min(0.65, 0.095 + abs(point.z) * 0.007 + (travel - previous) * 0.055);
         float mismatch = abs(hit.z - point.z);
+        if (category == LIQUID && quality >= 2 && mismatch > 0.025 && ray.z < -0.05) {
+            float planeTravel = clamp((hit.z - start.z) / ray.z, lower, upper);
+            vec3 candidate = start + ray * planeTravel;
+            vec2 targetUV = projectView(candidate);
+            float correctedDepth = textureLod(depthtex0, targetUV, 0.0).r;
+            float error = abs(eyeDepth(correctedDepth) + candidate.z);
+            if (correctedDepth < 1.0 && error < mismatch) {
+                hitDepth = correctedDepth;
+                uv = targetUV;
+                hit = viewAt(uv, hitDepth);
+                mismatch = error;
+            }
+        }
         if (hitDepth >= 1.0 || mismatch > thickness) break;
         if (length((uv - originUV) / pixelSize()) < 1.5 || dot(hit - origin, viewNormal) < 0.021) break;
         vec2 hitUV = pixelCenter(uv);

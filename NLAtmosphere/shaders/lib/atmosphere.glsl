@@ -42,23 +42,37 @@ float lightning() {
 }
 
 float daylight(float sunHeight) {
-    return smoothstep(-0.16, 0.18, sunHeight);
+    return smoothstep(-0.16, 0.34, sunHeight);
+}
+
+float goldenHour(float sunHeight) {
+    return smoothstep(-0.20, 0.04, sunHeight) * (1.0 - smoothstep(0.07, 0.48, sunHeight));
+}
+
+vec3 sunTint(float sunHeight) {
+    return mix(vec3(1.0, 0.345, 0.105), vec3(1.0, 0.89, 0.73), smoothstep(0.01, 0.58, sunHeight));
 }
 
 vec3 airColor(vec3 direction, vec3 sunDir) {
     float day = daylight(sunDir.y);
     float cloud = stormCover();
-    float horizon = 1.0 - smoothstep(-0.05, 0.65, direction.y);
-    float twilight = (1.0 - smoothstep(0.0, 0.29, abs(sunDir.y))) * (1.0 - cloud);
-    float facing = max(dot(direction, sunDir), 0.0);
-    vec3 fog = linearColor(fogColor);
-    vec3 zenith = mix(linearColor(vec3(0.029, 0.050, 0.105)), linearColor(vec3(0.21, 0.455, 0.78)), day);
-    zenith = mix(zenith, linearColor(skyColor), 0.39);
-    vec3 rim = mix(linearColor(vec3(0.077, 0.105, 0.165)), linearColor(vec3(0.79, 0.884, 0.936)), day);
-    rim = mix(rim, fog, 0.44);
+    float height = max(direction.y, 0.0);
+    float horizon = exp2(-height * 5.6);
+    float twilight = goldenHour(sunDir.y);
+    float facing = clamp(dot(direction, sunDir), 0.0, 1.0);
+    float forward = facing * facing;
+    vec3 zenith = mix(vec3(0.0021, 0.0042, 0.014), vec3(0.035, 0.205, 0.535), day);
+    zenith = mix(zenith, linearColor(skyColor), 0.115);
+    vec3 rim = mix(vec3(0.014, 0.027, 0.060), vec3(0.54, 0.755, 0.94), day);
+    rim = mix(rim, linearColor(fogColor), 0.18);
     vec3 air = mix(zenith, rim, horizon);
-    air += vec3(0.43, 0.145, 0.032) * twilight * horizon * (0.24 + facing * facing);
-    air += vec3(0.41, 0.335, 0.205) * pow(facing, 18.0) * day * (1.0 - cloud);
-    vec3 overcast = mix(air * vec3(0.46, 0.55, 0.68), fog, 0.43);
-    return mix(air, overcast, cloud) + lightning() * vec3(0.078, 0.101, 0.14);
+    air += vec3(0.025, 0.112, 0.162) * (4.0 * horizon * (1.0 - horizon) * day);
+    vec3 dusk = mix(vec3(0.083, 0.105, 0.265), vec3(0.86, 0.29, 0.116), horizon);
+    dusk += vec3(1.12, 0.44, 0.074) * forward * exp2(-height * 3.3);
+    air = mix(air, dusk, twilight * (0.39 + 0.61 * forward) * exp2(-height * 1.24));
+    float aureole = 1.0 / (1.0 + 37.0 * (1.0 - facing));
+    air += sunTint(sunDir.y) * (0.55 + 1.50 * twilight) * aureole * aureole * smoothstep(-0.10, 0.10, sunDir.y);
+    vec3 overcast = mix(vec3(0.008, 0.015, 0.031), vec3(0.133, 0.209, 0.285), day);
+    overcast *= 0.78 + 1.22 * horizon + 0.40 * forward;
+    return mix(air, overcast, cloud) + lightning() * vec3(0.125, 0.166, 0.23);
 }

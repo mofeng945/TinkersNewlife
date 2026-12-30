@@ -31,7 +31,7 @@ float ambientContact(vec2 uv, vec3 origin, vec3 normal) {
         contact += max(0.0, dot(delta, normal) / separation - 0.11) * (1.0 - smoothstep(0.16, 0.95, separation));
         axis = mat2(-0.7374, 0.6755, -0.6755, -0.7374) * axis;
     }
-    return min(0.32, contact * (0.82 / float(taps))) * (1.0 - smoothstep(30.0, 48.0, -origin.z));
+    return min(0.39, contact * (1.08 / float(taps))) * (1.0 - smoothstep(30.0, 48.0, -origin.z));
 #else
     return 0.0;
 #endif
@@ -57,7 +57,8 @@ float airShaft(vec3 origin, float outside) {
         vec3 samplePos = mix(first, last, (float(index) + 0.51) / float(taps));
         if (frameMargin(samplePos.xy) > 0.0 && samplePos.z > 0.0 && samplePos.z < 1.0) samples += textureLod(shadowtex0, samplePos, 0.0);
     }
-    float strength = (samples / float(taps)) * outside * smoothstep(0.24, 0.95, alignment);
+    float cone = smoothstep(0.35, 0.99, alignment);
+    float strength = (samples / float(taps)) * outside * cone * cone;
     return strength * smoothstep(1.0, 24.0, segment) * (1.0 - 0.72 * stormCover());
 #else
     return 0.0;
@@ -67,7 +68,7 @@ float airShaft(vec3 origin, float outside) {
 vec3 brightTap(vec2 uv) {
     vec3 color = textureLod(colortex0, uv, 0.0).rgb;
     float peak = max(color.r, max(color.g, color.b));
-    return color * smoothstep(0.64, 1.36, peak);
+    return color * smoothstep(0.86, 1.70, peak);
 }
 
 vec3 bloomSeed(vec2 uv) {
@@ -132,7 +133,7 @@ void main() {
         if (category != LIQUID && category != CLEAR_SOLID) obscurance = ambientContact(uv, origin, inView(normal));
         reflection = sceneReflection(uv, origin, normal, geometry.b, surface.g, category);
     }
-    float shaft = airShaft(origin, depth >= 1.0 ? 1.0 : surface.r);
+    float shaft = airShaft(origin, depth >= 1.0 ? 1.0 : smoothstep(0.67, 0.99, surface.r));
     gl_FragData[0] = reflection;
     gl_FragData[1] = vec4(obscurance, shaft, localHeat(uv, -origin.z, category), edgeDepth(-origin.z));
 #if BLOOM > 0 || CAUSTICS > 0

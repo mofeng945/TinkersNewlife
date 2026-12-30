@@ -20,6 +20,9 @@ vec3 skyDirection() {
 }
 
 void main() {
+#if defined(NL_OVERWORLD)
+    if (renderStage == MC_RENDER_STAGE_SUNSET || renderStage == MC_RENDER_STAGE_STARS) discard;
+#endif
     vec4 result = vec4(linearColor(vertexTint.rgb), vertexTint.a);
 #if defined(NL_END_TEXTURE)
     vec4 layer = texture(gtexture, baseUV);
@@ -42,7 +45,8 @@ void main() {
 #if defined(NL_OVERWORLD)
         air = overworldSky(air, direction, sunDir);
 #endif
-        result.rgb = mix(air, result.rgb, nlSubmersion);
+        float immersion = nlSubmersion * (1.0 - 0.67 * smoothstep(0.12, 0.87, direction.y));
+        result.rgb = mix(air, result.rgb, immersion);
     }
 #endif
     gl_FragData[0] = result;
