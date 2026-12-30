@@ -1,0 +1,18 @@
+#define MATERIAL_REFLECTION
+#define ARMOR_REFLECTION
+#define WALL_REFLECTION
+#define REFLECTION_QUALITY 2 // [0 1 2 3]
+#define RAIN_FOG
+#define PUDDLES
+#define RAIN_RIPPLES
+#define SHADOWS
+#define ENTITY_SHADOWS 1 // [0 1]
+#define SHADOW_QUALITY 2 // [1 2 3]
+#define SHADOW_DISTANCE 56.0 // [32.0 40.0 48.0 56.0 64.0 80.0 96.0]
+#define CLOUDS 2 // [0 1 2]
+#define EXPOSURE 1.00 // [0.80 0.85 0.90 0.95 1.00 1.05 1.10 1.15 1.20]
+#define GAMMA 1.00 // [0.85 0.90 0.95 1.00 1.05 1.10 1.15]
+#define CONTRAST 1.00 // [0.85 0.90 0.95 1.00 1.05 1.10 1.15]
+#define SATURATION 1.00 // [0.80 0.85 0.90 0.95 1.00 1.05 1.10 1.15 1.20]
+#define NIGHT_BRIGHTNESS 1.10 // [0.90 1.00 1.10 1.20 1.30 1.40]
+#define MODDED_SKY 0 // [0 1]
