@@ -42,6 +42,27 @@ vec2 rainRings(vec2 plane, float clock) {
     return offset / max(radius, 0.015) * (sin(132.0 * wave) * envelope);
 }
 
+vec3 waveNormal(vec3 normal, vec3 world, float distanceToEye, float exposed) {
+#if WATER_QUALITY > 0
+    if (abs(normal.y) < 0.6) return normal;
+    vec2 plane = world.xz;
+    float clock = frameTimeCounter;
+    vec2 waves = vec2(sin(dot(plane, vec2(1.7, 1.23)) + clock * 1.48), cos(dot(plane, vec2(-1.13, 2.37)) - clock * 1.19));
+#if WATER_QUALITY >= 2
+    waves += 0.53 * vec2(cos(plane.y * 5.7 + clock * 2.21 + waves.x), sin(plane.x * 4.3 - clock * 1.92 + waves.y));
+#endif
+#if WATER_QUALITY == 3
+    waves += (vec2(field(plane * 3.25 + clock * 0.24), field(plane.yx * 3.7 - clock * 0.32)) - 0.5) * 0.72;
+#endif
+    normal.xz += waves * (0.046 * (1.0 - smoothstep(20.0, 105.0, distanceToEye)));
+#ifdef RAIN_RIPPLES
+    float impact = rainArea() * rainStrength * exposed * (1.0 - smoothstep(7.0, 23.0, distanceToEye));
+    if (impact > 0.01) normal.xz += rainRings(plane * 1.19, clock * 1.26) * impact * 0.135;
+#endif
+#endif
+    return normalize(normal);
+}
+
 vec3 waterFilmNormal(vec3 normal, vec3 world, float wet, float pool, float distanceToEye, out float runoff) {
     runoff = 0.0;
     vec3 tilted = normal;

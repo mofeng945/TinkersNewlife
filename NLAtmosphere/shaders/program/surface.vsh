@@ -1,3 +1,6 @@
+#include "/lib/settings.glsl"
+#include "/lib/jitter.glsl"
+
 uniform mat4 gbufferModelViewInverse;
 out vec4 vertexTint;
 out vec2 baseUV;
@@ -13,6 +16,9 @@ flat out int blockKind;
 void main() {
     vec4 viewPos = gl_ModelViewMatrix * gl_Vertex;
     gl_Position = gl_ProjectionMatrix * viewPos;
+#if ANTIALIASING == 2 && !defined(NL_HAND)
+    gl_Position.xy += 2.0 * sampleShift(frameCounter) * gl_Position.w;
+#endif
     relativePos = (gbufferModelViewInverse * viewPos).xyz;
     worldNormal = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
     vertexTint = gl_Color;

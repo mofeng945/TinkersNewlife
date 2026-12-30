@@ -1,0 +1,5 @@
+#version 330 compatibility
+#define NL_NETHER 1
+#define NL_TEXTURED 1
+#define NL_LIT 1
+#include "/program/simple.fsh"

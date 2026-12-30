@@ -21,7 +21,7 @@ void main() {
 #endif
 #if defined(NL_LIT)
     result.rgb *= lightAt(lightmap, lightUV);
-    gl_FragData[1] = vec4(0.0, 0.0, 0.0, result.a);
+    gl_FragData[1] = vec4(0.0, 0.0, 0.0, step(0.16, result.a));
 #endif
     gl_FragData[0] = result;
 }

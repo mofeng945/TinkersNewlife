@@ -1,6 +1,10 @@
 #include "/lib/settings.glsl"
 
+#if ANTIALIASING == 2
+uniform sampler2D colortex6;
+#else
 uniform sampler2D colortex0;
+#endif
 uniform vec3 sunPosition;
 uniform mat4 gbufferModelViewInverse;
 uniform ivec2 eyeBrightnessSmooth;
@@ -13,8 +17,41 @@ vec3 displayColor(vec3 linearRGB) {
     return mix(low, high, greaterThan(linearRGB, vec3(0.0031308)));
 }
 
+float edgeLuma(vec3 color) {
+    return sqrt(max(0.0, dot(color, vec3(0.2126, 0.7152, 0.0722))));
+}
+
+vec3 antiAlias() {
+#if ANTIALIASING == 2
+    return textureLod(colortex6, screenUV, 0.0).rgb;
+#else
+    vec3 center = textureLod(colortex0, screenUV, 0.0).rgb;
+#if ANTIALIASING == 1
+    vec2 pixel = 1.0 / vec2(textureSize(colortex0, 0));
+    vec2 other = vec2(-pixel.x, pixel.y);
+    float ne = edgeLuma(textureLod(colortex0, screenUV + pixel, 0.0).rgb);
+    float nw = edgeLuma(textureLod(colortex0, screenUV + other, 0.0).rgb);
+    float sw = edgeLuma(textureLod(colortex0, screenUV - pixel, 0.0).rgb);
+    float se = edgeLuma(textureLod(colortex0, screenUV - other, 0.0).rgb);
+    float middle = edgeLuma(center);
+    float low = min(middle, min(min(ne, nw), min(se, sw)));
+    float high = max(middle, max(max(ne, nw), max(se, sw)));
+    if (high - low < max(0.031, high * 0.13)) return center;
+    vec2 tangent = vec2(sw + se - nw - ne, ne + se - nw - sw);
+    float bias = max(0.008, 0.03 * (ne + nw + sw + se));
+    tangent = pixel * clamp(tangent / (min(abs(tangent.x), abs(tangent.y)) + bias), -5.0, 5.0);
+    vec3 inner = 0.5 * (textureLod(colortex0, screenUV - tangent / 6.0, 0.0).rgb + textureLod(colortex0, screenUV + tangent / 6.0, 0.0).rgb);
+    vec3 outer = 0.5 * inner + 0.25 * (textureLod(colortex0, screenUV - tangent * 0.5, 0.0).rgb + textureLod(colortex0, screenUV + tangent * 0.5, 0.0).rgb);
+    float test = edgeLuma(outer);
+    return mix(center, test < low || test > high ? inner : outer, 0.82);
+#else
+    return center;
+#endif
+#endif
+}
+
 void main() {
-    vec3 scene = max(texture(colortex0, screenUV).rgb, vec3(0.0)) * EXPOSURE;
+    vec3 scene = max(antiAlias(), vec3(0.0)) * EXPOSURE;
     float luminance = dot(scene, vec3(0.2126, 0.7152, 0.0722));
     float dimArea = 1.0 - smoothstep(32.0, 228.0, float(max(eyeBrightnessSmooth.x, eyeBrightnessSmooth.y)));
     float lift = 0.10 + 0.14 * dimArea + 0.17 * clamp(nlBrightness, 0.0, 1.0);

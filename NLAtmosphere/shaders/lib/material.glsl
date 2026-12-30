@@ -11,6 +11,7 @@ const int GLOW = 110;
 const int CRYSTAL = 111;
 const int MACHINE = 112;
 const int SAND = 113;
+const int LAVA = 114;
 const int LEATHER = 202;
 const int SHELL = 204;
 
@@ -27,7 +28,7 @@ int identifyMaterial(int materialId, vec4 texel) {
     if (materialId == 203) return CLOTH;
     if (materialId == 211 || materialId == MACHINE) return woodenGrip(texel.rgb) ? WOOD : METAL;
     if (materialId == 212) return WOOD;
-    if (materialId >= METAL && materialId <= SAND) return materialId;
+    if (materialId >= METAL && materialId <= LAVA) return materialId;
     if (materialId == LEATHER || materialId == SHELL) return materialId;
 #if defined(NL_TERRAIN)
     if (texel.a < 0.80) return GLASS;
@@ -67,18 +68,28 @@ Response materialResponse(int kind) {
 #endif
 }
 
-vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, vec3 toEye,
-                    vec3 toLight, vec3 toSun, float skylight, float direct, float wet, float pool) {
+float coatedRoughness(Response response, float wet, float pool) {
     float sheen = max(wet, pool);
     float rough = mix(response.roughness, min(response.roughness, 0.29), sheen);
-    rough = mix(rough, 0.075, pool);
+    return mix(rough, 0.075, pool);
+}
+
+vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, vec3 toEye,
+                    vec3 toLight, vec3 toSun, float skylight, float direct, float wet, float pool,
+                    float rough, out float reflectionMask) {
     vec3 reflected = reflect(-toEye, normal);
     float grazing = 1.0 - clamp(dot(normal, toEye), 0.0, 1.0);
     float fresnel = mix(response.baseReflectance, 1.0, grazing * grazing * grazing * grazing * grazing);
     float strength = min(0.94, response.strength + 0.28 * wet + 0.43 * pool);
     vec3 hue = albedo / max(0.11, peak(albedo));
     vec3 tint = mix(vec3(1.0), hue, response.tint);
-#if REFLECTION_QUALITY >= 2 && (defined(NL_OVERWORLD) || MODDED_SKY == 1)
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    vec3 environment = mix(vec3(0.39, 0.078, 0.017), vec3(0.072, 0.020, 0.025), smoothstep(-0.4, 0.85, reflected.y));
+    skylight = 0.94;
+#elif defined(NL_END) && defined(END_SKY)
+    vec3 environment = mix(vec3(0.038, 0.018, 0.082), vec3(0.085, 0.07, 0.155), abs(reflected.y));
+    skylight = 0.82;
+#elif REFLECTION_QUALITY >= 2 && (defined(NL_OVERWORLD) || MODDED_SKY == 1)
     vec3 environment = airColor(reflected, toSun);
 #else
     vec3 environment = mix(linearColor(fogColor), linearColor(skyColor), smoothstep(-0.12, 0.78, reflected.y));
@@ -90,6 +101,7 @@ vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, v
     float highlight = pow(max(0.0, dot(reflected, toLight)), 5.0 + 146.0 * gloss * gloss);
     float coating = (0.085 * wet + 0.15 * pool) * skyShare;
     float skyWeight = (fresnel + coating) * strength * (0.19 + 0.58 * gloss);
+    reflectionMask = clamp((fresnel + 0.18 * wet + 0.22 * pool + 0.04) * strength * gloss, 0.0, 0.76);
     vec3 surface = mix(diffuse, environment * tint, min(0.66, skyWeight));
     vec3 lamp = mix(vec3(0.095, 0.154, 0.31), vec3(1.0, 0.83, 0.57), daylight(toSun.y));
     return surface + lamp * tint * (direct * highlight * strength * (0.032 + 0.68 * gloss));
