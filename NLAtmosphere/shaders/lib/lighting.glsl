@@ -102,10 +102,13 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
     result += (vec3(0.018, 0.022, 0.03) + 0.135 * lightmapRGB) * (1.0 - sky);
 #endif
 #elif defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
-    direct = 0.27 * lit;
-    vec3 coals = mix(vec3(0.25, 0.073, 0.031), vec3(0.113, 0.098, 0.133), upward);
-    result = coals + lightmapRGB * 0.24 + lamp * vec3(0.94, 0.69, 0.52);
-    result *= 0.83 + 0.32 * lit + 0.08 * normal.z;
+    float warmth = level.x * level.x;
+    float underlight = clamp(0.52 - 0.48 * normal.y, 0.0, 1.0);
+    vec3 fill = mix(vec3(0.202, 0.113, 0.127), vec3(0.273, 0.218, 0.284), upward);
+    fill *= (0.94 + 0.09 * normal.z - 0.055 * normal.x) * mix(0.74, 1.0, visibility);
+    vec3 reflected = vec3(1.06, 0.295, 0.065) * (warmth * underlight * LAVA_INTENSITY);
+    result = fill + reflected + lamp * vec3(0.83, 0.71, 0.61);
+    direct = 0.34 * warmth * underlight;
 #elif defined(NL_END)
     float crown = smoothstep(-0.32, 0.92, incidence);
     float overhead = crown * mix(0.25, 1.0, visibility);

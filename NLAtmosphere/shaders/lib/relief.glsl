@@ -137,6 +137,9 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
     vec2 texDy = dFdy(baseUV) * texSize;
     float footprint = max(length(posDx), length(posDy));
     float nearFade = (1.0 - smoothstep(0.034, 0.080, footprint)) * (1.0 - smoothstep(361.0, 1024.0, dot(relativePos, relativePos)));
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    if (kind == LAVA) return;
+#endif
     if (authored || nearFade <= 0.0 || texel.a < 0.001) return;
     bool metal = metalSurface(kind);
     bool ice = iceSurface(kind);
@@ -147,6 +150,18 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
     float intensity = lawn ? 1.0 : reliefGain(kind);
     if (rugged && !lawn) intensity *= 1.22;
     vec3 slope = vec3(0.0);
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    if (blockKind == FORTRESS_BRICK) {
+#if SURFACE_DETAIL == 2
+        slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, 1.52 * intensity * nearFade, cavity, response.roughness);
+        normal = normalize(normal + slope);
+#else
+        float mortar = 1.0 - smoothstep(0.060, 0.116, reliefHeight(texel.rgb));
+        cavity *= 1.0 + (0.038 - 0.20 * mortar) * intensity * nearFade;
+#endif
+        return;
+    }
+#endif
 #if SURFACE_DETAIL == 2
     slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, intensity * nearFade, cavity, response.roughness);
 #endif

@@ -30,6 +30,9 @@
 #define WATER_TINT 0.50 // [0.00 0.25 0.50 0.75 1.00]
 #define CAUSTICS 1 // [0 1 2]
 #define NETHER_ATMOSPHERE
+#define NETHER_DENSITY 1.00 // [0.50 0.75 1.00 1.25 1.50]
+#define LAVA_INTENSITY 1.00 // [0.65 0.80 1.00 1.15 1.30]
+#define LAVA_BOUNCE
 #define LAVA_HEAT_HAZE
 #define END_SKY
 #define END_BLACK_HOLE

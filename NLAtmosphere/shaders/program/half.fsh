@@ -138,34 +138,27 @@ vec3 brightTap(vec2 uv) {
 
 vec3 bloomSeed(vec2 uv) {
 #if BLOOM > 0
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    vec2 radius = pixelSize() * 1.3;
+    vec3 glow = brightTap(uv + radius) + brightTap(uv - radius);
+    radius.x = -radius.x;
+    glow += brightTap(uv + radius) + brightTap(uv - radius);
+    return sqrt(clamp(glow * (1.0 / 12.0), 0.0, 1.0));
+#else
     vec2 axis = pixelSize() * 1.25;
     vec3 glow = 3.0 * brightTap(uv) + brightTap(uv + axis) + brightTap(uv - axis);
     axis.y = -axis.y;
     glow += brightTap(uv + axis) + brightTap(uv - axis);
     return sqrt(clamp(glow / 21.0, 0.0, 1.0));
+#endif
 #else
     return vec3(0.0);
 #endif
 }
 
-float localHeat(vec2 uv, float depth, int category) {
-#if defined(NL_NETHER) && defined(LAVA_HEAT_HAZE)
-    if (depth > 26.0 || category == FIRST_PERSON || category == SKY_OR_FX || category == RADIANT || category == ACTOR || category == PLATE) return 0.0;
-    float nearFade = 1.0 - smoothstep(11.0, 26.0, depth);
-    if (category == MOLTEN) return nearFade;
-    vec2 offset = pixelSize() * vec2(4.0, -9.0);
-    float heat = 0.0;
-    for (int index = -1; index <= 1; ++index) {
-        vec2 target = uv + offset * vec2(float(index), index == 0 ? 1.6 : 0.66);
-        if (surfaceType(metadata(target)) != MOLTEN) continue;
-        float sourceDepth = eyeDepth(textureLod(depthtex0, target, 0.0).r);
-        heat = max(heat, 1.0 - smoothstep(0.3, 2.5, abs(sourceDepth - depth)));
-    }
-    return 0.74 * heat * nearFade;
-#else
-    return 0.0;
+#if defined(NL_NETHER) && (defined(LAVA_HEAT_HAZE) || (defined(NETHER_ATMOSPHERE) && defined(LAVA_BOUNCE)))
+#include "/lib/lava_field.glsl"
 #endif
-}
 
 float causticBands(vec3 position) {
 #if CAUSTICS > 0
@@ -195,7 +188,7 @@ void main() {
 #if defined(NL_OVERWORLD)
     float localEffect = 128.0 / 255.0;
 #else
-    float localEffect = localHeat(uv, -origin.z, category);
+    float localEffect = 0.0;
 #endif
     if (depth < 1.0 && category != SKY_OR_FX && category != FIRST_PERSON && category != RADIANT && category != MOLTEN) {
         vec3 geometry = textureLod(colortex2, uv, 0.0).rgb;
@@ -218,9 +211,14 @@ void main() {
 #if defined(NL_OVERWORLD)
     obscurance *= 0.55 + 0.30 * smoothstep(0.16, 0.95, surface.r);
 #endif
-    float shaft = airShaft(uv, origin, depth, surface.r, category);
+    float scatter = airShaft(uv, origin, depth, surface.r, category);
+#if defined(NL_NETHER) && (defined(LAVA_HEAT_HAZE) || (defined(NETHER_ATMOSPHERE) && defined(LAVA_BOUNCE)))
+    if (depth < 1.0 && isEyeInWater == 0 && (category == MOLTEN || category == GROUND || category == ALLOY)) {
+        lavaField(uv, origin, surface.r, category, scatter, localEffect);
+    }
+#endif
     gl_FragData[0] = reflection;
-    gl_FragData[1] = vec4(obscurance, shaft, localEffect, edgeDepth(-origin.z));
+    gl_FragData[1] = vec4(obscurance, scatter, localEffect, edgeDepth(-origin.z));
 #if BLOOM > 0 || CAUSTICS > 0
     gl_FragData[2] = vec4(bloomSeed(screenUV), causticBands(origin));
 #endif

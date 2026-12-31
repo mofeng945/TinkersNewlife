@@ -22,6 +22,7 @@ const int FIXTURE = 121;
 const int GRASS_BLADES = 122;
 const int TURF = 123;
 const int END_MASONRY = 124;
+const int FORTRESS_BRICK = 125;
 const int LEATHER = 202;
 const int SHELL = 204;
 
@@ -45,7 +46,7 @@ int identifyMaterial(int materialId, vec4 texel) {
 #if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
     if (materialId == GRASS_BLADES) return FOLIAGE;
     if (materialId == TURF) return SOIL;
-    if (materialId == END_MASONRY) return STONE;
+    if (materialId == END_MASONRY || materialId == FORTRESS_BRICK) return STONE;
 #else
     if (materialId == 201 || materialId == 213) return METAL;
     if (materialId == 203) return CLOTH;
@@ -129,8 +130,8 @@ vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, v
     vec3 tint = mix(vec3(1.0), hue, response.tint * (1.0 - 0.55 * pool));
     tint = mix(tint, vec3(1.0), grazing * grazing * (0.23 + 0.44 * wet));
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
-    vec3 environment = mix(vec3(0.39, 0.078, 0.017), vec3(0.072, 0.020, 0.025), smoothstep(-0.4, 0.85, reflected.y));
-    skylight = 0.94;
+    vec3 environment = netherReflection(reflected.y, skylight);
+    skylight = 0.88;
 #elif defined(NL_END) && defined(END_SKY)
     vec3 environment = mix(vec3(0.038, 0.018, 0.082), vec3(0.085, 0.07, 0.155), abs(reflected.y));
     skylight = 0.82;
@@ -139,7 +140,11 @@ vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, v
 #else
     vec3 environment = mix(linearColor(fogColor), linearColor(skyColor), smoothstep(-0.12, 0.78, reflected.y));
 #endif
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    float skyShare = 0.86;
+#else
     float skyShare = smoothstep(-0.18 - rough * 0.35, 0.09 + rough * 0.35, reflected.y);
+#endif
     vec3 ambient = diffuse * 0.57 + vec3(0.004, 0.005, 0.008) * skylight;
 #if defined(NL_OVERWORLD)
     float rim = exp2(-abs(reflected.y) * 10.0);
@@ -158,6 +163,8 @@ vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, v
     vec3 surface = mix(diffuse * (1.0 - 0.24 * conductor), environment * tint, min(0.78, skyWeight));
 #if defined(NL_END)
     vec3 lamp = vec3(0.66, 0.69, 0.91);
+#elif defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    vec3 lamp = vec3(1.0, 0.38, 0.085);
 #else
     vec3 lamp = mix(vec3(0.24, 0.44, 0.85), sunTint(toSun.y), daylight(toSun.y));
 #endif

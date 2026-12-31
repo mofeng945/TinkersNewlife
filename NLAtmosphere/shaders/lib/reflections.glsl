@@ -21,7 +21,7 @@ vec4 glassEnvironment(vec3 origin, vec3 normal, float sky) {
     vec3 environment = mix(vec3(0.054, 0.031, 0.101), vec3(0.156, 0.126, 0.26), abs(reflected.y));
     access = 0.78;
 #elif defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
-    vec3 environment = mix(vec3(0.35, 0.087, 0.025), vec3(0.061, 0.018, 0.030), smoothstep(-0.54, 0.61, reflected.y));
+    vec3 environment = netherReflection(reflected.y, sky);
     access = 0.88;
 #else
     vec3 environment = mix(linearColor(fogColor), linearColor(skyColor), smoothstep(-0.18, 0.71, reflected.y));

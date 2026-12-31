@@ -31,6 +31,9 @@ uniform sampler2D colortex4;
 uniform sampler2D colortex5;
 uniform float fogStart;
 uniform float fogEnd;
+#if defined(NL_NETHER) && defined(LAVA_HEAT_HAZE)
+uniform sampler2D noisetex;
+#endif
 
 vec3 localEffects(vec4 sampleData) {
 #if defined(NL_OVERWORLD)
@@ -131,15 +134,15 @@ vec3 heatShimmer(vec3 scene, float heat, float depth, int category) {
 #if defined(NL_NETHER)
 #ifdef LAVA_HEAT_HAZE
     if (heat > 0.012 && depth < 26.0 && (category == GROUND || category == MOLTEN || category == ALLOY) && isEyeInWater == 0) {
-        vec2 flow = screenUV * vec2(93.0, 48.0) - vec2(0.0, frameTimeCounter * 1.9);
-        vec2 noise = vec2(field(flow), field(flow * 0.68 + 8.4)) - 0.5;
-        vec2 offset = noise * vec2(4.3, 2.7) * heat * pixelSize();
+        vec2 flow = screenUV * vec2(64.0, 29.0) / vec2(textureSize(noisetex, 0));
+        flow.y -= frameTimeCounter * (25.0 / 3600.0);
+        vec2 noise = textureLod(noisetex, flow, 0.0).rg - 0.5;
+        vec2 offset = noise * vec2(3.0, 1.65) * heat * pixelSize();
         vec2 shifted = screenUV + offset;
         float otherDepth = eyeDepth(textureLod(depthtex0, shifted, 0.0).r);
         if (frameMargin(shifted) > 0.0 && abs(otherDepth - depth) < 0.2 + depth * 0.035 && surfaceType(metadata(shifted)) == category) {
             scene = mix(scene, textureLod(colortex0, shifted, 0.0).rgb, heat);
         }
-        scene += vec3(0.048, 0.012, 0.001) * heat;
     }
 #endif
 #endif
@@ -148,10 +151,12 @@ vec3 heatShimmer(vec3 scene, float heat, float depth, int category) {
 
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
 vec3 netherMist(vec3 relativePos, out float low) {
-    low = 1.0 - smoothstep(26.0, 79.0, relativePos.y * 0.57 + cameraPosition.y);
-    vec3 amber = mix(vec3(0.062, 0.023, 0.044), vec3(0.257, 0.066, 0.015), low);
-    amber += vec3(0.073, 0.016, 0.003) * exp2(-abs(relativePos.y + cameraPosition.y - 31.0) * 0.095);
-    return mix(linearColor(fogColor), amber, 0.63);
+    float altitude = cameraPosition.y + 0.62 * relativePos.y;
+    low = 1.0 - smoothstep(29.0, 65.0, altitude);
+    float bank = 1.0 - smoothstep(0.0, 12.0, abs(cameraPosition.y + relativePos.y - 32.0));
+    vec3 haze = mix(vec3(0.070, 0.031, 0.061), vec3(0.225, 0.054, 0.024), low);
+    haze += vec3(0.109, 0.040, 0.006) * bank;
+    return mix(linearColor(fogColor), haze, 0.68);
 }
 #endif
 
@@ -187,8 +192,10 @@ vec3 airPerspective(vec3 scene, vec3 relativePos, float skylight, int category, 
 #ifdef NETHER_ATMOSPHERE
     float low;
     fog = netherMist(relativePos, low);
-    float density = 1.0 - exp2(-max(0.0, distanceToEye - 3.8) * (0.0105 + 0.0082 * low));
-    if (category == MOLTEN) density *= 0.54;
+    float path = max(0.0, distanceToEye - 6.0);
+    float density = 1.0 - exp2(-path * (0.009 + 0.005 * low) * NETHER_DENSITY);
+    density *= mix(0.26, 1.0, smoothstep(6.0, 54.0, path));
+    if (category == MOLTEN) density *= 0.62;
     scene = mix(scene, fog, density);
 #endif
 #elif defined(NL_END)
@@ -247,6 +254,9 @@ vec3 bloomAt(vec2 uv) {
 vec3 bloom() {
 #if BLOOM > 0
     vec2 radius = pixelSize() * clamp(0.00094 / pixelSize().y, 0.90, 1.35);
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    radius *= 1.32;
+#endif
     vec2 axis = radius * vec2(1.36, 0.56);
     vec2 perpendicular = radius * vec2(-0.56, 1.36);
     vec3 blur = bloomAt(screenUV + axis) + bloomAt(screenUV - axis);
@@ -283,7 +293,11 @@ void main() {
         }
     }
 #endif
+#if defined(NL_NETHER) && SSAO == 0 && !defined(LAVA_HEAT_HAZE) && !(defined(NETHER_ATMOSPHERE) && defined(LAVA_BOUNCE))
+    vec3 effects = vec3(0.0);
+#else
     vec3 effects = softenLight(-view.z);
+#endif
     if (depth < 1.0 && category != FIRST_PERSON && category != SKY_OR_FX) {
 #if defined(NL_OVERWORLD)
         if (category == MEADOW) {
@@ -295,6 +309,15 @@ void main() {
         }
 #endif
         scene = heatShimmer(scene, effects.b, -view.z, category);
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(LAVA_BOUNCE)
+        if (isEyeInWater == 0 && effects.g > 0.0) {
+            if (category == MOLTEN) scene *= 1.0 - 0.43 * effects.g;
+            if (category == GROUND || category == ALLOY) {
+                vec3 glow = min(scene * vec3(0.94, 0.55, 0.17) + vec3(0.024, 0.005, 0.0007), vec3(0.34, 0.094, 0.028));
+                scene += glow * (effects.g * LAVA_INTENSITY);
+            }
+        }
+#endif
         vec4 reflected = surface.g >= 0.022 ? reflectionAt(-view.z, category) : vec4(0.0);
         if (category == LIQUID) {
             vec3 normal = unpackNormal(textureLod(colortex2, screenUV, 0.0).rg);
@@ -318,7 +341,7 @@ void main() {
 #endif
     if (depth < 1.0 || isEyeInWater != 0) scene = airPerspective(scene, relativePos, surface.r, category, caustic);
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
-    else if (category == SKY_OR_FX && all(lessThan(abs(scene - fogColor), vec3(0.002)))) {
+    else if (category == SKY_OR_FX && (all(lessThan(abs(scene - fogColor), vec3(0.002))) || all(lessThan(abs(scene - linearColor(fogColor)), vec3(0.002))))) {
         float low;
         scene = netherMist(normalize(relativePos) * far, low);
     }

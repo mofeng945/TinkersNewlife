@@ -25,6 +25,9 @@ uniform int blockEntityId;
 uniform vec4 entityColor;
 #endif
 #include "/lib/relief.glsl"
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
+#include "/lib/molten.glsl"
+#endif
 #if defined(NL_TRANSLUCENT) && defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
 #include "/lib/glass.glsl"
 #endif
@@ -45,7 +48,7 @@ void shadeSurface() {
 #else
     int materialId = currentRenderedItemId;
     if (materialId == 65535) materialId = 0;
-    if (materialId <= 0 && blockEntityId >= METAL && blockEntityId <= END_MASONRY) materialId = blockEntityId;
+    if (materialId <= 0 && blockEntityId >= METAL && blockEntityId <= FORTRESS_BRICK) materialId = blockEntityId;
 #endif
     base.rgb = mix(base.rgb, linearColor(entityColor.rgb), entityColor.a);
 #endif
@@ -112,7 +115,11 @@ void shadeSurface() {
 #if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
         if (emissive && !authored) energy *= mix(1.0, cavity, 0.44);
 #endif
-        gl_FragData[0] = vec4(base.rgb * energy, base.a);
+        vec3 emission = base.rgb * energy;
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
+        if (kind == LAVA && !authored) emission = moltenSurface(base.rgb, texel.rgb, geometric);
+#endif
+        gl_FragData[0] = vec4(emission, base.a);
         gl_FragData[1] = surfaceData(0.0, 0.0, kind == LAVA ? MOLTEN : RADIANT);
         gl_FragData[2] = vec4(0.5, 0.5, 1.0, 1.0);
         return;
@@ -123,12 +130,18 @@ void shadeSurface() {
 #if defined(NL_END)
     vec3 toLight = vec3(0.0, 1.0, 0.0);
     vec3 toSun = toLight;
+#elif defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    vec3 toLight = vec3(0.0, -1.0, 0.0);
+    vec3 toSun = toLight;
 #else
     vec3 toLight = worldDirection(shadowLightPosition);
     vec3 toSun = worldDirection(sunPosition);
 #endif
     float exposed = smoothstep(0.957, 0.997, lightLevel.y);
     float openAir = smoothstep(0.38, 0.98, lightLevel.y);
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    openAir = lightLevel.x;
+#endif
     float ripple = 0.0;
     if (kind == WATER) {
         normal = waveNormal(normal, world, distanceToEye, exposed, ripple);
@@ -138,6 +151,14 @@ void shadeSurface() {
     float sunlit = 1.0;
     bool blades = materialId == GRASS_BLADES && !authored;
 #if !defined(NL_HAND)
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    if (geometric.y > 0.05) {
+        vec3 shadowAxis = transpose(mat3(shadowModelView))[2];
+        float incidence = max(0.0, dot(geometric, shadowAxis));
+        float shadow = visibility(relativePos, geometric, incidence, distanceToEye);
+        sunlit = mix(1.0, shadow, smoothstep(0.02, 0.32, incidence));
+    }
+#else
     vec3 receiver = kind == FOLIAGE && dot(geometric, toLight) < 0.0 ? -geometric : geometric;
 #if defined(NL_TERRAIN) && defined(NL_OVERWORLD)
     if (blades) receiver = vec3(0.0, 1.0, 0.0);
@@ -150,6 +171,7 @@ void shadeSurface() {
     sunlit = mix(1.0, sunlit, smoothstep(0.025, 0.33, receiver.y));
 #endif
 #endif
+#endif
     vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind, blades, lampWeight, direct);
 #if defined(NL_TERRAIN)
     float occlusion = 1.0 - clamp(vertexTint.a, 0.0, 1.0);
@@ -160,6 +182,12 @@ void shadeSurface() {
     irradiance *= 1.0 - 0.90 * occlusion;
 #endif
     vec3 diffuse = base.rgb * irradiance * cavity;
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
+    if (materialId == FORTRESS_BRICK && !authored) {
+        float dark = 1.0 - smoothstep(0.055, 0.22, peak(base.rgb));
+        diffuse *= 1.0 + vec3(0.53, 1.54, 1.06) * dark;
+    }
+#endif
     bool glazing = false;
 #if defined(NL_TRANSLUCENT) && defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
     glazing = kind == GLASS && !authored;
@@ -289,8 +317,12 @@ void shadeSurface() {
 #endif
     vec3 radiance = kind == FIXTURE ? mix(diffuse, base.rgb * 2.68, glow) : diffuse + base.rgb * glow * 1.5;
     gl_FragData[0] = vec4(radiance, base.a);
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    gl_FragData[1] = surfaceData(lightLevel.x, surfaceValue, category);
+#else
     gl_FragData[1] = surfaceData(lightLevel.y, surfaceValue, category);
-#if defined(NL_END)
+#endif
+#if defined(NL_END) || (defined(NL_NETHER) && defined(NETHER_ATMOSPHERE))
     if (strength == 0.0 && kind != WATER) normal = geometric;
 #endif
     gl_FragData[2] = vec4(packNormal(normal), rough, 1.0);
