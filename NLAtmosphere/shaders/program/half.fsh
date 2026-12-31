@@ -12,9 +12,14 @@ const int colortex5Format = RGBA8;
 #include "/lib/atmosphere.glsl"
 #include "/lib/screen.glsl"
 #include "/lib/shadow.glsl"
-#include "/lib/reflections.glsl"
-
+#if defined(NL_OVERWORLD) && defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY >= 2 && CLOUDS > 0
+#include "/lib/rain.glsl"
+#define NL_SKY_RESOLVE 1
+#include "/lib/firmament.glsl"
+#else
 uniform float frameTimeCounter;
+#endif
+#include "/lib/reflections.glsl"
 
 #if defined(NL_OVERWORLD)
 float meadowShift(vec2 uv, float distanceToEye, float warmth) {
@@ -195,7 +200,7 @@ void main() {
     if (depth < 1.0 && category != SKY_OR_FX && category != FIRST_PERSON && category != RADIANT && category != MOLTEN) {
         vec3 geometry = textureLod(colortex2, uv, 0.0).rgb;
         vec3 normal = unpackNormal(geometry.rg);
-        if (category != LIQUID && category != CLEAR_SOLID) obscurance = ambientContact(uv, origin, inView(normal));
+        if (category != LIQUID && category != CLEAR_SOLID && category != GLAZING) obscurance = ambientContact(uv, origin, inView(normal));
 #if defined(NL_OVERWORLD)
         if (category == MEADOW) {
             localEffect += 4.0 * meadowShift(uv, -origin.z, surface.g);
@@ -204,6 +209,11 @@ void main() {
         }
 #endif
         reflection = sceneReflection(uv, origin, normal, geometry.b, surface.g, category);
+#if defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
+        if (category == GLAZING && reflection.a < 0.999) {
+            reflection += glassEnvironment(origin, normal, surface.r) * (1.0 - reflection.a);
+        }
+#endif
     }
 #if defined(NL_OVERWORLD)
     obscurance *= 0.55 + 0.30 * smoothstep(0.16, 0.95, surface.r);

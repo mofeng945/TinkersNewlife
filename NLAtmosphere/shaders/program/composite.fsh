@@ -99,10 +99,33 @@ vec3 mergeReflection(vec3 scene, vec4 reflected, float weight, int category) {
         tint = mix(tint, scene / max(0.022, max(scene.r, max(scene.g, scene.b))), 0.55);
     }
     float factor = min(0.78, weight * 1.24);
+    if (category == GLAZING) factor = weight;
     if (category == RAIN_FILM) factor *= 0.74;
     if (category == LIQUID) factor = min(0.87, weight * 1.49);
     return scene * (1.0 - factor * reflected.a) + reflected.rgb * tint * factor;
 }
+
+#if defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY >= 2
+vec3 refractGlass(vec3 scene, vec3 view, float tag) {
+    vec3 geometry = textureLod(colortex2, screenUV, 0.0).rgb;
+    float depth = -view.z;
+    if (geometry.b > 0.14 || depth < 0.16 || depth > 28.0 || isEyeInWater != 0) return scene;
+    vec3 normal = inView(unpackNormal(geometry.rg));
+    vec3 bent = refract(normalize(view), normal, 0.665);
+    vec2 shift = projectView(view + 0.115 * bent) - screenUV;
+    float pixels = length(shift / pixelSize());
+    shift *= min(1.0, 5.0 / max(pixels, 0.001));
+    vec2 target = screenUV + shift;
+    if (frameMargin(target) < 0.002 || abs(metadata(target).b - tag) > 0.001) return scene;
+    vec3 other = textureLod(colortex2, target, 0.0).rgb;
+    if (other.b > 0.14 || dot(normal, inView(unpackNormal(other.rg))) < 0.97) return scene;
+    float front = eyeDepth(textureLod(depthtex0, target, 0.0).r);
+    float back = eyeDepth(textureLod(depthtex1, target, 0.0).r);
+    float cover = smoothstep(0.02, 0.36, back - front) * (1.0 - smoothstep(0.05, 0.19, abs(depth - front)));
+    cover *= (1.0 - smoothstep(0.10, 0.14, max(geometry.b, other.b))) * (1.0 - smoothstep(15.0, 28.0, depth));
+    return mix(scene, textureLod(colortex0, target, 0.0).rgb, 0.86 * cover);
+}
+#endif
 
 vec3 heatShimmer(vec3 scene, float heat, float depth, int category) {
 #if defined(NL_NETHER)
@@ -277,7 +300,15 @@ void main() {
             vec3 normal = unpackNormal(textureLod(colortex2, screenUV, 0.0).rg);
             scene = refractWater(scene, normal, relativePos, -view.z, surface.r, reflected.a);
         }
-        if (category != LIQUID && category != RADIANT && category != MOLTEN) scene *= 1.0 - effects.r;
+#if defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
+        if (category == GLAZING) {
+#if REFLECTION_QUALITY >= 2
+            scene = refractGlass(scene, view, surface.b);
+#endif
+            scene *= glassTransmission(surface.b);
+        }
+#endif
+        if (category != LIQUID && category != RADIANT && category != MOLTEN && category != GLAZING) scene *= 1.0 - effects.r;
         scene = mergeReflection(scene, reflected, surface.g, category);
     }
     scene = lensEffects(scene, relativePos, -view.z, category);

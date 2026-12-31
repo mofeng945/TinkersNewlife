@@ -7,6 +7,7 @@ screen.LIGHTING=方向阴影
 screen.COLOR=画面调色
 screen.COMPATIBILITY=维度兼容
 option.REFLECTION_QUALITY=场景反射质量
+option.GLASS_REFLECTION=玻璃反光强度
 option.SURFACE_DETAIL=方块表面细节
 option.RELIEF_STRENGTH=粗糙表面浮雕强度
 value.SURFACE_DETAIL.0=关

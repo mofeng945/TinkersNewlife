@@ -7,6 +7,7 @@ screen.LIGHTING=Directional shadows
 screen.COLOR=Color grading
 screen.COMPATIBILITY=Dimension compatibility
 option.REFLECTION_QUALITY=Scene reflection quality
+option.GLASS_REFLECTION=Glass reflection strength
 option.SURFACE_DETAIL=Block surface detail
 option.RELIEF_STRENGTH=Rough surface relief strength
 value.SURFACE_DETAIL.0=Off

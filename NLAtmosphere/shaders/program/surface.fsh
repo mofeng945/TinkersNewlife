@@ -25,6 +25,9 @@ uniform int blockEntityId;
 uniform vec4 entityColor;
 #endif
 #include "/lib/relief.glsl"
+#if defined(NL_TRANSLUCENT) && defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
+#include "/lib/glass.glsl"
+#endif
 
 void shadeSurface() {
     vec4 texel = texture(gtexture, baseUV);
@@ -157,8 +160,12 @@ void shadeSurface() {
     irradiance *= 1.0 - 0.90 * occlusion;
 #endif
     vec3 diffuse = base.rgb * irradiance * cavity;
+    bool glazing = false;
+#if defined(NL_TRANSLUCENT) && defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
+    glazing = kind == GLASS && !authored;
+#endif
 #if defined(NL_TERRAIN) && defined(MATERIAL_REFLECTION)
-    if (!authored && (kind == GLASS || iceSurface(kind))) {
+    if (!authored && !glazing && (kind == GLASS || iceSurface(kind))) {
         float grazing = 1.0 - clamp(abs(dot(toEye, normal)), 0.0, 1.0);
         float rim = grazing * grazing;
         if (kind == GLASS) {
@@ -217,7 +224,12 @@ void shadeSurface() {
         diffuse *= 1.0 - rim * 0.145;
     }
 #endif
-    if (allowReflection && response.strength > 0.0) {
+#if defined(NL_TRANSLUCENT) && defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
+    if (glazing) {
+        shadeGlass(materialId, texel, irradiance, toEye, distanceToEye, wet, normal, diffuse, base.a, rough, strength);
+    }
+#endif
+    if (!glazing && allowReflection && response.strength > 0.0) {
         rough = coatedRoughness(response, wet, pool);
 #if defined(NL_OVERWORLD) && WATER_QUALITY > 0
         if (kind == WATER && isEyeInWater == 0) {
@@ -242,6 +254,7 @@ void shadeSurface() {
     int category = GROUND;
     if (wet > 0.045) category = RAIN_FILM;
     if (kind == GLASS || kind == CRYSTAL || iceSurface(kind)) category = CLEAR_SOLID;
+    if (glazing) category = materialId == GLASS ? glassTag(base.rgb) : GLAZING;
     if (metalSurface(kind) || response.baseReflectance > 0.45) category = ALLOY;
     if (pool > 0.04) category = BASIN;
     if (kind == WATER) category = LIQUID;

@@ -1,3 +1,35 @@
+#if defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
+vec4 glassEnvironment(vec3 origin, vec3 normal, float sky) {
+    vec3 reflected = reflect(worldDirection(origin), normal);
+    float access = smoothstep(0.25, 0.98, sky);
+#if defined(NL_OVERWORLD)
+    if (isEyeInWater != 0 || access < 0.001) return vec4(0.0);
+    vec3 sun = worldDirection(sunPosition);
+    float day = daylight(sun.y);
+    vec3 vault = airColor(reflected, sun);
+#if REFLECTION_QUALITY >= 2 && CLOUDS > 0
+    if (reflected.y > -0.12) vault = cloudDeck(vault, reflected, sun);
+#endif
+    vec3 ground = mix(vec3(0.006, 0.009, 0.016), vec3(0.094, 0.126, 0.104), day);
+    vec3 environment = mix(ground, vault, smoothstep(-0.12, 0.062, reflected.y));
+    vec3 light = worldDirection(shadowLightPosition);
+    float highlight = max(0.0, dot(reflected, light));
+    float visible = smoothstep(0.005, 0.15, light.y) * (1.0 - stormCover());
+    vec3 tint = mix(vec3(0.16, 0.24, 0.41), sunTint(sun.y), day);
+    environment += tint * (0.33 * pow(highlight, 76.0) + 2.1 * pow(highlight, 510.0)) * visible;
+#elif defined(NL_END) && defined(END_SKY)
+    vec3 environment = mix(vec3(0.054, 0.031, 0.101), vec3(0.156, 0.126, 0.26), abs(reflected.y));
+    access = 0.78;
+#elif defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    vec3 environment = mix(vec3(0.35, 0.087, 0.025), vec3(0.061, 0.018, 0.030), smoothstep(-0.54, 0.61, reflected.y));
+    access = 0.88;
+#else
+    vec3 environment = mix(linearColor(fogColor), linearColor(skyColor), smoothstep(-0.18, 0.71, reflected.y));
+#endif
+    return vec4(environment * access, access);
+}
+#endif
+
 vec3 filteredHit(vec2 uv, float hitZ, float travel, float rough, int quality) {
     vec3 center = textureLod(colortex0, uv, 0.0).rgb;
     float span = clamp(travel / max(hitZ, 0.25), 0.0, 1.5);

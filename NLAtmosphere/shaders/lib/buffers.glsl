@@ -11,10 +11,27 @@ const int FIRST_PERSON = 9;
 const int RAIN_FILM = 10;
 const int BASIN = 11;
 const int MEADOW = 12;
+const int GLAZING = 13;
+const int GLASS_FILTER = 64;
 
 int surfaceType(vec3 data) {
     int tag = int(data.b * 255.0 + 0.5);
-    return tag > MEADOW ? SKY_OR_FX : tag;
+    if (tag >= GLASS_FILTER && tag < GLASS_FILTER + 64) return GLAZING;
+    return tag > GLAZING ? SKY_OR_FX : tag;
+}
+
+int glassTag(vec3 color) {
+    float brightest = max(color.r, max(color.g, color.b));
+    if (brightest < 0.002 || min(color.r, min(color.g, color.b)) >= 0.84 * brightest) return GLAZING;
+    ivec3 channels = ivec3(color * (3.0 / brightest) + 0.5);
+    return GLASS_FILTER + channels.r + 4 * channels.g + 16 * channels.b;
+}
+
+vec3 glassTransmission(float encoded) {
+    int code = int(encoded * 255.0 + 0.5) - GLASS_FILTER;
+    if (code < 0) return vec3(1.0);
+    vec3 dye = vec3(code & 3, (code >> 2) & 3, (code >> 4) & 3) / 3.0;
+    return mix(vec3(1.0), dye, 0.50);
 }
 
 vec4 surfaceData(float exposed, float surfaceValue, int category) {
