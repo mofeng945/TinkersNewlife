@@ -11,19 +11,31 @@ out vec3 worldNormal;
 #if defined(NL_TERRAIN)
 in vec4 mc_Entity;
 flat out int blockKind;
-#if SURFACE_DETAIL == 2
+#if SURFACE_DETAIL == 2 || (defined(NL_WIND_PASS) && PLANT_WIND > 0)
 in vec2 mc_midTexCoord;
+#endif
+#if SURFACE_DETAIL == 2
 flat out vec4 tileBounds;
 #endif
+#endif
+#if defined(NL_WIND_PASS) && PLANT_WIND > 0
+#include "/lib/plant_wind.glsl"
 #endif
 
 void main() {
     vec4 viewPos = gl_ModelViewMatrix * gl_Vertex;
+    relativePos = (gbufferModelViewInverse * viewPos).xyz;
+#if defined(NL_WIND_PASS) && PLANT_WIND > 0
+    if (catchesWind(int(mc_Entity.x))) {
+        vec3 motion = plantOffset(relativePos, int(mc_Entity.x));
+        viewPos.xyz += transpose(mat3(gbufferModelViewInverse)) * motion;
+        relativePos += motion;
+    }
+#endif
     gl_Position = gl_ProjectionMatrix * viewPos;
 #if ANTIALIASING == 2 && !defined(NL_HAND)
     gl_Position.xy += 2.0 * sampleShift(frameCounter) * gl_Position.w;
 #endif
-    relativePos = (gbufferModelViewInverse * viewPos).xyz;
     worldNormal = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
     vertexTint = gl_Color;
     baseUV = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;

@@ -53,6 +53,10 @@ const int BRUSH_SOIL = 166;
 const int BRUSH_SOUL = 167;
 const int BRUSH_ROCK = 168;
 const int BRUSH_PURPUR = 169;
+const int FIRM_SAND = 170;
+const int FIRM_MUD = 171;
+const int DRY_FIELD = 172;
+const int WET_FIELD = 179;
 const int LEATHER = 202;
 const int SHELL = 204;
 
@@ -80,6 +84,12 @@ bool iceSurface(int kind) {
 
 #if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
 int substrate(int sourceId) {
+    if (sourceId < NETHER_GOLD) return sourceId;
+    if (sourceId == 182 || sourceId == 183) return GRASS_BLADES;
+    if (sourceId >= 180 && sourceId <= 186) return FOLIAGE;
+    if (sourceId >= DRY_FIELD && sourceId <= WET_FIELD) return SOIL;
+    if (sourceId == FIRM_SAND) return SAND;
+    if (sourceId == FIRM_MUD) return MUD;
     if (sourceId == NETHER_GOLD) return GILDED;
     if (sourceId < INFESTED_ROCK || sourceId > BRUSH_PURPUR) return sourceId;
     if (sourceId == INFESTED_WOOD) return WOOD;

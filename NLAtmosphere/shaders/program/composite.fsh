@@ -53,8 +53,7 @@ vec3 localEffects(vec4 sampleData) {
     return sampleData.rgb;
 }
 
-vec3 softenLight(float depth) {
-    vec4 center = textureLod(colortex4, screenUV, 0.0);
+vec3 softenLight(float depth, vec4 center) {
     float encoded = edgeDepth(depth);
     float agreement = 1.0 - smoothstep(0.009, 0.045, abs(center.a - encoded));
 #if SSAO > 0 || LIGHT_SHAFTS > 0
@@ -91,10 +90,9 @@ vec3 softenLight(float depth) {
     return localEffects(center) * agreement;
 }
 
-vec4 reflectionAt(float depth, int category) {
+vec4 reflectionAt(float depth, int category, float sourceDepth) {
     vec4 reflected = textureLod(colortex3, screenUV, 0.0);
     if (reflected.a < 0.002) return vec4(0.0);
-    float sourceDepth = textureLod(colortex4, screenUV, 0.0).a;
     float match = 1.0 - smoothstep(0.008, 0.041, abs(sourceDepth - edgeDepth(depth)));
 #if WATER_REFLECTION >= 2
     if (category == LIQUID && reflected.a < 0.995) {
@@ -355,15 +353,22 @@ void main() {
         }
     }
 #endif
-#if defined(NL_NETHER) && SSAO == 0 && !defined(LAVA_HEAT_HAZE) && !(defined(NETHER_ATMOSPHERE) && defined(LAVA_BOUNCE))
+    vec4 fieldSample = vec4(0.0);
+#if SSAO == 0 && !defined(NL_LAMP_FIELD) && !defined(NL_CLOUD_BANKS) && !(defined(NL_OVERWORLD) && defined(SHADOWS) && LIGHT_SHAFTS > 0) && !(defined(NL_NETHER) && (defined(LAVA_HEAT_HAZE) || (defined(NETHER_ATMOSPHERE) && defined(LAVA_BOUNCE))))
     vec3 effects = vec3(0.0);
+    if (depth < 1.0 && (surface.g >= 0.022 || category == MEADOW)) fieldSample = textureLod(colortex4, screenUV, 0.0);
+#ifdef NL_OVERWORLD
+    if (category == MEADOW) effects.b = softenLight(-view.z, fieldSample).b;
+#endif
 #elif defined(NL_NETHER)
     vec3 effects = vec3(0.0);
     if (depth < 1.0 && category != SKY_OR_FX && category != FIRST_PERSON && category != RADIANT && (category != MOLTEN || -view.z < 26.0)) {
-        effects = softenLight(-view.z);
+        fieldSample = textureLod(colortex4, screenUV, 0.0);
+        effects = softenLight(-view.z, fieldSample);
     }
 #else
-    vec3 effects = softenLight(-view.z);
+    fieldSample = textureLod(colortex4, screenUV, 0.0);
+    vec3 effects = softenLight(-view.z, fieldSample);
 #endif
     if (depth < 1.0 && category != FIRST_PERSON && category != SKY_OR_FX) {
 #ifdef NL_LAMP_FIELD
@@ -388,7 +393,7 @@ void main() {
             }
         }
 #endif
-        vec4 reflected = surface.g >= 0.022 ? reflectionAt(-view.z, category) : vec4(0.0);
+        vec4 reflected = surface.g >= 0.022 ? reflectionAt(-view.z, category, fieldSample.a) : vec4(0.0);
         if (category == LIQUID) {
             vec3 normal = unpackNormal(textureLod(colortex2, screenUV, 0.0).rg);
             scene = refractWater(scene, normal, relativePos, -view.z, surface.r, reflected.a);

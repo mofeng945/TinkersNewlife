@@ -89,7 +89,7 @@ vec3 waveNormal(vec3 normal, vec3 world, float distanceToEye, float exposed, out
     return normalize(normal);
 }
 
-vec3 waterFilmNormal(vec3 normal, vec3 world, float wet, float pool, float distanceToEye, out float runoff, out float ripple) {
+vec3 waterFilmNormal(vec3 normal, vec3 world, float wet, float pool, float distanceToEye, bool irrigated, float exposed, out float runoff, out float ripple) {
     runoff = 0.0;
     ripple = 0.0;
     vec3 tilted = normal;
@@ -109,11 +109,13 @@ vec3 waterFilmNormal(vec3 normal, vec3 world, float wet, float pool, float dista
     }
 #endif
     if (pool > 0.02 && distanceToEye < 38.0) {
-        vec2 contour = world.xz * 2.75;
-        vec2 slope = vec2(field(contour), field(contour.yx + 7.82)) - 0.5;
-        tilted = mix(tilted, vec3(0.0, 1.0, 0.0), 0.94 * pool);
-        tilted.xz += slope * pool * (0.024 + 0.018 * rainStrength) * (1.0 - smoothstep(13.0, 38.0, distanceToEye));
-        vec3 impact = rainImpact(world.xz, distanceToEye, pool);
+        if (!irrigated) {
+            vec2 contour = world.xz * 2.75;
+            vec2 slope = vec2(field(contour), field(contour.yx + 7.82)) - 0.5;
+            tilted = mix(tilted, vec3(0.0, 1.0, 0.0), 0.94 * pool);
+            tilted.xz += slope * pool * (0.024 + 0.018 * rainStrength) * (1.0 - smoothstep(13.0, 38.0, distanceToEye));
+        }
+        vec3 impact = rainImpact(world.xz, distanceToEye, pool * (irrigated ? rainArea() * exposed : 1.0));
         tilted.xz += impact.xy * 0.092;
         ripple = impact.z;
     }

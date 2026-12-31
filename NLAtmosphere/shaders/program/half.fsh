@@ -261,8 +261,11 @@ void main() {
 #else
     float localEffect = 0.0;
 #endif
-#if defined(NL_NETHER) && SSAO == 0
-    if (depth < 1.0 && (surface.g >= 0.022 || category == GLAZING) && category != FIRST_PERSON && category != RADIANT) {
+#if SSAO == 0 && !defined(NL_LAMP_FIELD) && !defined(NL_CLOUD_BANKS)
+#ifdef NL_OVERWORLD
+    if (depth < 1.0 && category == MEADOW) localEffect += 4.0 * meadowShift(uv, -origin.z, surface.g);
+#endif
+    if (depth < 1.0 && (surface.g >= 0.022 || category == GLAZING) && category != MEADOW && category != FIRST_PERSON && category != RADIANT && category != SKY_OR_FX && category != MOLTEN) {
 #else
     if (depth < 1.0 && category != SKY_OR_FX && category != FIRST_PERSON && category != RADIANT && category != MOLTEN) {
 #endif
@@ -284,7 +287,7 @@ void main() {
 #endif
         }
 #endif
-#if defined(NL_OVERWORLD)
+#if defined(NL_OVERWORLD) && (SSAO > 0 || defined(NL_LAMP_FIELD) || defined(NL_CLOUD_BANKS))
         if (category == MEADOW) {
             localEffect += 4.0 * meadowShift(uv, -origin.z, surface.g);
             obscurance *= 0.58;

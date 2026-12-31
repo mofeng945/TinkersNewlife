@@ -124,18 +124,20 @@ vec4 sceneReflection(vec2 originUV, vec3 origin, vec3 normal, float rough, float
         }
         float lower = previous;
         float upper = travel;
+        float hitDepth = sampled;
         for (int refine = 0; refine < 4; ++refine) {
             if (gap < 0.0 || (refine == 3 && quality == 1)) break;
             float middle = (lower + upper) * 0.5;
             vec3 testClip = clipStart + clipRay * middle;
-            float target = eyeDepth(textureLod(depthtex0, center + 0.5 * testClip.xy / testClip.z, 0.0).r);
-            if (-(start.z + ray.z * middle) > target) upper = middle;
-            else lower = middle;
+            vec2 midpoint = center + 0.5 * testClip.xy / testClip.z;
+            float target = textureLod(depthtex0, midpoint, 0.0).r;
+            if (-(start.z + ray.z * middle) > eyeDepth(target)) {
+                upper = middle;
+                hitDepth = target;
+                uv = midpoint;
+            } else lower = middle;
         }
         pointZ = start.z + ray.z * upper;
-        clip = clipStart + clipRay * upper;
-        uv = center + 0.5 * clip.xy / clip.z;
-        float hitDepth = textureLod(depthtex0, uv, 0.0).r;
         vec3 hit = viewAt(uv, hitDepth);
         float thickness = min(0.65, 0.095 + abs(pointZ) * 0.007 + (travel - previous) * 0.055);
         float mismatch = abs(hit.z - pointZ);

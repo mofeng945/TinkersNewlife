@@ -5,11 +5,14 @@
 #define GLASS_REFLECTION 1.00 // [0.50 0.75 1.00 1.25 1.50]
 #define SURFACE_DETAIL 2 // [0 1 2]
 #define DISCOVERY_MARKS
+#define FOOTPRINTS
+#define SWIM_WAKES
 #define RELIEF_STRENGTH 1.00 // [0.50 0.75 1.00 1.25 1.50]
 #define REFLECTION_BLUR 1.00 // [0.00 0.50 0.75 1.00 1.25 1.50 2.00]
 #define RAIN_FOG
 #define RAIN_STREAK_OPACITY 1.00 // [0.50 0.75 1.00 1.25 1.50]
 #define PUDDLES
+#define FURROW_WATER
 #define RAIN_RIPPLES
 #define PUDDLE_AMOUNT 1.00 // [0.50 0.75 1.00 1.25 1.50]
 #define RIPPLE_STRENGTH 1.00 // [0.50 0.75 1.00 1.25 1.50]
@@ -22,6 +25,7 @@
 #define CLOUDS 2 // [0 1 2]
 #define MOUNTAIN_CLOUDS 1 // [0 1 2]
 #define LANDSCAPE_LIGHT
+#define PLANT_WIND 1 // [0 1 2]
 #define AERIAL_PERSPECTIVE 2 // [0 1 2 3]
 #define SUN_GLOW 1.00 // [0.00 0.50 0.75 1.00 1.25 1.50]
 #define EXPOSURE 1.00 // [0.80 0.85 0.90 0.95 1.00 1.05 1.10 1.15 1.20]
