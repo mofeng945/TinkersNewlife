@@ -10,14 +10,15 @@ const int PLATE = 8;
 const int FIRST_PERSON = 9;
 const int RAIN_FILM = 10;
 const int BASIN = 11;
+const int MEADOW = 12;
 
 int surfaceType(vec3 data) {
     int tag = int(data.b * 255.0 + 0.5);
-    return tag > BASIN ? SKY_OR_FX : tag;
+    return tag > MEADOW ? SKY_OR_FX : tag;
 }
 
-vec4 surfaceData(float exposed, float reflectivity, int category) {
-    return vec4(exposed, reflectivity, float(category) / 255.0, 1.0);
+vec4 surfaceData(float exposed, float surfaceValue, int category) {
+    return vec4(exposed, surfaceValue, float(category) / 255.0, 1.0);
 }
 
 vec2 foldOctahedron(vec2 plane) {

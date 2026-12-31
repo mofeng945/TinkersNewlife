@@ -28,6 +28,13 @@ uniform sampler2D colortex5;
 uniform float fogStart;
 uniform float fogEnd;
 
+vec3 localEffects(vec4 sampleData) {
+#if defined(NL_OVERWORLD)
+    sampleData.b = (sampleData.b - 128.0 / 255.0) * 0.25;
+#endif
+    return sampleData.rgb;
+}
+
 vec3 softenLight(float depth) {
     vec4 center = textureLod(colortex4, screenUV, 0.0);
     float encoded = edgeDepth(depth);
@@ -42,13 +49,28 @@ vec3 softenLight(float depth) {
             ivec2 offset = ivec2(sampleIndex & 1, sampleIndex >> 1);
             vec4 tap = texelFetch(colortex4, clamp(first + offset, ivec2(0), size - 1), 0);
             float weight = 1.0 - smoothstep(0.008, 0.038, abs(tap.a - encoded));
-            sum += tap.rgb * weight;
+            sum += localEffects(tap) * weight;
             total += weight;
         }
-        return mix(sum / max(total, 0.01), center.rgb, agreement);
+        return mix(sum / max(total, 0.01), localEffects(center), agreement);
     }
 #endif
-    return center.rgb * agreement;
+#if defined(NL_OVERWORLD) && defined(SHADOWS) && LIGHT_SHAFTS > 0
+    if (center.g > 0.0) {
+        vec2 offset = pixelSize() * vec2(1.83, 0.93);
+        float sum = center.g;
+        float total = 1.0;
+        for (int index = 0; index < 4; ++index) {
+            vec4 tap = textureLod(colortex4, screenUV + offset, 0.0);
+            float weight = 1.0 - smoothstep(0.004, 0.023, abs(tap.a - encoded));
+            sum += tap.g * weight;
+            total += weight;
+            offset = vec2(-offset.y, offset.x);
+        }
+        center.g = sum / total;
+    }
+#endif
+    return localEffects(center) * agreement;
 }
 
 vec4 reflectionAt(float depth, int category) {
@@ -214,6 +236,15 @@ void main() {
     vec3 relativePos = (gbufferModelViewInverse * vec4(view, 1.0)).xyz;
     vec3 effects = softenLight(-view.z);
     if (depth < 1.0 && category != FIRST_PERSON && category != SKY_OR_FX) {
+#if defined(NL_OVERWORLD)
+        if (category == MEADOW) {
+            const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+            vec3 balanced = scene * (1.0 + vec3(2.40, -0.32, -0.85) * effects.b);
+            scene = balanced * (dot(scene, luma) / max(0.000001, dot(balanced, luma)));
+            category = GROUND;
+            surface.g = 0.0;
+        }
+#endif
         scene = heatShimmer(scene, effects.b, -view.z, category);
         vec4 reflected = surface.g >= 0.022 ? reflectionAt(-view.z, category) : vec4(0.0);
         if (category == LIQUID) {
@@ -235,13 +266,17 @@ void main() {
         scene = netherMist(normalize(relativePos) * far, low);
     }
 #endif
-#if defined(NL_OVERWORLD) && LIGHT_SHAFTS > 0
-    if (effects.g > 0.0 && category != FIRST_PERSON && category != RADIANT && (category != SKY_OR_FX || depth >= 1.0)) {
+#if defined(NL_OVERWORLD) && defined(SHADOWS) && LIGHT_SHAFTS > 0
+    if (effects.g > 0.0 && category != FIRST_PERSON && category != RADIANT && category != MOLTEN && (category != SKY_OR_FX || depth >= 1.0)) {
         float height = worldDirection(sunPosition).y;
-        float day = daylight(height);
-        vec3 shaft = mix(vec3(0.007, 0.013, 0.025), sunTint(height) * (0.088 + 0.098 * goldenHour(height)), day);
-        if (depth < 1.0) shaft = min(shaft, scene * 0.26 + 0.0015 * day);
-        scene += effects.g * mix(shaft, vec3(0.026, 0.097, 0.115), nlSubmersion);
+        float day = smoothstep(-0.07, 0.12, height);
+        vec3 sunlight = sunTint(height) * (0.185 + 0.24 * goldenHour(height));
+        vec3 shaft = mix(vec3(0.013, 0.022, 0.042), sunlight, day);
+        float shelter = 1.0 - smoothstep(68.0, 210.0, float(eyeBrightnessSmooth.y));
+        vec3 scatter = effects.g * shaft * (1.0 + shelter * 0.88 * day);
+        float limit = 0.008 + 0.048 * day + 0.32 * dot(scene, vec3(0.2126, 0.7152, 0.0722));
+        scatter *= limit / (limit + max(scatter.r, scatter.b));
+        scene += mix(scatter, effects.g * vec3(0.026, 0.097, 0.115), nlSubmersion);
     }
 #endif
     scene += bloom();

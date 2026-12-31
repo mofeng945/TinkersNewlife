@@ -107,16 +107,25 @@ void shadeSurface() {
     }
     float direct;
     float sunlit = 1.0;
+    bool blades = materialId == GRASS_BLADES && !authored;
 #if !defined(NL_HAND)
     vec3 receiver = kind == FOLIAGE && dot(geometric, toLight) < 0.0 ? -geometric : geometric;
+#if defined(NL_TERRAIN) && defined(NL_OVERWORLD)
+    if (blades) receiver = vec3(0.0, 1.0, 0.0);
+#endif
 #if !defined(NL_NETHER) && !defined(NL_END)
     if (openAir > 0.0)
 #endif
         sunlit = visibility(relativePos, receiver, max(dot(receiver, toLight), 0.0), distanceToEye);
 #endif
-    vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind == FOLIAGE, lampWeight, direct);
+    vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind, blades, lampWeight, direct);
 #if defined(NL_TERRAIN)
-    irradiance *= mix(0.10, 1.0, clamp(vertexTint.a, 0.0, 1.0));
+    float occlusion = 1.0 - clamp(vertexTint.a, 0.0, 1.0);
+#if defined(NL_OVERWORLD)
+    float skyFill = smoothstep(0.12, 0.87, lightLevel.y) * daylight(toSun.y);
+    occlusion *= 1.0 - (kind == FOLIAGE ? 0.42 : 0.23) * skyFill;
+#endif
+    irradiance *= 1.0 - 0.90 * occlusion;
 #endif
     vec3 diffuse = base.rgb * irradiance * cavity;
 #if defined(NL_TERRAIN) && defined(MATERIAL_REFLECTION)
@@ -228,9 +237,17 @@ void shadeSurface() {
 #endif
     if (glow > 0.85) category = RADIANT;
     if (rough > 0.56 || category == FIRST_PERSON || category == RADIANT) strength = 0.0;
+    float surfaceValue = strength;
+#if defined(NL_OVERWORLD) && defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)
+    bool turf = materialId == TURF && geometric.y > 0.95;
+    if ((turf || blades) && !authored && category == GROUND && strength == 0.0 && vertexTint.g > vertexTint.b + 0.045) {
+        category = MEADOW;
+        surfaceValue = clamp(0.5 + vertexTint.r - vertexTint.g, 0.0, 1.0);
+    }
+#endif
     vec3 radiance = kind == FIXTURE ? mix(diffuse, base.rgb * 2.68, glow) : diffuse + base.rgb * glow * 1.5;
     gl_FragData[0] = vec4(radiance, base.a);
-    gl_FragData[1] = surfaceData(lightLevel.y, strength, category);
+    gl_FragData[1] = surfaceData(lightLevel.y, surfaceValue, category);
     gl_FragData[2] = vec4(packNormal(normal), rough, 1.0);
 }
 

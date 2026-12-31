@@ -41,6 +41,9 @@ float visibility(vec3 relativePos, vec3 normal, float incidence, float distanceT
     float lit = textureLod(shadowtex0, coord, 0.0);
 #else
     float radius = mix(1.03, 1.72, smoothstep(1.0, 32.0, distanceToEye));
+#if defined(NL_OVERWORLD)
+    radius *= 1.0 + 0.16 * smoothstep(2.0, 19.0, distanceToEye) * smoothstep(0.18, 0.55, incidence);
+#endif
 #ifdef CONTACT_HARDENING
     float blocker = textureLod(shadowtex0, coord - vec3(0.0, 0.0, 0.12 * abs(shadowProjection[2].z)), 0.0);
     float farBlocker = textureLod(shadowtex0, coord - vec3(0.0, 0.0, 0.85 * abs(shadowProjection[2].z)), 0.0);
@@ -48,7 +51,7 @@ float visibility(vec3 relativePos, vec3 normal, float incidence, float distanceT
 #endif
     vec3 lightNormal = mat3(shadowModelView) * normal;
     vec2 projection = vec2(shadowProjection[0].x, shadowProjection[1].y);
-    vec2 slope = -lightNormal.xy * sign(lightNormal.z) / max(0.18, abs(lightNormal.z));
+    vec2 slope = -lightNormal.xy * sign(lightNormal.z) / max(0.12, abs(lightNormal.z));
     slope *= shadowProjection[2].z / projection;
     float spread = radius * mix(0.55, 1.0, smoothstep(0.0, 0.35, incidence)) / float(shadowMapResolution);
 #if SHADOW_QUALITY == 3

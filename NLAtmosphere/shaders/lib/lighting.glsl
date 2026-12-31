@@ -37,7 +37,7 @@ float lampResponse(vec3 position, float level, vec3 face, vec3 normal) {
 #endif
 
 vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 toLight,
-                  float sunHeight, float visibility, bool foliage, float lampWeight, out float direct) {
+                  float sunHeight, float visibility, int kind, bool blades, float lampWeight, out float direct) {
     float sky = level.y * level.y;
     float upward = clamp(0.5 + normal.y * 0.5, 0.0, 1.0);
     float incidence = dot(normal, toLight);
@@ -62,20 +62,31 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
     vec3 sunlight = sunTint(sunHeight) * sunUp * (1.39 + 0.53 * dusk);
     vec3 moonlight = vec3(0.078, 0.125, 0.206) * moonUp;
     direct = lit * beam * (sunUp + 0.21 * moonUp);
-    if (foliage) {
+    if (kind == FOLIAGE) {
         float backlit = max(0.0, dot(-toEye, toLight));
-        float transmission = 0.19 + 0.54 * backlit * backlit;
-        lit = mix(lit, visibility * transmission, 0.47) + 0.16 * lit;
+        float transmission = 0.23 + 0.21 * abs(incidence) + 0.32 * backlit * backlit;
+        lit = 0.57 * lit + 0.49 * visibility * transmission;
+        if (blades) {
+            float tuft = 0.14 + 0.74 * max(toLight.y, 0.0) + 0.08 * backlit * backlit;
+            lit = mix(lit, tuft * visibility, 0.82);
+            ambient = mix(ambient, mix(vault, overcast, storm), 0.62);
+        }
         ambient *= vec3(1.04, 1.065, 0.93);
     }
-    vec3 outdoors = ambient * sky + (sunlight + moonlight) * (lit * beam);
+    vec3 outdoors = ambient * sky;
 #if defined(NL_TERRAIN)
     float softDay = smoothstep(-0.26, 0.22, sunHeight);
     float skylightBounce = (level.y - sky) * smoothstep(0.04, 0.36, level.y);
     vec3 reflectedSky = ambient * (0.54 + 0.18 * storm) + vec3(0.103, 0.098, 0.083) * (0.60 + 0.40 * dusk);
     outdoors += reflectedSky * (skylightBounce * softDay);
-    outdoors += sunlight * (0.074 * beam * (1.0 - visibility) * max(incidence, 0.0));
+    float diffuseSky = level.y * smoothstep(0.10, 0.69, level.y);
+    float scattered = diffuseSky * (0.094 + 0.081 * upward) * (1.0 - storm);
+    vec3 daylightFill = mix(sunlight, vec3(sunlight.g), 0.48);
+    outdoors += daylightFill * scattered;
+    outdoors += sunlight * (0.041 * beam * (1.0 - visibility) * max(incidence, 0.0));
+    sunlight *= 0.82;
 #endif
+    outdoors += (sunlight + moonlight) * (lit * beam);
     outdoors += lightning() * sky * vec3(0.48, 0.60, 0.84);
     result = outdoors + lamp * (1.0 - 0.43 * day * sky);
     result += (vec3(0.018, 0.022, 0.03) + 0.135 * lightmapRGB) * (1.0 - sky);
