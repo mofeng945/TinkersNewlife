@@ -31,6 +31,11 @@ uniform sampler2D colortex4;
 uniform sampler2D colortex5;
 uniform float fogStart;
 uniform float fogEnd;
+#if defined(NL_NATURAL_SKY) && AERIAL_PERSPECTIVE > 0
+flat in vec4 aerialSun;
+flat in vec4 aerialHorizon;
+flat in vec3 aerialLight;
+#endif
 #if defined(NL_NETHER) && defined(LAVA_HEAT_HAZE)
 uniform sampler2D noisetex;
 #endif
@@ -218,6 +223,20 @@ vec3 airPerspective(vec3 scene, vec3 relativePos, float skylight, int category, 
 #endif
 #elif defined(NL_OVERWORLD)
     float eyeSky = smoothstep(60.0, 218.0, float(eyeBrightnessSmooth.y));
+#if defined(NL_NATURAL_SKY) && AERIAL_PERSPECTIVE > 0
+    if (aerialSun.w > 0.0 && eyeSky > 0.10 && skylight > 0.035 && distanceToEye > 14.0 && isEyeInWater == 0 && category != MOLTEN) {
+        float path = distanceToEye - 14.0;
+        float openPath = smoothstep(0.10, 0.96, eyeSky) * smoothstep(0.035, 0.62, skylight) * (1.0 - nlSubmersion);
+        float valley = 1.0 - smoothstep(64.0, 178.0, cameraPosition.y + relativePos.y * 0.52);
+        float depth = min(path, 285.0) * smoothstep(0.0, 34.0, path) * aerialSun.w * openPath;
+        depth *= (0.76 + 0.38 * valley) * (1.0 - smoothstep(0.10, 0.74, abs(direction.y)));
+        float facing = clamp(dot(direction, aerialSun.xyz), 0.0, 1.0);
+        float lobe = facing * facing / (1.0 + 9.0 * (1.0 - facing));
+        float amount = depth / (1.0 + depth);
+        vec3 scatter = aerialHorizon.rgb + aerialLight * (lobe * (1.0 + 0.57 * aerialHorizon.a));
+        scene = mix(scene, scatter, amount);
+    }
+#endif
     float veil = 0.0;
 #ifdef RAIN_FOG
     float storm = rainArea() * rainStrength * (0.78 + 0.22 * nlWetness) * smoothstep(0.32, 1.0, eyeSky);
@@ -283,6 +302,11 @@ vec3 bloom(int category, vec3 relativePos) {
 #endif
 #if BLOOM > 0
     vec2 radius = pixelSize() * clamp(0.00094 / pixelSize().y, 0.90, 1.35);
+#ifdef NL_NATURAL_SKY
+    if (category == GROUND || category == SKY_OR_FX) {
+        radius *= 1.0 + 0.46 * smoothstep(94.0, 235.0, float(eyeBrightnessSmooth.y)) * daylight(worldDirection(sunPosition).y) * (1.0 - nlSubmersion);
+    }
+#endif
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
     radius *= 1.32;
 #endif
@@ -394,6 +418,10 @@ void main() {
         float height = worldDirection(sunPosition).y;
         float day = smoothstep(-0.07, 0.12, height);
         vec3 sunlight = sunTint(height) * (0.185 + 0.24 * goldenHour(height));
+#ifdef NL_NATURAL_SKY
+        float twilight = goldenHour(height) * (1.0 - nlSubmersion);
+        sunlight = mix(sunlight, vec3(0.59, 0.343, 0.236), twilight);
+#endif
         vec3 shaft = mix(vec3(0.013, 0.022, 0.042), sunlight, day);
         float shelter = 1.0 - smoothstep(68.0, 210.0, float(eyeBrightnessSmooth.y));
         vec3 scatter = effects.g * shaft * (1.0 + shelter * 0.88 * day);

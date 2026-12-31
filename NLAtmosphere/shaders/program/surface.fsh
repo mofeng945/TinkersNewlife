@@ -245,6 +245,17 @@ void shadeSurface() {
     irradiance *= 1.0 - 0.90 * occlusion;
 #endif
     vec3 diffuse = base.rgb * irradiance * cavity;
+#if defined(NL_NATURAL_SKY) && defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)
+    if (kind == SNOW && !authored) {
+        float glint = smoothstep(0.77, 0.993, dot(reflect(-toEye, normal), toLight));
+#if SURFACE_DETAIL == 2
+        float facet = smoothstep(0.0005, 0.006, dot(normal - geometric, normal - geometric));
+#else
+        float facet = 0.0;
+#endif
+        diffuse += vec3(1.0, 0.95, 0.91) * (direct * daylight(toSun.y) * (0.084 + 0.38 * facet) * glint * glint);
+    }
+#endif
 #ifdef NL_NETHER_SURFACES
     if (materialId == NETHER_CANOPY && !authored) diffuse += base.rgb * (0.046 + 0.19 * lightLevel.x);
 #endif

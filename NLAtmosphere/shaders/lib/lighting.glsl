@@ -1,5 +1,8 @@
 uniform float nightVision;
 uniform float darknessLightFactor;
+#if defined(NL_NATURAL_SKY) && defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)
+uniform float nlClimate;
+#endif
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
 uniform ivec2 eyeBrightnessSmooth;
 #endif
@@ -91,9 +94,16 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
     moonUp *= aboveHorizon;
 #endif
     float access = smoothstep(0.47, 0.99, level.y);
+#ifdef NL_NATURAL_SKY
+    vec3 vault = mix(vec3(0.039, 0.065, 0.127), vec3(0.331, 0.465, 0.676), day);
+    vault = mix(vault, vec3(0.222, 0.239, 0.378), 0.57 * dusk);
+    vec3 bounce = mix(vec3(0.021, 0.026, 0.044), vec3(0.234, 0.239, 0.271), day);
+    bounce = mix(bounce, vec3(0.142, 0.116, 0.190), 0.73 * dusk);
+#else
     vec3 vault = mix(vec3(0.039, 0.065, 0.127), vec3(0.345, 0.485, 0.705), day);
     vault = mix(vault, vec3(0.235, 0.271, 0.403), 0.61 * dusk);
     vec3 bounce = mix(vec3(0.021, 0.026, 0.044), vec3(0.235, 0.201, 0.174), day);
+#endif
     vec3 ambient = mix(bounce, vault, upward * (0.68 + 0.32 * upward));
     ambient *= 0.93 + 0.07 * normal.z;
     vec3 overcast = mix(vec3(0.033, 0.055, 0.087), vec3(0.48, 0.575, 0.665), day);
@@ -105,6 +115,13 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
     if (kind == FOLIAGE) {
         float backlit = max(0.0, dot(-toEye, toLight));
         float transmission = 0.23 + 0.21 * abs(incidence) + 0.32 * backlit * backlit;
+#ifdef NL_NATURAL_SKY
+        if (!blades) {
+            float through = backlit * backlit * (0.47 + 0.32 * dusk);
+            transmission += through * (1.0 - 0.53 * abs(incidence));
+            ambient += vec3(0.093, 0.118, 0.088) * (day * (0.68 + through) * (1.0 - storm));
+        }
+#endif
         lit = 0.57 * lit + 0.49 * visibility * transmission;
         if (blades) {
             float tuft = 0.14 + 0.74 * max(toLight.y, 0.0) + 0.08 * backlit * backlit;
@@ -124,6 +141,16 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
     vec3 daylightFill = mix(sunlight, vec3(sunlight.g), 0.48);
     outdoors += daylightFill * scattered;
     outdoors += sunlight * (0.041 * beam * (1.0 - visibility) * max(incidence, 0.0));
+#if defined(NL_NATURAL_SKY) && !defined(NL_TRANSLUCENT)
+    float cold = 1.0 - smoothstep(0.04, 0.37, nlClimate);
+    float reflectedSnow = cold * (0.24 + 0.76 * (1.0 - upward)) * diffuseSky * day * (1.0 - 0.72 * storm);
+    outdoors += vec3(0.119, 0.151, 0.204) * reflectedSnow;
+    if (kind == SNOW) {
+        float softLight = smoothstep(-0.30, 0.84, incidence) * visibility;
+        lit = mix(lit, softLight, 0.23);
+        outdoors *= mix(vec3(1.0), vec3(0.82, 0.913, 1.064), day * (1.0 - 0.79 * lit));
+    }
+#endif
     sunlight *= 0.82;
 #endif
     outdoors += (sunlight + moonlight) * (lit * beam);

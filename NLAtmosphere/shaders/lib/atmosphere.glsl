@@ -14,6 +14,7 @@ uniform float nlWetness;
 uniform float nlSubmersion;
 
 #if defined(NL_OVERWORLD) && !defined(NL_MINING)
+#define NL_NATURAL_SKY 1
 #ifdef ROUND_BLOCK_LIGHT
 #define NL_SOFT_LAMP 1
 #if SHADOW_QUALITY > 1
@@ -71,7 +72,11 @@ float goldenHour(float sunHeight) {
 }
 
 vec3 sunTint(float sunHeight) {
+#ifdef NL_NATURAL_SKY
+    return mix(vec3(1.0, 0.547, 0.377), vec3(1.0, 0.895, 0.765), smoothstep(0.015, 0.50, sunHeight));
+#else
     return mix(vec3(1.0, 0.345, 0.105), vec3(1.0, 0.89, 0.73), smoothstep(0.01, 0.58, sunHeight));
+#endif
 }
 
 vec3 airColor(vec3 direction, vec3 sunDir) {
@@ -82,6 +87,22 @@ vec3 airColor(vec3 direction, vec3 sunDir) {
     float twilight = goldenHour(sunDir.y);
     float facing = clamp(dot(direction, sunDir), 0.0, 1.0);
     float forward = facing * facing;
+#ifdef NL_NATURAL_SKY
+    vec3 zenith = mix(vec3(0.0021, 0.0042, 0.014), vec3(0.026, 0.143, 0.433), day);
+    zenith = mix(zenith, linearColor(skyColor), 0.082);
+    vec3 rim = mix(vec3(0.014, 0.027, 0.060), vec3(0.58, 0.784, 1.03), day);
+    rim = mix(rim, linearColor(fogColor), 0.125);
+    float afterglow = twilight * smoothstep(-0.20, -0.018, sunDir.y);
+    zenith = mix(zenith, vec3(0.037, 0.084, 0.216), afterglow * 0.77);
+    vec3 rose = mix(vec3(0.455, 0.408, 0.62), vec3(0.946, 0.607, 0.541), forward);
+    rim = mix(rim, rose, afterglow);
+    vec3 air = mix(zenith, rim, horizon);
+    air += mix(vec3(0.005, 0.074, 0.129), vec3(0.081, 0.074, 0.127), twilight) * (4.0 * horizon * (1.0 - horizon) * day);
+    float separation = 1.0 - facing;
+    float halo = forward / (1.0 + 22.0 * separation);
+    float glow = halo * (0.31 + 1.18 * afterglow) + halo * halo * 0.57;
+    air += mix(vec3(0.92, 0.92, 0.97), vec3(1.0, 0.754, 0.64), twilight) * (SUN_GLOW * glow * smoothstep(-0.12, 0.075, sunDir.y));
+#else
     vec3 zenith = mix(vec3(0.0021, 0.0042, 0.014), vec3(0.035, 0.205, 0.535), day);
     zenith = mix(zenith, linearColor(skyColor), 0.115);
     vec3 rim = mix(vec3(0.014, 0.027, 0.060), vec3(0.54, 0.755, 0.94), day);
@@ -97,6 +118,7 @@ vec3 airColor(vec3 direction, vec3 sunDir) {
     air = mix(air, dusk, twilight * (0.39 + 0.61 * forward) * exp2(-height * 1.24));
     float aureole = 1.0 / (1.0 + 37.0 * (1.0 - facing));
     air += sunTint(sunDir.y) * (0.55 + 1.50 * twilight) * aureole * aureole * smoothstep(-0.10, 0.10, sunDir.y);
+#endif
     vec3 overcast = mix(vec3(0.008, 0.015, 0.031), vec3(0.133, 0.209, 0.285), day);
     overcast *= 0.78 + 1.22 * horizon + 0.40 * forward;
     air = mix(air, overcast, cloud) + lightning() * vec3(0.125, 0.166, 0.23);

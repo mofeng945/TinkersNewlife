@@ -64,6 +64,9 @@ vec3 vaporNoise(vec2 point) {
 }
 #endif
 
+#ifdef NL_NATURAL_SKY
+#include "/lib/day_clouds.glsl"
+#else
 vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
 #if CLOUDS > 0
     float altitude = cameraPosition.y;
@@ -124,6 +127,7 @@ vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
 #endif
     return air;
 }
+#endif
 
 vec3 lunarDisc(vec3 ray, vec3 center) {
     float alignment = dot(ray, center);
@@ -149,13 +153,22 @@ vec3 overworldSky(vec3 air, vec3 direction, vec3 sunDir) {
         air += northernLights(direction, night);
     }
     float alignment = dot(direction, sunDir);
+#ifdef NL_NATURAL_SKY
+    float sunDisc = smoothstep(0.99883, 0.99907, alignment);
+#else
     float sunDisc = smoothstep(0.99932, 0.99948, alignment);
+#endif
     float corona = exp2(-max(0.0, 1.0 - alignment) * 254.0);
     float moonHalo = pow(max(0.0, -alignment), 82.0);
     float haloVisibility = smoothstep(-0.36, 0.015, direction.y);
     float sunVisibility = smoothstep(-0.18, -0.025, sunDir.y);
     float moonVisibility = smoothstep(-0.18, -0.025, -sunDir.y);
+#ifdef NL_NATURAL_SKY
+    corona *= SUN_GLOW * (1.04 + 0.23 * goldenHour(sunDir.y));
+    air += (vec3(8.7, 8.45, 7.93) * sunDisc * clear * sunVisibility + sunTint(sunDir.y) * corona * 0.97 * haloVisibility) * clear;
+#else
     air += (vec3(4.25, 3.61, 2.54) * sunDisc * clear * sunVisibility + sunTint(sunDir.y) * corona * 0.97 * haloVisibility) * clear;
+#endif
     air += (vec3(0.032, 0.061, 0.127) * moonHalo * haloVisibility + lunarDisc(direction, -sunDir) * moonVisibility) * clear;
     return cloudDeck(air, direction, sunDir);
 }

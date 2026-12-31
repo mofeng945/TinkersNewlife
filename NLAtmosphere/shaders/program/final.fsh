@@ -88,6 +88,12 @@ void main() {
     float knee = mix(0.54, 0.445, daylightAdaptation);
     float shoulder = max(0.0, brightest - knee);
     float mapped = min(brightest, knee) + (1.0 - knee) * shoulder / (1.0 - knee + shoulder);
+#if defined(NL_OVERWORLD) && !defined(NL_MINING)
+    float highLight = daylightAdaptation * smoothstep(0.42, 2.65, brightest);
+    float neutral = min(scene.r, min(scene.g, scene.b));
+    float pastel = smoothstep(0.18, 0.78, neutral / max(0.001, brightest));
+    scene = mix(scene, vec3(brightest), 0.27 * pastel * highLight);
+#endif
     scene = displayColor(scene * (mapped / max(brightest, 0.000001)));
     float dither = fract(52.371 * fract(dot(gl_FragCoord.xy, vec2(0.0637, 0.0171)))) - 0.5;
     gl_FragData[0] = vec4(clamp(scene + dither / 255.0, 0.0, 1.0), 1.0);
