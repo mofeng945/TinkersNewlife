@@ -7,18 +7,42 @@ const float ambientOcclusionLevel = 0.78;
 #endif
 
 vec3 blockLight(float level) {
+#if defined(NL_OVERWORLD)
+    float steps = (1.0 - level) * 15.0;
+    float core = 1.0 / (1.0 + steps * (0.19 + 0.082 * steps));
+    vec3 flame = mix(vec3(1.0, 0.46, 0.205), vec3(1.0, 0.685, 0.37), core * core);
+    return flame * (level * level * (0.13 + 1.95 * core));
+#else
     float falloff = level * level * (0.17 + 0.83 * level * level);
     vec3 flame = mix(vec3(1.0, 0.36, 0.115), vec3(1.0, 0.668, 0.325), falloff);
     return flame * (1.72 * falloff);
+#endif
 }
 
+#if defined(NL_TERRAIN) && defined(NL_OVERWORLD)
+float lampResponse(vec3 position, float level, vec3 face, vec3 normal) {
+    vec3 across = dFdx(position);
+    vec3 along = dFdy(position);
+    vec2 change = vec2(dFdx(level), dFdy(level)) * 15.0;
+    if (level <= 0.06) return 1.0;
+    vec3 tangent = cross(along, face);
+    float area = dot(across, tangent);
+    vec3 gradient = (change.x * tangent + change.y * cross(face, across)) * sign(area) / max(1e-8, abs(area));
+    float strength = dot(gradient, gradient);
+    float trust = 1.0 - smoothstep(2.4, 7.5, strength);
+    trust *= 1.0 - smoothstep(0.04, 0.36, max(dot(across, across), dot(along, along)));
+    vec3 towardLight = (face + gradient) * inversesqrt(1.0 + strength);
+    return mix(1.0, 0.63 + 0.45 * max(0.0, dot(normal, towardLight)), trust * smoothstep(0.06, 0.55, level));
+}
+#endif
+
 vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 toLight,
-                  float sunHeight, float visibility, bool foliage, out float direct) {
+                  float sunHeight, float visibility, bool foliage, float lampWeight, out float direct) {
     float sky = level.y * level.y;
     float upward = clamp(0.5 + normal.y * 0.5, 0.0, 1.0);
     float incidence = dot(normal, toLight);
     float lit = max(incidence, 0.0) * visibility;
-    vec3 lamp = blockLight(level.x);
+    vec3 lamp = blockLight(level.x) * lampWeight;
     vec3 result;
 #if defined(NL_OVERWORLD)
     float day = daylight(sunHeight);
@@ -45,6 +69,13 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
         ambient *= vec3(1.04, 1.065, 0.93);
     }
     vec3 outdoors = ambient * sky + (sunlight + moonlight) * (lit * beam);
+#if defined(NL_TERRAIN)
+    float softDay = smoothstep(-0.26, 0.22, sunHeight);
+    float skylightBounce = (level.y - sky) * smoothstep(0.04, 0.36, level.y);
+    vec3 reflectedSky = ambient * (0.54 + 0.18 * storm) + vec3(0.103, 0.098, 0.083) * (0.60 + 0.40 * dusk);
+    outdoors += reflectedSky * (skylightBounce * softDay);
+    outdoors += sunlight * (0.074 * beam * (1.0 - visibility) * max(incidence, 0.0));
+#endif
     outdoors += lightning() * sky * vec3(0.48, 0.60, 0.84);
     result = outdoors + lamp * (1.0 - 0.43 * day * sky);
     result += (vec3(0.018, 0.022, 0.03) + 0.135 * lightmapRGB) * (1.0 - sky);

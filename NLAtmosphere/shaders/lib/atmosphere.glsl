@@ -56,7 +56,7 @@ vec3 sunTint(float sunHeight) {
 vec3 airColor(vec3 direction, vec3 sunDir) {
     float day = daylight(sunDir.y);
     float cloud = stormCover();
-    float height = max(direction.y, 0.0);
+    float height = 0.5 * (direction.y + sqrt(direction.y * direction.y + 0.0036));
     float horizon = exp2(-height * 5.6);
     float twilight = goldenHour(sunDir.y);
     float facing = clamp(dot(direction, sunDir), 0.0, 1.0);
@@ -74,5 +74,9 @@ vec3 airColor(vec3 direction, vec3 sunDir) {
     air += sunTint(sunDir.y) * (0.55 + 1.50 * twilight) * aureole * aureole * smoothstep(-0.10, 0.10, sunDir.y);
     vec3 overcast = mix(vec3(0.008, 0.015, 0.031), vec3(0.133, 0.209, 0.285), day);
     overcast *= 0.78 + 1.22 * horizon + 0.40 * forward;
-    return mix(air, overcast, cloud) + lightning() * vec3(0.125, 0.166, 0.23);
+    air = mix(air, overcast, cloud) + lightning() * vec3(0.125, 0.166, 0.23);
+    float below = smoothstep(-0.025, 0.46, -direction.y);
+    vec3 lowerSky = mix(vec3(0.004, 0.009, 0.023), vec3(0.105, 0.206, 0.319), day);
+    lowerSky = mix(lowerSky, vec3(0.095, 0.089, 0.165), twilight * 0.67);
+    return mix(air, lowerSky, below * 0.74);
 }

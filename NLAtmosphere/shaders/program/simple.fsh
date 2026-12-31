@@ -33,6 +33,11 @@ void main() {
     result.rgb *= lightAt(lightmap, lightUV);
 #if defined(NL_WEATHER)
     result.rgb += vec3(0.021, 0.032, 0.047) * texel.rgb;
+    float blueRain = smoothstep(0.16, 0.37, (texel.b - max(texel.r, texel.g)) / max(0.001, texel.b));
+    float glimmer = dot(result.rgb, vec3(0.20, 0.50, 0.30));
+    result.rgb = mix(result.rgb, glimmer * vec3(0.84, 0.98, 1.13), blueRain);
+    float nearLens = smoothstep(0.20, 1.10, gl_FragCoord.w);
+    result.a *= mix(1.0, 0.66 - 0.29 * nearLens, blueRain);
 #else
     gl_FragData[1] = vec4(0.0, 0.0, 0.0, step(0.16, result.a));
 #endif

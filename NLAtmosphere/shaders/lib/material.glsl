@@ -18,6 +18,7 @@ const int MUD = 117;
 const int COPPER = 118;
 const int PATINA = 119;
 const int CLEAR_GLASS = 120;
+const int FIXTURE = 121;
 const int LEATHER = 202;
 const int SHELL = 204;
 
@@ -39,6 +40,7 @@ bool iceSurface(int kind) {
 
 int identifyMaterial(int materialId, vec4 texel) {
     if (materialId == CLEAR_GLASS) return GLASS;
+    if (materialId == FIXTURE) return FIXTURE;
     if (materialId == 201 || materialId == 213) return METAL;
     if (materialId == 203) return CLOTH;
     if (materialId == 211 || materialId == MACHINE) return woodenGrip(texel.rgb) ? WOOD : METAL;
@@ -46,7 +48,11 @@ int identifyMaterial(int materialId, vec4 texel) {
     if (materialId >= METAL && materialId <= PATINA) return materialId;
     if (materialId == LEATHER || materialId == SHELL) return materialId;
 #if defined(NL_TERRAIN)
+#if defined(NL_TRANSLUCENT)
     if (texel.a < 0.80) return GLASS;
+#else
+    if (texel.a < 0.98) return FOLIAGE;
+#endif
     if (texel.g > max(texel.r, texel.b) * 1.32) return FOLIAGE;
     if (woodenGrip(texel.rgb)) return WOOD;
     return STONE;
@@ -65,6 +71,7 @@ struct Response {
 
 Response materialResponse(int kind) {
     if (kind == GLOW) return Response(1.0, 0.0, 0.0, 0.0, 0.0);
+    if (kind == FIXTURE) return Response(0.63, 0.053, 0.17, 0.26, 0.0);
     if (kind == WATER) return Response(0.115, 0.027, 0.72, 0.05, 0.0);
 #ifdef MATERIAL_REFLECTION
     if (kind == METAL) return Response(0.26, 0.71, 0.76, 0.86, 0.47);

@@ -64,11 +64,14 @@ vec3 vaporNoise(vec2 point) {
 
 vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
 #if CLOUDS > 0
-    if (direction.y < 0.012) return air;
+    float horizonDip = 0.018 + 0.205 * smoothstep(62.0, 208.0, cameraPosition.y);
+    float elevation = direction.y + horizonDip;
+    if (elevation <= 0.0) return air;
     float day = daylight(sunDir.y);
     float dusk = goldenHour(sunDir.y);
     float rain = stormCover();
-    vec2 plane = direction.xz / (direction.y + 0.092);
+    float cloudHeight = direction.y + horizonDip * (1.0 - smoothstep(0.0, 0.65, elevation));
+    vec2 plane = direction.xz / (cloudHeight + 0.092);
     vec2 wind = frameTimeCounter * vec2(0.0065, 0.0014);
     vec2 point = 2.13 * plane + cameraPosition.xz * 0.0072 + wind;
     mat2 rotate = mat2(1.68, 1.21, -1.21, 1.68);
@@ -90,7 +93,7 @@ vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
     body = body * 0.715 + 0.123 * billows.r + 0.078 * fine + 0.051 * fringe + 0.033 * threads;
 #endif
     float depth = body - (0.516 - 0.235 * rain);
-    float horizonFade = smoothstep(0.012, 0.19, direction.y);
+    float horizonFade = smoothstep(0.0, 0.24, elevation);
     float opacity = smoothstep(-0.034, 0.071, depth) * horizonFade;
     float thin = 1.0 - smoothstep(-0.023, 0.168, depth);
     float facing = max(dot(direction, sunDir), 0.0);
@@ -131,7 +134,7 @@ vec3 lunarDisc(vec3 ray, vec3 center) {
 }
 
 vec3 overworldSky(vec3 air, vec3 direction, vec3 sunDir) {
-    if (direction.y < -0.055 || isEyeInWater != 0) return air;
+    if (isEyeInWater != 0 || direction.y <= -0.36) return air;
     float night = 1.0 - smoothstep(-0.33, -0.066, sunDir.y);
     float clear = 1.0 - stormCover();
     float clearNight = night * clear;
@@ -143,8 +146,11 @@ vec3 overworldSky(vec3 air, vec3 direction, vec3 sunDir) {
     float sunDisc = smoothstep(0.99932, 0.99948, alignment);
     float corona = exp2(-max(0.0, 1.0 - alignment) * 254.0);
     float moonHalo = pow(max(0.0, -alignment), 82.0);
-    air += (vec3(4.25, 3.61, 2.54) * sunDisc * clear + sunTint(sunDir.y) * corona * 0.97) * clear;
-    air += (vec3(0.032, 0.061, 0.127) * moonHalo + lunarDisc(direction, -sunDir)) * clear;
+    float haloVisibility = smoothstep(-0.36, 0.015, direction.y);
+    float sunVisibility = smoothstep(-0.18, -0.025, sunDir.y);
+    float moonVisibility = smoothstep(-0.18, -0.025, -sunDir.y);
+    air += (vec3(4.25, 3.61, 2.54) * sunDisc * clear * sunVisibility + sunTint(sunDir.y) * corona * 0.97 * haloVisibility) * clear;
+    air += (vec3(0.032, 0.061, 0.127) * moonHalo * haloVisibility + lunarDisc(direction, -sunDir) * moonVisibility) * clear;
     return cloudDeck(air, direction, sunDir);
 }
 

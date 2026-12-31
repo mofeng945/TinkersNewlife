@@ -113,7 +113,15 @@ vec3 airPerspective(vec3 scene, vec3 relativePos, float skylight, int category, 
     bool validFog = fogEnd > 0.01 && fogEnd < far * 1.5 && fogStart < fogEnd;
     float endDistance = validFog ? fogEnd : far;
     float startDistance = validFog ? fogStart : 0.74 * endDistance;
-    float edgeFog = smoothstep(startDistance, endDistance, distanceToEye);
+    float edgeDistance = distanceToEye;
+#if defined(NL_OVERWORLD)
+    float distantEdge = smoothstep(0.65, 0.88, endDistance / max(far, 1.0)) * smoothstep(40.0, 72.0, endDistance);
+    if (isEyeInWater == 0) {
+        edgeDistance = mix(distanceToEye, length(relativePos.xz), distantEdge);
+        startDistance = mix(startDistance, max(startDistance, 0.85 * endDistance), distantEdge);
+    }
+#endif
+    float edgeFog = smoothstep(startDistance, endDistance, edgeDistance);
     if (category == FIRST_PERSON) return scene;
     if (isEyeInWater > 1) return mix(scene, fog, edgeFog);
 #if UNDERWATER_FOG > 0
@@ -140,27 +148,34 @@ vec3 airPerspective(vec3 scene, vec3 relativePos, float skylight, int category, 
     scene = mix(scene, fog, 0.33 * smoothstep(14.0, 138.0, distanceToEye));
 #endif
 #elif defined(NL_OVERWORLD)
-    vec3 toSun = worldDirection(sunPosition);
-    float lowAir = 1.0 - smoothstep(58.0, 153.0, cameraPosition.y + relativePos.y * 0.64);
     float eyeSky = smoothstep(60.0, 218.0, float(eyeBrightnessSmooth.y));
-    float outside = smoothstep(0.22, 0.96, skylight) * eyeSky;
-    float path = max(0.0, distanceToEye - 3.0);
-    float dusk = goldenHour(toSun.y);
-    float opticalDepth = path * (0.0011 + 0.0017 * lowAir + dusk * 0.0019);
+    float veil = 0.0;
 #ifdef RAIN_FOG
-    float storm = rainArea() * (0.78 * rainStrength + 0.22 * nlWetness) * smoothstep(0.957, 0.997, skylight);
-    if (storm > 0.001 && outside > 0.0) {
-        float ground = exp2(-0.35 * abs(relativePos.y + 1.48));
+    float storm = rainArea() * rainStrength * (0.78 + 0.22 * nlWetness) * smoothstep(0.32, 1.0, eyeSky);
+    if (storm > 0.001 && skylight > 0.10 && distanceToEye > 9.0) {
+        float lowAir = 1.0 - smoothstep(58.0, 153.0, cameraPosition.y + relativePos.y * 0.64);
+        float rainPath = distanceToEye - 9.0;
+        float openPath = smoothstep(0.0, 21.0, rainPath);
+        float ground = exp2(-0.48 * abs(relativePos.y + 1.48));
         float banks = 0.5 + 0.5 * sin(dot(relativePos.xz + cameraPosition.xz, vec2(0.165, 0.218)) + frameTimeCounter * 0.091);
-        opticalDepth += storm * (path * (0.0062 + 0.0053 * lowAir) + ground * (0.086 + 0.11 * banks) * smoothstep(5.0, 36.0, path));
+        float drizzle = rainPath * (0.00255 + 0.00145 * lowAir);
+        float opticalDepth = storm * openPath * (drizzle + ground * (0.014 + 0.023 * banks));
+        veil = smoothstep(0.10, 0.84, skylight) * (1.0 - exp2(-opticalDepth));
     }
 #endif
-    float veil = outside * (1.0 - nlSubmersion) * (1.0 - exp2(-opticalDepth));
     if (veil > 0.0001 || edgeFog > 0.0) {
-        vec3 mist = mix(fog, airColor(direction, toSun), 0.78);
-        mist *= mix(vec3(0.88, 0.93, 1.0), vec3(1.0), dusk);
-        scene = mix(scene, mist, veil);
-        fog = mix(fog, mist, outside);
+        vec3 horizonSky = airColor(direction, worldDirection(sunPosition));
+#ifdef RAIN_FOG
+        vec3 mist = mix(fog, horizonSky, 0.68);
+        const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+        float mistLight = dot(mist, luma);
+        float horizon = smoothstep(0.48, 0.96, edgeDistance / endDistance);
+        float scattered = 0.021 + 1.15 * dot(scene, luma) + 0.064 * smoothstep(32.0, 112.0, distanceToEye);
+        float gain = min(1.0, scattered / max(0.001, mistLight));
+        vec3 closeMist = mix(vec3(mistLight), mist, 0.47) * gain;
+        scene = mix(scene, mix(closeMist, mist, horizon), veil);
+#endif
+        fog = mix(fog, horizonSky, eyeSky * distantEdge);
     }
 #endif
     return mix(scene, fog, edgeFog);
@@ -173,18 +188,18 @@ vec3 bloomAt(vec2 uv) {
 
 vec3 bloom() {
 #if BLOOM > 0
-    vec2 radius = pixelSize() * clamp(0.00115 / pixelSize().y, 0.82, 1.65);
-    vec2 axis = radius * vec2(3.9, 1.6);
-    vec2 perpendicular = radius * vec2(-1.6, 3.9);
+    vec2 radius = pixelSize() * clamp(0.00094 / pixelSize().y, 0.90, 1.35);
+    vec2 axis = radius * vec2(1.36, 0.56);
+    vec2 perpendicular = radius * vec2(-0.56, 1.36);
     vec3 blur = bloomAt(screenUV + axis) + bloomAt(screenUV - axis);
     blur += bloomAt(screenUV + perpendicular) + bloomAt(screenUV - perpendicular);
 #if BLOOM == 2
-    blur *= 0.70;
-    axis = radius * vec2(9.7, -3.6);
-    perpendicular = radius * vec2(3.6, 9.7);
-    blur += 0.30 * (bloomAt(screenUV + axis) + bloomAt(screenUV - axis) + bloomAt(screenUV + perpendicular) + bloomAt(screenUV - perpendicular));
+    blur *= 0.78;
+    axis = radius * vec2(3.46, -1.43);
+    perpendicular = radius * vec2(1.43, 3.46);
+    blur += 0.22 * (bloomAt(screenUV + axis) + bloomAt(screenUV - axis) + bloomAt(screenUV + perpendicular) + bloomAt(screenUV - perpendicular));
 #endif
-    return blur * 0.105;
+    return blur * 0.086;
 #else
     return vec3(0.0);
 #endif
@@ -221,10 +236,11 @@ void main() {
     }
 #endif
 #if defined(NL_OVERWORLD) && LIGHT_SHAFTS > 0
-    if (category != FIRST_PERSON && (category != SKY_OR_FX || depth >= 1.0)) {
+    if (effects.g > 0.0 && category != FIRST_PERSON && category != RADIANT && (category != SKY_OR_FX || depth >= 1.0)) {
         float height = worldDirection(sunPosition).y;
         float day = daylight(height);
         vec3 shaft = mix(vec3(0.007, 0.013, 0.025), sunTint(height) * (0.088 + 0.098 * goldenHour(height)), day);
+        if (depth < 1.0) shaft = min(shaft, scene * 0.26 + 0.0015 * day);
         scene += effects.g * mix(shaft, vec3(0.026, 0.097, 0.115), nlSubmersion);
     }
 #endif

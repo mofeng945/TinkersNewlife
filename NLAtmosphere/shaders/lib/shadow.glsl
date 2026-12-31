@@ -16,6 +16,17 @@ uniform mat4 shadowModelView;
 uniform mat4 shadowProjection;
 uniform sampler2DShadow shadowtex0;
 
+#if SHADOW_QUALITY > 1
+float shadowRing(vec3 coord, vec2 offset, vec2 slope) {
+    vec2 across = vec2(-offset.y, offset.x);
+    vec3 first = vec3(offset, dot(offset, slope));
+    vec3 second = vec3(across, dot(across, slope));
+    float lit = textureLod(shadowtex0, coord + first, 0.0) + textureLod(shadowtex0, coord - first, 0.0);
+    lit += textureLod(shadowtex0, coord + second, 0.0) + textureLod(shadowtex0, coord - second, 0.0);
+    return lit * 0.25;
+}
+#endif
+
 float visibility(vec3 relativePos, vec3 normal, float incidence, float distanceToEye) {
 #ifdef SHADOWS
     if (incidence <= 0.0 || distanceToEye >= shadowDistance) return 1.0;
@@ -29,32 +40,29 @@ float visibility(vec3 relativePos, vec3 normal, float incidence, float distanceT
 #if SHADOW_QUALITY == 1
     float lit = textureLod(shadowtex0, coord, 0.0);
 #else
-    float radius = mix(0.68, 1.02, smoothstep(1.0, 28.0, distanceToEye));
+    float radius = mix(1.03, 1.72, smoothstep(1.0, 32.0, distanceToEye));
 #ifdef CONTACT_HARDENING
     float blocker = textureLod(shadowtex0, coord - vec3(0.0, 0.0, 0.12 * abs(shadowProjection[2].z)), 0.0);
     float farBlocker = textureLod(shadowtex0, coord - vec3(0.0, 0.0, 0.85 * abs(shadowProjection[2].z)), 0.0);
     radius *= 0.70 + (1.0 - blocker) * 0.43 + (1.0 - farBlocker) * 0.46;
 #endif
-    vec2 disk = vec2(0.77, 0.37) * radius / float(shadowMapResolution);
-    vec2 crossDisk = vec2(-disk.y, disk.x);
-    float lit = textureLod(shadowtex0, coord + vec3(disk, 0.0), 0.0);
-    lit += textureLod(shadowtex0, coord - vec3(disk, 0.0), 0.0);
-    lit += textureLod(shadowtex0, coord + vec3(crossDisk, 0.0), 0.0);
-    lit += textureLod(shadowtex0, coord - vec3(crossDisk, 0.0), 0.0);
+    vec3 lightNormal = mat3(shadowModelView) * normal;
+    vec2 projection = vec2(shadowProjection[0].x, shadowProjection[1].y);
+    vec2 slope = -lightNormal.xy * sign(lightNormal.z) / max(0.18, abs(lightNormal.z));
+    slope *= shadowProjection[2].z / projection;
+    float spread = radius * mix(0.55, 1.0, smoothstep(0.0, 0.35, incidence)) / float(shadowMapResolution);
 #if SHADOW_QUALITY == 3
-    vec2 outer = (disk + crossDisk) * 1.14;
-    vec2 other = (disk - crossDisk) * 1.14;
-    lit += textureLod(shadowtex0, coord + vec3(outer, 0.0), 0.0);
-    lit += textureLod(shadowtex0, coord - vec3(outer, 0.0), 0.0);
-    lit += textureLod(shadowtex0, coord + vec3(other, 0.0), 0.0);
-    lit += textureLod(shadowtex0, coord - vec3(other, 0.0), 0.0);
-    lit *= 0.125;
+    float inner = shadowRing(coord, vec2(0.62, 0.24) * spread, slope);
+    float outer = shadowRing(coord, vec2(1.37, -0.57) * spread, slope);
+    float lit = mix(inner, outer, 0.43);
 #else
-    lit *= 0.25;
+    float lit = shadowRing(coord, vec2(0.81, 0.31) * spread, slope);
 #endif
 #endif
-    float fade = smoothstep(0.80, 0.99, distanceToEye / shadowDistance);
-    return mix(lit, 1.0, fade);
+    vec2 margin = min(coord.xy, 1.0 - coord.xy) * float(shadowMapResolution);
+    float coverage = smoothstep(0.0, 5.0, min(margin.x, margin.y));
+    float fade = smoothstep(0.70, 0.99, distanceToEye / shadowDistance);
+    return mix(1.0, lit, coverage * (1.0 - fade));
 #else
     return 1.0;
 #endif

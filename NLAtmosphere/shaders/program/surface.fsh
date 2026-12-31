@@ -28,20 +28,24 @@ uniform vec4 entityColor;
 
 void shadeSurface() {
     vec4 texel = texture(gtexture, baseUV);
-    vec4 base = vec4(linearColor(texel.rgb) * linearColor(vertexTint.rgb), texel.a * vertexTint.a);
+    vec4 surfaceTint = vertexTint;
+#if defined(NL_TERRAIN)
+    surfaceTint.a = 1.0;
+#endif
+    vec4 base = vec4(linearColor(texel.rgb) * linearColor(surfaceTint.rgb), texel.a * surfaceTint.a);
     vec3 light = lightAt(lightmap, lightUV);
 #if defined(NL_TERRAIN)
     int materialId = blockKind;
 #else
     int materialId = currentRenderedItemId;
     if (materialId == 65535) materialId = 0;
-    if (materialId <= 0 && blockEntityId >= METAL && blockEntityId <= CLEAR_GLASS) materialId = blockEntityId;
+    if (materialId <= 0 && blockEntityId >= METAL && blockEntityId <= FIXTURE) materialId = blockEntityId;
     base.rgb = mix(base.rgb, linearColor(entityColor.rgb), entityColor.a);
 #endif
-    int kind = identifyMaterial(materialId, texel * vertexTint);
+    int kind = identifyMaterial(materialId, texel * surfaceTint);
     bool armor = materialId >= 201 && materialId <= 204;
     bool emissive = kind == GLOW || kind == LAVA;
-#if !defined(NL_TERRAIN)
+#if !defined(NL_TERRAIN) && !defined(NL_ENTITY_BODY)
     emissive = emissive || (materialId <= 0 && lightLevel.x > 0.99 && lightLevel.y > 0.99);
 #endif
     bool missingNormal = dot(worldNormal, worldNormal) < 0.0001;
@@ -58,11 +62,25 @@ void shadeSurface() {
 #if defined(NL_TERRAIN) && SURFACE_DETAIL > 0
     surfaceRelief(kind, texel, world, authored, normal, response, cavity);
 #endif
+    float lampWeight = 1.0;
+#if defined(NL_TERRAIN) && defined(NL_OVERWORLD)
+    lampWeight = lampResponse(relativePos, lightLevel.x, geometric, normal);
+#endif
+#if defined(NL_ENTITY_BODY) && defined(NL_OVERWORLD)
+    if (materialId <= 0) {
+        float localPower = lightLevel.x * lightLevel.x;
+        lampWeight /= 1.0 + 1.60 * localPower * localPower;
+    }
+#endif
+    if (kind == FIXTURE) {
+        lampWeight *= 0.24;
+        if (glow == 0.0) glow = smoothstep(0.60, 0.93, peak(texel.rgb)) * smoothstep(0.30, 0.55, texel.g);
+    }
 #if defined(NL_TERRAIN) && defined(NL_TRANSLUCENT) && defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
     if (materialId == CLEAR_GLASS && base.a < 0.12) {
         float pane = 1.0 - smoothstep(0.0, 0.12, base.a);
         base.rgb = mix(base.rgb, vec3(0.15, 0.205, 0.245), pane);
-        base.a = mix(base.a, 0.115 * vertexTint.a, pane);
+        base.a = mix(base.a, 0.115, pane);
     }
 #endif
     if (base.a < 0.001) discard;
@@ -96,7 +114,10 @@ void shadeSurface() {
 #endif
         sunlit = visibility(relativePos, receiver, max(dot(receiver, toLight), 0.0), distanceToEye);
 #endif
-    vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind == FOLIAGE, direct);
+    vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind == FOLIAGE, lampWeight, direct);
+#if defined(NL_TERRAIN)
+    irradiance *= mix(0.10, 1.0, clamp(vertexTint.a, 0.0, 1.0));
+#endif
     vec3 diffuse = base.rgb * irradiance * cavity;
 #if defined(NL_TERRAIN) && defined(MATERIAL_REFLECTION)
     if (!authored && (kind == GLASS || iceSurface(kind))) {
@@ -123,7 +144,7 @@ void shadeSurface() {
 #ifdef PUDDLES
     bool collects = kind == STONE || metalSurface(kind) || kind == SOIL || kind == MUD;
     if (collects && glow < 0.02 && wet > 0.025 && geometric.y > 0.965 && base.a > 0.98 && distanceToEye < 76.0) {
-        float lowSpot = clamp((1.0 - peak(vertexTint.rgb)) * 1.75 + (1.0 - cavity) * 1.4, 0.0, 1.0);
+        float lowSpot = clamp((1.0 - peak(vertexTint.rgb) * vertexTint.a) * 1.75 + (1.0 - cavity) * 1.4, 0.0, 1.0);
         float drainage = kind == SOIL ? 0.083 : (kind == MUD ? -0.033 : 0.0);
         pool = puddleCover(world, filmAmount() * exposed, lowSpot, drainage);
         pool *= smoothstep(0.965, 0.995, geometric.y) * (1.0 - smoothstep(50.0, 76.0, distanceToEye));
@@ -139,6 +160,7 @@ void shadeSurface() {
     float strength = 0.0;
     float rough = response.roughness;
 #if defined(NL_TERRAIN)
+    if (kind == FOLIAGE) wet = 0.0;
 #ifndef WALL_REFLECTION
     wet *= smoothstep(0.25, 0.80, geometric.y);
 #endif
@@ -188,6 +210,16 @@ void shadeSurface() {
 #if defined(NL_ACTOR)
     category = armor ? PLATE : ACTOR;
 #endif
+#if defined(NL_ENTITY_BODY)
+    if (materialId <= 0 && !authored) {
+        float brightest = peak(diffuse);
+        float excess = max(0.0, brightest - 0.67);
+        float bounded = min(brightest, 0.67) + 0.33 * excess / (0.33 + excess);
+        diffuse *= bounded / max(brightest, 0.000001);
+        float overlay = (1.0 - smoothstep(0.80, 1.0, vertexTint.a)) * smoothstep(0.86, 1.0, min(lightLevel.x, lightLevel.y));
+        diffuse = mix(diffuse, base.rgb, overlay);
+    }
+#endif
 #if defined(NL_HAND)
     category = FIRST_PERSON;
 #endif
@@ -196,7 +228,8 @@ void shadeSurface() {
 #endif
     if (glow > 0.85) category = RADIANT;
     if (rough > 0.56 || category == FIRST_PERSON || category == RADIANT) strength = 0.0;
-    gl_FragData[0] = vec4(diffuse + base.rgb * glow * 1.5, base.a);
+    vec3 radiance = kind == FIXTURE ? mix(diffuse, base.rgb * 2.68, glow) : diffuse + base.rgb * glow * 1.5;
+    gl_FragData[0] = vec4(radiance, base.a);
     gl_FragData[1] = surfaceData(lightLevel.y, strength, category);
     gl_FragData[2] = vec4(packNormal(normal), rough, 1.0);
 }

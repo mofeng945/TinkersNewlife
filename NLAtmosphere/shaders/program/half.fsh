@@ -39,13 +39,14 @@ float ambientContact(vec2 uv, vec3 origin, vec3 normal) {
 
 float airShaft(vec3 origin, float outside) {
 #if defined(NL_OVERWORLD) && defined(SHADOWS) && LIGHT_SHAFTS > 0
-    if (isEyeInWater > 1 || outside < 0.08 || eyeBrightnessSmooth.y < 72) return 0.0;
+    if (isEyeInWater > 1 || outside <= 0.0 || eyeBrightnessSmooth.y <= 72) return 0.0;
 #if CAUSTICS == 0
     if (isEyeInWater == 1) return 0.0;
 #endif
     vec3 ray = normalize(origin);
     float alignment = max(0.0, dot(ray, normalize(shadowLightPosition)));
-    if (alignment < 0.24) return 0.0;
+    float coneStart = mix(0.71, 0.35, nlSubmersion);
+    if (alignment <= coneStart) return 0.0;
     float segment = min(length(origin), shadowDistance * 0.90);
     vec3 stop = (gbufferModelViewInverse * vec4(ray * segment, 1.0)).xyz;
     vec3 start = gbufferModelViewInverse[3].xyz;
@@ -57,8 +58,9 @@ float airShaft(vec3 origin, float outside) {
         vec3 samplePos = mix(first, last, (float(index) + 0.51) / float(taps));
         if (frameMargin(samplePos.xy) > 0.0 && samplePos.z > 0.0 && samplePos.z < 1.0) samples += textureLod(shadowtex0, samplePos, 0.0);
     }
-    float cone = smoothstep(0.35, 0.99, alignment);
-    float strength = (samples / float(taps)) * outside * cone * cone;
+    float cone = smoothstep(coneStart, 0.99, alignment);
+    float eyeSky = smoothstep(72.0, 198.0, float(eyeBrightnessSmooth.y));
+    float strength = (samples / float(taps)) * outside * eyeSky * cone * cone;
     return strength * smoothstep(1.0, 24.0, segment) * (1.0 - 0.72 * stormCover());
 #else
     return 0.0;
@@ -68,16 +70,16 @@ float airShaft(vec3 origin, float outside) {
 vec3 brightTap(vec2 uv) {
     vec3 color = textureLod(colortex0, uv, 0.0).rgb;
     float peak = max(color.r, max(color.g, color.b));
-    return color * smoothstep(0.86, 1.70, peak);
+    return color * smoothstep(1.02, 1.86, peak);
 }
 
 vec3 bloomSeed(vec2 uv) {
 #if BLOOM > 0
-    vec2 axis = pixelSize() * 1.7;
-    vec3 glow = 2.0 * brightTap(uv) + brightTap(uv + axis) + brightTap(uv - axis);
+    vec2 axis = pixelSize() * 1.25;
+    vec3 glow = 3.0 * brightTap(uv) + brightTap(uv + axis) + brightTap(uv - axis);
     axis.y = -axis.y;
     glow += brightTap(uv + axis) + brightTap(uv - axis);
-    return sqrt(clamp(glow / 18.0, 0.0, 1.0));
+    return sqrt(clamp(glow / 21.0, 0.0, 1.0));
 #else
     return vec3(0.0);
 #endif
@@ -133,7 +135,10 @@ void main() {
         if (category != LIQUID && category != CLEAR_SOLID) obscurance = ambientContact(uv, origin, inView(normal));
         reflection = sceneReflection(uv, origin, normal, geometry.b, surface.g, category);
     }
-    float shaft = airShaft(origin, depth >= 1.0 ? 1.0 : smoothstep(0.67, 0.99, surface.r));
+#if defined(NL_OVERWORLD)
+    obscurance *= 0.55 + 0.30 * smoothstep(0.16, 0.95, surface.r);
+#endif
+    float shaft = airShaft(origin, depth >= 1.0 ? 1.0 : smoothstep(0.35, 0.95, surface.r));
     gl_FragData[0] = reflection;
     gl_FragData[1] = vec4(obscurance, shaft, localHeat(uv, -origin.z, category), edgeDepth(-origin.z));
 #if BLOOM > 0 || CAUSTICS > 0
