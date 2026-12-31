@@ -18,7 +18,7 @@ vec3 worldDirection(vec3 viewDirection) {
 }
 
 float stormCover() {
-#if defined(NL_OVERWORLD)
+#if defined(NL_OVERWORLD) && !defined(NL_MINING)
     return clamp(rainStrength * 0.84 + thunderStrength * 0.16, 0.0, 1.0);
 #else
     return 0.0;
@@ -26,7 +26,7 @@ float stormCover() {
 }
 
 float rainArea() {
-#if defined(NL_OVERWORLD)
+#if defined(NL_OVERWORLD) && !defined(NL_MINING)
     return float(biome_precipitation == 1 && isEyeInWater == 0) * (1.0 - nlSubmersion);
 #else
     return 0.0;
@@ -64,7 +64,11 @@ vec3 airColor(vec3 direction, vec3 sunDir) {
     vec3 zenith = mix(vec3(0.0021, 0.0042, 0.014), vec3(0.035, 0.205, 0.535), day);
     zenith = mix(zenith, linearColor(skyColor), 0.115);
     vec3 rim = mix(vec3(0.014, 0.027, 0.060), vec3(0.54, 0.755, 0.94), day);
+#if defined(NL_MINING)
+    rim = mix(rim, linearColor(skyColor), 0.10);
+#else
     rim = mix(rim, linearColor(fogColor), 0.18);
+#endif
     vec3 air = mix(zenith, rim, horizon);
     air += vec3(0.025, 0.112, 0.162) * (4.0 * horizon * (1.0 - horizon) * day);
     vec3 dusk = mix(vec3(0.083, 0.105, 0.265), vec3(0.86, 0.29, 0.116), horizon);

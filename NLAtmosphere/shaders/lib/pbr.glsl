@@ -24,7 +24,7 @@ bool readMaterial(vec2 uv, vec3 position, inout vec3 normal, inout Response resp
             normal = normalize(normal * sqrt(max(0.001, 1.0 - slopeSq)) + tangentNormal);
         }
         occlusion = mix(0.40, 1.0, detail.b);
-#if defined(NL_TERRAIN) && SURFACE_DETAIL == 2
+#if (defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)) && SURFACE_DETAIL == 2
         occlusion *= 0.85 + 0.15 * detail.a;
 #endif
     }

@@ -17,7 +17,6 @@ in vec2 lightUV;
 in vec2 lightLevel;
 in vec3 relativePos;
 in vec3 worldNormal;
-#include "/lib/relief.glsl"
 #if defined(NL_TERRAIN)
 flat in int blockKind;
 #else
@@ -25,6 +24,7 @@ uniform int currentRenderedItemId;
 uniform int blockEntityId;
 uniform vec4 entityColor;
 #endif
+#include "/lib/relief.glsl"
 
 void shadeSurface() {
     vec4 texel = texture(gtexture, baseUV);
@@ -37,19 +37,30 @@ void shadeSurface() {
 #if defined(NL_TERRAIN)
     int materialId = blockKind;
 #else
+#if defined(NL_BLOCK_ENTITY)
+    int materialId = blockEntityId;
+#else
     int materialId = currentRenderedItemId;
     if (materialId == 65535) materialId = 0;
-    if (materialId <= 0 && blockEntityId >= METAL && blockEntityId <= FIXTURE) materialId = blockEntityId;
+    if (materialId <= 0 && blockEntityId >= METAL && blockEntityId <= END_MASONRY) materialId = blockEntityId;
+#endif
     base.rgb = mix(base.rgb, linearColor(entityColor.rgb), entityColor.a);
 #endif
     int kind = identifyMaterial(materialId, texel * surfaceTint);
     bool armor = materialId >= 201 && materialId <= 204;
     bool emissive = kind == GLOW || kind == LAVA;
-#if !defined(NL_TERRAIN) && !defined(NL_ENTITY_BODY)
+#if !defined(NL_TERRAIN) && !defined(NL_ENTITY_BODY) && !defined(NL_BLOCK_ENTITY)
     emissive = emissive || (materialId <= 0 && lightLevel.x > 0.99 && lightLevel.y > 0.99);
 #endif
     bool missingNormal = dot(worldNormal, worldNormal) < 0.0001;
     vec3 geometric = missingNormal ? vec3(0.0, 1.0, 0.0) : normalize(worldNormal);
+#if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
+    vec3 face = cross(dFdx(relativePos), dFdy(relativePos));
+    if (missingNormal && dot(face, face) > 1e-24) {
+        geometric = normalize(face);
+        missingNormal = false;
+    }
+#endif
     vec3 normal = geometric;
     Response response = materialResponse(kind);
     float cavity = 1.0;
@@ -59,8 +70,15 @@ void shadeSurface() {
 #if PBR_SUPPORT == 2 || (PBR_SUPPORT == 1 && defined(MC_TEXTURE_FORMAT_LAB_PBR))
     authored = readMaterial(baseUV, relativePos, normal, response, cavity, glow);
 #endif
-#if defined(NL_TERRAIN) && SURFACE_DETAIL > 0
-    surfaceRelief(kind, texel, world, authored, normal, response, cavity);
+#if (defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)) && SURFACE_DETAIL > 0
+    surfaceRelief(kind, texel, authored, normal, response, cavity);
+#if defined(NL_END)
+    if (!authored) {
+        float attenuation = 1.0 - smoothstep(36.0, 400.0, dot(relativePos, relativePos));
+        normal = normalize(mix(geometric, normal, 0.64 * attenuation));
+        cavity = mix(1.0, cavity, 0.60 * attenuation);
+    }
+#endif
 #endif
     float lampWeight = 1.0;
 #if defined(NL_TERRAIN) && defined(NL_OVERWORLD)
@@ -88,6 +106,9 @@ void shadeSurface() {
         vec3 energy = emissive ? vec3(1.0) : light;
         if (kind == GLOW) energy *= 1.0 + 1.48 * smoothstep(0.22, 0.92, peak(base.rgb));
         if (kind == LAVA) energy = vec3(2.42, 1.85, 1.27);
+#if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
+        if (emissive && !authored) energy *= mix(1.0, cavity, 0.44);
+#endif
         gl_FragData[0] = vec4(base.rgb * energy, base.a);
         gl_FragData[1] = surfaceData(0.0, 0.0, kind == LAVA ? MOLTEN : RADIANT);
         gl_FragData[2] = vec4(0.5, 0.5, 1.0, 1.0);
@@ -96,8 +117,13 @@ void shadeSurface() {
 
     float distanceToEye = max(0.001, length(relativePos));
     vec3 toEye = -relativePos / distanceToEye;
+#if defined(NL_END)
+    vec3 toLight = vec3(0.0, 1.0, 0.0);
+    vec3 toSun = toLight;
+#else
     vec3 toLight = worldDirection(shadowLightPosition);
     vec3 toSun = worldDirection(sunPosition);
+#endif
     float exposed = smoothstep(0.957, 0.997, lightLevel.y);
     float openAir = smoothstep(0.38, 0.98, lightLevel.y);
     float ripple = 0.0;
@@ -117,6 +143,9 @@ void shadeSurface() {
     if (openAir > 0.0)
 #endif
         sunlit = visibility(relativePos, receiver, max(dot(receiver, toLight), 0.0), distanceToEye);
+#if defined(NL_END)
+    sunlit = mix(1.0, sunlit, smoothstep(0.025, 0.33, receiver.y));
+#endif
 #endif
     vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind, blades, lampWeight, direct);
 #if defined(NL_TERRAIN)
@@ -248,6 +277,9 @@ void shadeSurface() {
     vec3 radiance = kind == FIXTURE ? mix(diffuse, base.rgb * 2.68, glow) : diffuse + base.rgb * glow * 1.5;
     gl_FragData[0] = vec4(radiance, base.a);
     gl_FragData[1] = surfaceData(lightLevel.y, surfaceValue, category);
+#if defined(NL_END)
+    if (strength == 0.0 && kind != WATER) normal = geometric;
+#endif
     gl_FragData[2] = vec4(packNormal(normal), rough, 1.0);
 }
 

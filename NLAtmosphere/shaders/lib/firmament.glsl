@@ -1,7 +1,9 @@
+#ifndef NL_SKY_RESOLVE
 uniform vec3 cameraPosition;
+uniform ivec2 eyeBrightnessSmooth;
+#endif
 uniform ivec3 cameraPositionInt;
 uniform float nlClimate;
-uniform ivec2 eyeBrightnessSmooth;
 uniform int moonPhase;
 
 float skyField(vec2 point) {
@@ -27,7 +29,7 @@ vec3 starLayer(vec3 direction, float frequency, float density) {
 }
 
 vec3 northernLights(vec3 direction, float night) {
-#ifdef AURORA
+#if defined(AURORA) && !defined(NL_MINING)
     float cold = 1.0 - smoothstep(0.06, 0.47, nlClimate);
     float latitude = smoothstep(3200.0, 8700.0, abs(float(cameraPositionInt.z)));
     float visibility = night * max(cold, latitude) * (1.0 - smoothstep(0.005, 0.56, rainStrength));
@@ -64,7 +66,11 @@ vec3 vaporNoise(vec2 point) {
 
 vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
 #if CLOUDS > 0
-    float horizonDip = 0.018 + 0.205 * smoothstep(62.0, 208.0, cameraPosition.y);
+    float altitude = cameraPosition.y;
+#if defined(NL_MINING)
+    altitude -= 189.0;
+#endif
+    float horizonDip = 0.018 + 0.205 * smoothstep(62.0, 208.0, altitude);
     float elevation = direction.y + horizonDip;
     if (elevation <= 0.0) return air;
     float day = daylight(sunDir.y);

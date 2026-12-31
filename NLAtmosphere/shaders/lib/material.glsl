@@ -21,6 +21,7 @@ const int CLEAR_GLASS = 120;
 const int FIXTURE = 121;
 const int GRASS_BLADES = 122;
 const int TURF = 123;
+const int END_MASONRY = 124;
 const int LEATHER = 202;
 const int SHELL = 204;
 
@@ -41,20 +42,23 @@ bool iceSurface(int kind) {
 }
 
 int identifyMaterial(int materialId, vec4 texel) {
-#if defined(NL_TERRAIN)
+#if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
     if (materialId == GRASS_BLADES) return FOLIAGE;
     if (materialId == TURF) return SOIL;
+    if (materialId == END_MASONRY) return STONE;
+#else
+    if (materialId == 201 || materialId == 213) return METAL;
+    if (materialId == 203) return CLOTH;
+    if (materialId == 211) return woodenGrip(texel.rgb) ? WOOD : METAL;
+    if (materialId == 212) return WOOD;
+    if (materialId == LEATHER || materialId == SHELL) return materialId;
 #endif
     if (materialId == CLEAR_GLASS) return GLASS;
     if (materialId == FIXTURE) return FIXTURE;
-    if (materialId == 201 || materialId == 213) return METAL;
-    if (materialId == 203) return CLOTH;
-    if (materialId == 211 || materialId == MACHINE) return woodenGrip(texel.rgb) ? WOOD : METAL;
-    if (materialId == 212) return WOOD;
+    if (materialId == MACHINE) return woodenGrip(texel.rgb) ? WOOD : METAL;
     if (materialId >= METAL && materialId <= PATINA) return materialId;
-    if (materialId == LEATHER || materialId == SHELL) return materialId;
-#if defined(NL_TERRAIN)
-#if defined(NL_TRANSLUCENT)
+#if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
+#if defined(NL_TRANSLUCENT) || defined(NL_BLOCK_ENTITY)
     if (texel.a < 0.80) return GLASS;
 #else
     if (texel.a < 0.98) return FOLIAGE;
@@ -152,7 +156,11 @@ vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, v
     float skyWeight = (fresnel + coating) * strength * (0.14 + 0.82 * gloss);
     reflectionMask = clamp((fresnel + 0.12 * wet + 0.16 * pool + 0.03) * strength * gloss, 0.0, 0.69);
     vec3 surface = mix(diffuse * (1.0 - 0.24 * conductor), environment * tint, min(0.78, skyWeight));
+#if defined(NL_END)
+    vec3 lamp = vec3(0.66, 0.69, 0.91);
+#else
     vec3 lamp = mix(vec3(0.24, 0.44, 0.85), sunTint(toSun.y), daylight(toSun.y));
+#endif
     surface += lamp * tint * (direct * highlight * strength * (0.065 + 1.84 * gloss * gloss));
     return mix(matte, surface, smoothstep(0.32, 0.56, gloss));
 }

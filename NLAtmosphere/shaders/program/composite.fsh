@@ -19,6 +19,10 @@ const vec4 colortex2ClearColor = vec4(0.5, 0.5, 1.0, 1.0);
 #include "/lib/atmosphere.glsl"
 #include "/lib/screen.glsl"
 #include "/lib/rain.glsl"
+#if defined(NL_MINING)
+#define NL_SKY_RESOLVE 1
+#include "/lib/firmament.glsl"
+#endif
 #include "/lib/water.glsl"
 #include "/lib/camera.glsl"
 
@@ -197,7 +201,16 @@ vec3 airPerspective(vec3 scene, vec3 relativePos, float skylight, int category, 
         vec3 closeMist = mix(vec3(mistLight), mist, 0.47) * gain;
         scene = mix(scene, mix(closeMist, mist, horizon), veil);
 #endif
+#if defined(NL_MINING)
+        fog = mix(fog, horizonSky, distantEdge);
+#else
         fog = mix(fog, horizonSky, eyeSky * distantEdge);
+#endif
+    }
+#elif MODDED_SKY == 1
+    if (edgeFog > 0.0 && isEyeInWater == 0) {
+        float distantEdge = smoothstep(0.65, 0.88, endDistance / max(far, 1.0)) * smoothstep(40.0, 72.0, endDistance);
+        fog = mix(fog, airColor(direction, worldDirection(sunPosition)), distantEdge);
     }
 #endif
     return mix(scene, fog, edgeFog);
@@ -234,6 +247,19 @@ void main() {
     float depth = textureLod(depthtex0, screenUV, 0.0).r;
     vec3 view = viewAt(screenUV, depth);
     vec3 relativePos = (gbufferModelViewInverse * vec4(view, 1.0)).xyz;
+#if defined(NL_MINING) || (MODDED_SKY == 1 && !defined(NL_OVERWORLD) && !defined(NL_END) && !defined(NL_NETHER))
+    if (depth >= 1.0 && category == SKY_OR_FX && isEyeInWater == 0) {
+        vec3 tolerance = vec3(0.001);
+        if (all(lessThan(abs(scene - fogColor), tolerance)) || all(lessThan(abs(scene - linearColor(fogColor)), tolerance))) {
+            vec3 direction = worldDirection(view);
+            vec3 sun = worldDirection(sunPosition);
+            scene = airColor(direction, sun);
+#if defined(NL_MINING)
+            scene = overworldSky(scene, direction, sun);
+#endif
+        }
+    }
+#endif
     vec3 effects = softenLight(-view.z);
     if (depth < 1.0 && category != FIRST_PERSON && category != SKY_OR_FX) {
 #if defined(NL_OVERWORLD)

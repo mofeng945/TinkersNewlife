@@ -50,6 +50,11 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
     float storm = stormCover();
     float sunUp = smoothstep(-0.035, 0.24, sunHeight);
     float moonUp = 1.0 - smoothstep(-0.31, -0.01, sunHeight);
+#if defined(NL_MINING)
+    float aboveHorizon = smoothstep(0.012, 0.17, toLight.y);
+    sunUp *= aboveHorizon;
+    moonUp *= aboveHorizon;
+#endif
     float access = smoothstep(0.47, 0.99, level.y);
     vec3 vault = mix(vec3(0.039, 0.065, 0.127), vec3(0.345, 0.485, 0.705), day);
     vault = mix(vault, vec3(0.235, 0.271, 0.403), 0.61 * dusk);
@@ -88,20 +93,34 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
 #endif
     outdoors += (sunlight + moonlight) * (lit * beam);
     outdoors += lightning() * sky * vec3(0.48, 0.60, 0.84);
+#if defined(NL_MINING)
+    vec3 mineAmbient = vec3(0.49, 0.515, 0.55) * (0.73 + 0.27 * upward);
+    result = outdoors + mineAmbient * (1.0 - 0.80 * day * sky);
+    result += lamp * (0.77 - 0.26 * day * sky);
+#else
     result = outdoors + lamp * (1.0 - 0.43 * day * sky);
     result += (vec3(0.018, 0.022, 0.03) + 0.135 * lightmapRGB) * (1.0 - sky);
+#endif
 #elif defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
     direct = 0.27 * lit;
     vec3 coals = mix(vec3(0.25, 0.073, 0.031), vec3(0.113, 0.098, 0.133), upward);
     result = coals + lightmapRGB * 0.24 + lamp * vec3(0.94, 0.69, 0.52);
     result *= 0.83 + 0.32 * lit + 0.08 * normal.z;
-#elif defined(NL_END) && defined(END_SKY)
-    direct = 0.48 * lit;
-    result = vec3(0.235, 0.19, 0.327) + vec3(0.41, 0.44, 0.63) * lit;
-    result = (result + lightmapRGB * 0.19) * (0.69 + 0.31 * upward) + lamp * 0.72;
+#elif defined(NL_END)
+    float crown = smoothstep(-0.32, 0.92, incidence);
+    float overhead = crown * mix(0.25, 1.0, visibility);
+    direct = 0.31 * overhead;
+#ifdef END_SKY
+    vec3 diffuseSky = vec3(0.30, 0.268, 0.404) + vec3(0.36, 0.382, 0.535) * overhead;
 #else
-    direct = lit * smoothstep(0.38, 0.98, level.y);
-    result = lightmapRGB * (0.69 + 0.31 * upward + 0.37 * direct) * (1.0 - 0.20 * (1.0 - visibility));
+    vec3 diffuseSky = vec3(0.325 + 0.37 * overhead);
+#endif
+    result = diffuseSky * (0.77 + 0.23 * upward) + lamp * 0.72;
+#else
+    float beam = smoothstep(0.38, 0.98, level.y) * smoothstep(0.015, 0.18, toLight.y);
+    direct = lit * beam;
+    float shade = beam * smoothstep(0.0, 0.23, incidence) * (1.0 - visibility);
+    result = lightmapRGB * (0.69 + 0.31 * upward + 0.37 * direct) * (1.0 - 0.20 * shade);
 #endif
     result = mix(result, max(result, lightmapRGB), clamp(nightVision, 0.0, 1.0));
     return mix(result, min(result, lightmapRGB), clamp(darknessLightFactor * 2.0, 0.0, 1.0));
