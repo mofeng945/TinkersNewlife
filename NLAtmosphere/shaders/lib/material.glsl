@@ -44,6 +44,15 @@ const int SOUL_MAGMA = 143;
 const int SOUL_RUBY = 144;
 const int FUNGAL_STEM = 145;
 const int DRESSED_STONE = 146;
+const int QUARTZ_MASONRY = 147;
+const int NETHER_GOLD = 149;
+const int INFESTED_ROCK = 163;
+const int INFESTED_WOOD = 164;
+const int BRUSH_SAND = 165;
+const int BRUSH_SOIL = 166;
+const int BRUSH_SOUL = 167;
+const int BRUSH_ROCK = 168;
+const int BRUSH_PURPUR = 169;
 const int LEATHER = 202;
 const int SHELL = 204;
 
@@ -69,11 +78,24 @@ bool iceSurface(int kind) {
     return kind == ICE || kind == PACKED_ICE;
 }
 
+#if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
+int substrate(int sourceId) {
+    if (sourceId == NETHER_GOLD) return GILDED;
+    if (sourceId < INFESTED_ROCK || sourceId > BRUSH_PURPUR) return sourceId;
+    if (sourceId == INFESTED_WOOD) return WOOD;
+    if (sourceId == BRUSH_SAND) return SAND;
+    if (sourceId == BRUSH_SOIL) return SOIL;
+    if (sourceId == BRUSH_SOUL) return SOUL_EARTH;
+    if (sourceId == BRUSH_PURPUR) return DRESSED_STONE;
+    return STONE;
+}
+#endif
+
 int identifyMaterial(int materialId, vec4 texel) {
 #if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
     if (materialId == GRASS_BLADES) return FOLIAGE;
     if (materialId == TURF) return SOIL;
-    if (materialId == END_MASONRY || materialId == FORTRESS_BRICK || materialId == DRESSED_STONE) return STONE;
+    if (materialId == END_MASONRY || materialId == FORTRESS_BRICK || materialId == DRESSED_STONE || materialId == QUARTZ_MASONRY) return STONE;
     if (materialId >= NETHER_ROCK && materialId <= FUNGAL_STEM) {
         if (materialId == SOUL_EARTH) return SAND;
         if (materialId == NETHER_ALLOY) return METAL;

@@ -37,7 +37,7 @@ vec2 texelBevel(vec2 coord, vec3 color, float amount, inout float cavity) {
 }
 
 #if defined(NL_BLOCK_ENTITY)
-void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
+void surfaceRelief(int materialId, int kind, vec4 texel, bool authored, inout vec3 normal,
                    inout Response response, inout float cavity) {
     vec2 coord = baseUV * vec2(textureSize(gtexture, 0));
     vec2 texDx = dFdx(coord);
@@ -46,7 +46,7 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
     vec3 posDy = dFdy(relativePos);
     float footprint = max(length(texDx), length(texDy));
     float fade = (1.0 - smoothstep(0.18, 0.72, footprint)) * (1.0 - smoothstep(144.0, 576.0, dot(relativePos, relativePos)));
-    if (authored || texel.a < 0.025 || fade <= 0.0 || footprint < 0.00001) return;
+    if (authored || materialId == QUARTZ_MASONRY || texel.a < 0.025 || fade <= 0.0 || footprint < 0.00001) return;
     float amount = reliefGain(kind) * fade * smoothstep(0.025, 0.54, texel.a);
     vec3 grain = textureLod(noisetex, (coord * 2.0 + 0.5) / vec2(textureSize(noisetex, 0)), 0.0).rgb - 0.5;
     vec2 slope = grain.xy * (0.18 * amount);
@@ -145,7 +145,7 @@ vec3 grainRelief(vec2 point, ivec2 dimensions) {
 }
 #endif
 
-void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
+void surfaceRelief(int materialId, int kind, vec4 texel, bool authored, inout vec3 normal,
                    inout Response response, inout float cavity) {
     vec3 posDx = dFdx(relativePos);
     vec3 posDy = dFdy(relativePos);
@@ -157,41 +157,41 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
     if (kind == LAVA) return;
 #endif
-    if (authored || nearFade <= 0.0 || texel.a < 0.001) return;
+    if (authored || materialId == QUARTZ_MASONRY || nearFade <= 0.0 || texel.a < 0.001) return;
     bool metal = metalSurface(kind);
     bool ice = iceSurface(kind);
     bool porous = kind == SOIL || kind == SAND || kind == MUD;
     bool rugged = porous || kind == STONE || kind == WOOD;
-    bool lawn = blockKind == TURF && normal.y > 0.95;
+    bool lawn = materialId == TURF && normal.y > 0.95;
     float reliefScale = rugged && !lawn ? RELIEF_STRENGTH : 1.0;
     float intensity = lawn ? 1.0 : reliefGain(kind);
     if (rugged && !lawn) intensity *= 1.22;
-    if (blockKind == DRESSED_STONE) {
+    if (materialId == DRESSED_STONE) {
         intensity *= 0.76;
         reliefScale *= 0.61;
     }
     vec3 slope = vec3(0.0);
 #ifdef NL_NETHER_SURFACES
-    if (blockKind >= NETHER_ROCK && blockKind <= SOUL_RUBY) {
+    if (materialId >= NETHER_ROCK && materialId <= SOUL_RUBY) {
         if (kind == GLOW || kind == FOLIAGE || kind == FIXTURE) return;
         float height = reliefHeight(texel.rgb);
-        bool porousRock = blockKind == NETHER_ROCK || blockKind == SOUL_EARTH;
-        bool cut = blockKind == CUT_BASALT || blockKind == CUT_BLACKSTONE || blockKind == WEEPING_GLASS;
+        bool porousRock = materialId == NETHER_ROCK || materialId == SOUL_EARTH;
+        bool cut = materialId == CUT_BASALT || materialId == CUT_BLACKSTONE || materialId == WEEPING_GLASS;
         float amount = nearFade * (cut ? 0.42 : (metal ? 0.30 : RELIEF_STRENGTH));
         if (porousRock) {
             float hollow = 1.0 - smoothstep(0.12, 0.30, height);
             cavity *= 1.0 + (0.063 - 0.28 * hollow) * amount;
         }
-        if (blockKind == BASALT) {
+        if (materialId == BASALT) {
             cavity *= 1.0 + (smoothstep(0.14, 0.37, height) - 0.5) * 0.34 * amount;
             amount *= 1.44;
         }
 #if SURFACE_DETAIL == 2
         slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, amount, false, cavity, response.roughness);
-        if (blockKind == BASALT) slope.y *= 0.44;
+        if (materialId == BASALT) slope.y *= 0.44;
 #endif
         if (porousRock || metal) {
-            vec2 scale = metal ? vec2(0.5, 5.0) : (blockKind == SOUL_EARTH ? vec2(4.0) : vec2(2.0));
+            vec2 scale = metal ? vec2(0.5, 5.0) : (materialId == SOUL_EARTH ? vec2(4.0) : vec2(2.0));
             float coverage = max(length(texDx * scale), length(texDy * scale));
             float resolved = amount * (1.0 - smoothstep(0.35, 1.06, coverage));
             if (resolved > 0.0) {
@@ -203,7 +203,7 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
                 } else {
                     slope += (grain - normal * dot(normal, grain)) * (0.32 * resolved);
                 }
-                cavity *= 1.0 + grain.z * (blockKind == SOUL_EARTH ? 0.78 : 0.42) * resolved;
+                cavity *= 1.0 + grain.z * (materialId == SOUL_EARTH ? 0.78 : 0.42) * resolved;
             }
         }
         normal = normalize(normal + slope);
@@ -212,7 +212,7 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
     }
 #endif
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
-    if (blockKind == FORTRESS_BRICK) {
+    if (materialId == FORTRESS_BRICK) {
 #if SURFACE_DETAIL == 2
         slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, 1.52 * intensity * nearFade, false, cavity, response.roughness);
         normal = normalize(normal + slope);

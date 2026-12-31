@@ -25,6 +25,18 @@ uniform int blockEntityId;
 uniform vec4 entityColor;
 #endif
 #include "/lib/relief.glsl"
+#if defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT) && SURFACE_DETAIL > 0
+#ifdef DISCOVERY_MARKS
+#define NL_DISCOVERY_MARKS 1
+#include "/lib/discovery.glsl"
+#endif
+#endif
+#if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
+#ifdef ORE_GLOW
+#define NL_ORE_GLOW 1
+#include "/lib/ore_glow.glsl"
+#endif
+#endif
 #ifdef NL_NETHER_SURFACES
 #include "/lib/nether_surface.glsl"
 #endif
@@ -59,6 +71,10 @@ void shadeSurface() {
 #endif
     base.rgb = mix(base.rgb, linearColor(entityColor.rgb), entityColor.a);
 #endif
+#if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
+    int sourceId = materialId;
+    materialId = substrate(sourceId);
+#endif
     int kind = identifyMaterial(materialId, texel * surfaceTint);
     bool armor = materialId >= 201 && materialId <= 204;
     bool emissive = kind == GLOW || kind == LAVA;
@@ -90,6 +106,7 @@ void shadeSurface() {
     Response response = materialResponse(kind);
 #if defined(NL_TERRAIN) && defined(MATERIAL_REFLECTION)
     if (materialId == DRESSED_STONE) response = Response(0.70, 0.051, 0.34, 0.055, 0.94);
+    if (materialId == QUARTZ_MASONRY) response = Response(0.68, 0.046, 0.25, 0.04, 0.80);
 #endif
     float cavity = 1.0;
     float glow = 0.0;
@@ -107,7 +124,13 @@ void shadeSurface() {
     }
 #endif
 #if (defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)) && SURFACE_DETAIL > 0
-    surfaceRelief(kind, texel, authored, normal, response, cavity);
+    surfaceRelief(materialId, kind, texel, authored, normal, response, cavity);
+#ifdef NL_DISCOVERY_MARKS
+    float footprint = max(length(dFdx(relativePos)), length(dFdy(relativePos)));
+    if (sourceId >= INFESTED_ROCK && sourceId <= BRUSH_PURPUR && !authored && texel.a > 0.98) {
+        discoveryMarks(sourceId, geometric, footprint, base.rgb, normal);
+    }
+#endif
 #if defined(NL_END)
     if (!authored) {
         float attenuation = 1.0 - smoothstep(36.0, 400.0, dot(relativePos, relativePos));
@@ -375,6 +398,9 @@ void shadeSurface() {
     }
 #endif
     vec3 radiance = kind == FIXTURE ? mix(diffuse, base.rgb * 2.68, glow) : diffuse + base.rgb * glow * 1.5;
+#ifdef NL_ORE_GLOW
+    if (!authored && texel.a > 0.98) radiance = mineralLight(sourceId, texel.rgb, base.rgb, irradiance, radiance);
+#endif
     gl_FragData[0] = vec4(radiance, base.a);
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
     gl_FragData[1] = surfaceData(lightLevel.x, surfaceValue, category);
