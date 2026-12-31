@@ -15,6 +15,12 @@ uniform float nlSubmersion;
 
 #if defined(NL_OVERWORLD) && !defined(NL_MINING)
 #define NL_NATURAL_SKY 1
+#ifdef LANDSCAPE_LIGHT
+#define NL_LANDSCAPE 1
+#endif
+#if CLOUDS > 0 && MOUNTAIN_CLOUDS > 0
+#define NL_CLOUD_BANKS 1
+#endif
 #ifdef ROUND_BLOCK_LIGHT
 #define NL_SOFT_LAMP 1
 #if SHADOW_QUALITY > 1
@@ -34,6 +40,12 @@ float stormCover() {
     return 0.0;
 #endif
 }
+
+#ifdef NL_NATURAL_SKY
+float clearWeather() {
+    return 1.0 - smoothstep(0.0, 0.82, stormCover());
+}
+#endif
 
 float rainArea() {
 #if defined(NL_OVERWORLD) && !defined(NL_MINING)
@@ -98,6 +110,11 @@ vec3 airColor(vec3 direction, vec3 sunDir) {
     rim = mix(rim, rose, afterglow);
     vec3 air = mix(zenith, rim, horizon);
     air += mix(vec3(0.005, 0.074, 0.129), vec3(0.081, 0.074, 0.127), twilight) * (4.0 * horizon * (1.0 - horizon) * day);
+#ifdef NL_LANDSCAPE
+    float clearDay = day * (1.0 - twilight);
+    air *= 1.0 - vec3(0.31, 0.25, 0.21) * (clearDay * (1.0 - horizon));
+    air += vec3(0.155, 0.108, 0.052) * (clearDay * horizon * (0.44 + 0.56 * forward));
+#endif
     float separation = 1.0 - facing;
     float halo = forward / (1.0 + 22.0 * separation);
     float glow = halo * (0.31 + 1.18 * afterglow) + halo * halo * 0.57;

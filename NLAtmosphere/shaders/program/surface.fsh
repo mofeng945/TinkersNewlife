@@ -241,6 +241,9 @@ void shadeSurface() {
 #if defined(NL_OVERWORLD)
     float skyFill = smoothstep(0.12, 0.87, lightLevel.y) * daylight(toSun.y);
     occlusion *= 1.0 - (kind == FOLIAGE ? 0.42 : 0.23) * skyFill;
+#if defined(NL_LANDSCAPE) && !defined(NL_TRANSLUCENT)
+    if (kind == SNOW || kind == STONE || kind == WOOD) occlusion = min(1.0, occlusion * (1.0 + 0.48 * skyFill * (1.0 - stormCover()) * smoothstep(0.55, 0.96, lightLevel.y)));
+#endif
 #endif
     irradiance *= 1.0 - 0.90 * occlusion;
 #endif

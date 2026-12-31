@@ -55,13 +55,7 @@ vec3 northernLights(vec3 direction, float night) {
 }
 
 #if CLOUDS > 0
-uniform sampler2D noisetex;
-
-vec3 vaporNoise(vec2 point) {
-    vec2 blend = fract(point);
-    vec2 pixel = floor(point) + blend * blend * (3.0 - 2.0 * blend);
-    return textureLod(noisetex, (pixel + 0.5) / vec2(textureSize(noisetex, 0)), 0.0).rgb;
-}
+#include "/lib/cloud_field.glsl"
 #endif
 
 #ifdef NL_NATURAL_SKY

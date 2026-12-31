@@ -150,6 +150,14 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
         lit = mix(lit, softLight, 0.23);
         outdoors *= mix(vec3(1.0), vec3(0.82, 0.913, 1.064), day * (1.0 - 0.79 * lit));
     }
+#ifdef NL_LANDSCAPE
+    float relief = sunUp * (1.0 - storm) * smoothstep(0.55, 0.96, level.y);
+    float facing = smoothstep(-0.12, 0.78, incidence) * visibility;
+    float exposure = relief * (kind == FOLIAGE ? 0.21 : (kind == SNOW ? 0.74 : 0.46));
+    outdoors *= 1.0 - vec3(1.02, 0.97, 0.88) * exposure * (1.0 - 0.65 * facing);
+    if (kind == SNOW || kind == STONE || kind == WOOD) lit *= 1.0 - 0.43 * relief * (1.0 - smoothstep(0.06, 0.54, incidence));
+    sunlight *= 1.0 + vec3(0.39, 0.29, 0.18) * relief;
+#endif
 #endif
     sunlight *= 0.82;
 #endif

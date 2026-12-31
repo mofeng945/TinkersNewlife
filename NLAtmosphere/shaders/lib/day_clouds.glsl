@@ -1,18 +1,15 @@
 vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
 #if CLOUDS > 0
-    float dip = 0.016 + 0.18 * smoothstep(62.0, 210.0, cameraPosition.y);
+    float highland = smoothstep(112.0, 224.0, cameraPosition.y);
+    float dip = 0.016 + 0.043 * highland;
     float elevation = direction.y + dip;
     if (elevation <= 0.0) return air;
     float day = daylight(sunDir.y);
     float dusk = goldenHour(sunDir.y) * smoothstep(-0.20, -0.018, sunDir.y);
     float storm = stormCover();
-    float clock = mod(frameTimeCounter, 3600.0) * 0.00174532925;
-    vec2 wind = vec2(4.6 * sin(clock), 3.5 * (1.0 - cos(clock)));
-    vec2 drift = cameraPosition.xz * 0.0081 + wind;
-    vec2 projection = direction.xz / (elevation + 0.156);
-    vec2 base = projection * 2.68 + drift;
-    vec3 broad = vaporNoise(base * 0.48 + vec2(8.9, 2.3));
-    base += (broad.gb - 0.5) * 0.74;
+    vec2 wind = cloudWind();
+    vec2 base = cloudPlane(cameraPosition, direction) + wind;
+    vec3 broad = cloudMass(base);
     vec3 lower = vaporNoise(base);
     mat2 turn = mat2(1.57, 1.12, -1.12, 1.57);
     vec2 detail = turn * base + vec2(4.32, 1.93) - wind * 0.35;
@@ -24,7 +21,7 @@ vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
     float crown = body + 0.12 * (lobes.b - 0.5);
     float slope = 0.23 * (lobes.b - lower.b);
 #if CLOUDS == 2
-    vec2 top = base - projection * 0.31 + (lower.gb - 0.5) * 0.22;
+    vec2 top = base + direction.xz * (0.245 / (elevation + 0.17)) + (lower.gb - 0.5) * 0.22;
     vec3 upper = vaporNoise(top);
     vec2 folds = turn * detail * 1.32 + lobes.rb * 0.76 + 3.7;
     vec3 billow = vaporNoise(folds);
@@ -40,17 +37,17 @@ vec3 cloudDeck(vec3 air, vec3 direction, vec3 sunDir) {
     float ridge = vaporNoise(detail + turn * toward * 0.72).g;
     slope = 0.95 * (upper.r - blocker) + 0.64 * (lobes.g - ridge) + 0.43 * (upper.r - lower.r) + 0.73 * contour;
 #endif
-    float fill = 0.54 - 0.23 * storm;
+    float fill = 0.543 + 0.072 * highland * (1.0 - storm) - 0.23 * storm;
     float thickness = max(body, crown - 0.019) - fill;
     float edge = smoothstep(-0.047, 0.082, thickness);
-    float opacity = edge * smoothstep(0.0, 0.235, elevation);
+    float opacity = edge * smoothstep(0.0, 0.202, elevation) * (1.0 - 0.44 * highland * (1.0 - storm));
     if (opacity < 0.001) return air;
     float rim = 1.0 - smoothstep(-0.036, 0.151, thickness);
     float facing = clamp(dot(direction, sunDir), 0.0, 1.0);
     float forward = facing * facing / (1.0 + 13.0 * (1.0 - facing));
     float light = smoothstep(-0.12, 0.99, 0.29 + slope + 0.39 * rim + 0.64 * (crown - body));
-    vec3 shade = mix(vec3(0.005, 0.010, 0.025), vec3(0.254, 0.347, 0.542), day);
-    vec3 lit = mix(vec3(0.034, 0.049, 0.089), vec3(1.43, 1.43, 1.38), day);
+    vec3 shade = mix(vec3(0.005, 0.010, 0.025), vec3(0.186, 0.268, 0.435), day);
+    vec3 lit = mix(vec3(0.034, 0.049, 0.089), vec3(1.62, 1.54, 1.40), day);
     shade = mix(shade, vec3(0.198, 0.168, 0.279), dusk);
     lit = mix(lit, vec3(1.24, 0.809, 0.754), dusk);
     vec3 cloud = mix(shade, lit, light);

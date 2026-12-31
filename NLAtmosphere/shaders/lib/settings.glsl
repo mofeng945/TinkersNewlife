@@ -20,6 +20,8 @@
 #define SHADOW_QUALITY 2 // [1 2 3]
 #define SHADOW_DISTANCE 56.0 // [32.0 40.0 48.0 56.0 64.0 80.0 96.0]
 #define CLOUDS 2 // [0 1 2]
+#define MOUNTAIN_CLOUDS 1 // [0 1 2]
+#define LANDSCAPE_LIGHT
 #define AERIAL_PERSPECTIVE 2 // [0 1 2 3]
 #define SUN_GLOW 1.00 // [0.00 0.50 0.75 1.00 1.25 1.50]
 #define EXPOSURE 1.00 // [0.80 0.85 0.90 0.95 1.00 1.05 1.10 1.15 1.20]

@@ -21,6 +21,9 @@ const int colortex5Format = RGBA8;
 #include "/lib/firmament.glsl"
 #else
 uniform float frameTimeCounter;
+#ifdef NL_CLOUD_BANKS
+#include "/lib/cloud_field.glsl"
+#endif
 #endif
 #include "/lib/reflections.glsl"
 #ifdef NL_LAMP_FIELD
@@ -69,6 +72,55 @@ float ambientContact(vec2 uv, vec3 origin, vec3 normal) {
     return 0.0;
 #endif
 }
+
+#if defined(NL_LANDSCAPE) && SSAO > 0
+float ridgeContact(vec2 uv, vec3 origin, vec3 normal, vec3 sun) {
+    float distance = length(origin);
+    float fade = smoothstep(31.0, 49.0, -origin.z) * (1.0 - smoothstep(116.0, 164.0, distance));
+    if (fade <= 0.0) return 0.0;
+    vec2 radius = vec2(gbufferProjection[0].x, gbufferProjection[1].y) * (-0.5 / origin.z);
+    vec2 axis = vec2(0.941, 0.339);
+    const int taps = SSAO == 1 ? 3 : 4;
+    float recess = 0.0;
+    vec2 slope = vec2(0.0);
+    for (int index = 0; index < taps; ++index) {
+        float span = 0.78 + 0.63 * float(index);
+        vec2 offset = axis;
+        vec2 tap = uv + radius * offset * span;
+#if SSAO == 1
+        axis = mat2(-0.5, 0.866, -0.866, -0.5) * axis;
+#else
+        axis = vec2(-axis.y, axis.x);
+#endif
+        if (frameMargin(tap) <= 0.0) continue;
+        float sampleDepth = textureLod(depthtex0, tap, 0.0).r;
+        vec3 delta = viewAt(tap, sampleDepth) - origin;
+        float gap = dot(delta, delta);
+        float nearby = (1.0 - smoothstep(6.25, 49.0, gap)) * smoothstep(0.0, 0.024, frameMargin(tap));
+        slope -= offset * clamp(delta.z / span, -1.8, 1.8) * nearby;
+        vec3 direction = delta * inversesqrt(max(gap, 0.01));
+        float rise = smoothstep(0.08, 0.85, dot(normal, direction));
+        float towardLight = smoothstep(0.15, 0.96, dot(sun, direction));
+        recess += rise * (0.89 + 1.21 * towardLight) * nearby;
+    }
+    slope *= 2.0 / float(taps);
+    vec3 hillside = normalize(vec3(slope, 1.0 - dot(slope, origin.xy / origin.z)));
+    float exposure = smoothstep(-0.24, 0.92, dot(hillside, sun));
+    return fade * min(0.55, recess * ((1.55 - 0.94 * exposure) / float(taps)));
+}
+#endif
+
+#ifdef NL_CLOUD_BANKS
+float cloudShade(vec3 origin, vec3 normal, vec3 sun) {
+    float light = max(dot(normal, sun), 0.0) * smoothstep(0.08, 0.35, sun.y) * clearWeather();
+    if (light <= 0.0) return 0.0;
+    vec3 position = cameraPosition + (gbufferModelViewInverse * vec4(origin, 1.0)).xyz;
+    vec2 base = cloudPlane(position, sun) + cloudWind();
+    vec3 broad = cloudMass(base);
+    float cover = 0.42 * broad.r + 0.58 * vaporNoise(base).r;
+    return 0.49 * light * smoothstep(0.49, 0.78, cover) * (1.0 - smoothstep(275.0, 337.0, position.y));
+}
+#endif
 
 float airShaft(vec2 uv, vec3 origin, float depth, float skylight, int category) {
 #if defined(NL_OVERWORLD) && defined(SHADOWS) && LIGHT_SHAFTS > 0
@@ -220,6 +272,18 @@ void main() {
 #endif
         vec3 normal = unpackNormal(geometry.rg);
         if (category != LIQUID && category != CLEAR_SOLID && category != GLAZING) obscurance = ambientContact(uv, origin, inView(normal));
+#if (defined(NL_LANDSCAPE) && SSAO > 0) || defined(NL_CLOUD_BANKS)
+        if ((category == GROUND || category == MEADOW || category == ALLOY) && isEyeInWater == 0 && surface.r > 0.55) {
+            vec3 sun = worldDirection(sunPosition);
+            float skyAccess = smoothstep(0.55, 0.96, surface.r);
+#if defined(NL_LANDSCAPE) && SSAO > 0
+            if (sun.y > -0.16) obscurance += ridgeContact(uv, origin, inView(normal), inView(sun)) * (daylight(sun.y) * skyAccess);
+#endif
+#ifdef NL_CLOUD_BANKS
+            obscurance += (1.0 - obscurance) * cloudShade(origin, normal, sun) * skyAccess;
+#endif
+        }
+#endif
 #if defined(NL_OVERWORLD)
         if (category == MEADOW) {
             localEffect += 4.0 * meadowShift(uv, -origin.z, surface.g);

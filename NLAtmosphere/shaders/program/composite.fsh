@@ -25,6 +25,9 @@ const vec4 colortex2ClearColor = vec4(0.5, 0.5, 1.0, 1.0);
 #endif
 #include "/lib/water.glsl"
 #include "/lib/camera.glsl"
+#ifdef NL_CLOUD_BANKS
+#include "/lib/mountain_clouds.glsl"
+#endif
 
 uniform sampler2D colortex3;
 uniform sampler2D colortex4;
@@ -407,6 +410,12 @@ void main() {
     if (isEyeInWater == 1 && category != RADIANT && category != SKY_OR_FX) caustic = textureLod(colortex5, screenUV, 0.0).a;
 #endif
     if (depth < 1.0 || isEyeInWater != 0) scene = airPerspective(scene, relativePos, surface.r, category, caustic);
+#ifdef NL_CLOUD_BANKS
+    bool backdrop = depth >= 1.0 && category == SKY_OR_FX;
+    if (isEyeInWater == 0 && (backdrop || category == GROUND || category == ALLOY || category == CLEAR_SOLID || category == RAIN_FILM)) {
+        scene = mountainClouds(scene, relativePos, backdrop ? 1.0 : surface.r, backdrop);
+    }
+#endif
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
     else if (category == SKY_OR_FX && (all(lessThan(abs(scene - fogColor), vec3(0.002))) || all(lessThan(abs(scene - linearColor(fogColor)), vec3(0.002))))) {
         float low;
