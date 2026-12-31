@@ -37,6 +37,7 @@ vec4 temporalResolve(vec3 color, vec3 relativePos, float depth, int category, fl
     vec3 clipped = clamp(history.rgb, color - extent, color + extent);
     float motion = length((previous.xy - screenUV) / pixel);
     float trust = 0.78 * (1.0 - smoothstep(1.0, 26.0, motion));
+    if (category == BASIN) trust *= 0.28;
     trust *= (1.0 - 0.82 * reflection) * (1.0 - smoothstep(0.06, 0.32, length(history.rgb - color)));
     return vec4(mix(color, clipped, trust), depth);
 }

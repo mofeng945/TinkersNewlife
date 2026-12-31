@@ -1,3 +1,36 @@
+vec3 filteredHit(vec2 uv, float hitZ, float travel, float rough, int quality) {
+    vec3 center = textureLod(colortex0, uv, 0.0).rgb;
+    float span = clamp(travel / max(hitZ, 0.25), 0.0, 1.5);
+    float radius = REFLECTION_BLUR * (0.32 + rough * (6.0 + 20.0 * span));
+    radius *= clamp(1.0 / (pixelSize().y * 900.0), 0.67, 1.80);
+    if (radius < 0.55) return center;
+    radius = min(radius, quality == 1 ? 2.35 : (quality == 2 ? 5.0 : 8.0));
+    float depthRange = 0.12 + hitZ * 0.034;
+    vec2 axis = vec2(0.934, 0.357);
+    int samples = quality == 1 || radius < 1.35 ? 2 : (quality == 2 || radius < 2.6 ? 4 : 6);
+    float total = 1.35;
+    vec3 sum = center * total;
+    for (int index = 0; index < 6; ++index) {
+        if (index >= samples) break;
+        float ring = (float(index) + 0.46) / float(samples);
+        vec2 tap = uv + axis * pixelSize() * (radius * sqrt(ring));
+        axis = samples == 2 ? -axis : mat2(-0.7374, 0.6755, -0.6755, -0.7374) * axis;
+        if (frameMargin(tap) < 0.001) continue;
+        float tapZ = eyeDepth(textureLod(depthtex0, tap, 0.0).r);
+        float difference = abs(tapZ - hitZ);
+        if (difference >= depthRange) continue;
+        int source = surfaceType(metadata(tap));
+        if (source == FIRST_PERSON) continue;
+#ifndef EFFECT_REFLECTION
+        if (source == SKY_OR_FX) continue;
+#endif
+        float weight = (1.0 - 0.59 * ring) * (1.0 - smoothstep(0.25 * depthRange, depthRange, difference));
+        sum += textureLod(colortex0, tap, 0.0).rgb * weight;
+        total += weight;
+    }
+    return sum / total;
+}
+
 vec4 sceneReflection(vec2 originUV, vec3 origin, vec3 normal, float rough, float weight, int category) {
     int quality = category == LIQUID ? WATER_REFLECTION : REFLECTION_QUALITY;
     if (quality == 0 || weight < 0.022 || rough > 0.56 || category == FIRST_PERSON) return vec4(0.0);
@@ -75,12 +108,8 @@ vec4 sceneReflection(vec2 originUV, vec3 origin, vec3 normal, float rough, float
         confidence *= 1.0 - smoothstep(0.55, 1.0, max(distanceToEye, upper) / reach);
         confidence *= 1.0 - smoothstep(0.45, 1.0, mismatch / thickness);
         confidence *= 1.0 - smoothstep(0.32, 0.56, rough);
-        vec3 color = textureLod(colortex0, uv, 0.0).rgb;
-        if (rough > 0.11) {
-            vec2 radius = pixelSize() * min(3.8, rough * (2.5 + upper * 0.45));
-            vec2 offset = radius * vec2(0.93, 0.37);
-            color = 0.5 * color + 0.25 * (textureLod(colortex0, uv + offset, 0.0).rgb + textureLod(colortex0, uv - offset, 0.0).rgb);
-        }
+        if (confidence < 0.003) break;
+        vec3 color = filteredHit(uv, -hit.z, upper, rough, quality);
 #ifdef EFFECT_REFLECTION
         if (targetKind == RADIANT || targetKind == ACTOR || targetKind == PLATE) color *= 1.26;
 #endif

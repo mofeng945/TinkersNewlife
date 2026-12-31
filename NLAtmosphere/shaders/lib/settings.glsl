@@ -2,9 +2,13 @@
 #define ARMOR_REFLECTION
 #define WALL_REFLECTION
 #define REFLECTION_QUALITY 2 // [0 1 2 3]
+#define SURFACE_DETAIL 2 // [0 1 2]
+#define REFLECTION_BLUR 1.00 // [0.00 0.50 0.75 1.00 1.25 1.50 2.00]
 #define RAIN_FOG
 #define PUDDLES
 #define RAIN_RIPPLES
+#define PUDDLE_AMOUNT 1.00 // [0.50 0.75 1.00 1.25 1.50]
+#define RIPPLE_STRENGTH 1.00 // [0.50 0.75 1.00 1.25 1.50]
 #define SHADOWS
 #define ENTITY_SHADOWS 1 // [0 1]
 #define SHADOW_QUALITY 2 // [1 2 3]

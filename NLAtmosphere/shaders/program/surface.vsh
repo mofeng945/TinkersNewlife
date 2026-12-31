@@ -11,6 +11,10 @@ out vec3 worldNormal;
 #if defined(NL_TERRAIN)
 in vec4 mc_Entity;
 flat out int blockKind;
+#if SURFACE_DETAIL == 2
+in vec2 mc_midTexCoord;
+flat out vec4 tileBounds;
+#endif
 #endif
 
 void main() {
@@ -27,5 +31,10 @@ void main() {
     lightLevel = clamp(gl_MultiTexCoord1.xy / 240.0, 0.0, 1.0);
 #if defined(NL_TERRAIN)
     blockKind = int(mc_Entity.x);
+#if SURFACE_DETAIL == 2
+    vec2 middle = (gl_TextureMatrix[0] * vec4(mc_midTexCoord, 0.0, 1.0)).xy;
+    vec2 extent = abs(baseUV - middle);
+    tileBounds = vec4(middle - extent, middle + extent);
+#endif
 #endif
 }

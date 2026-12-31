@@ -12,6 +12,12 @@ const int CRYSTAL = 111;
 const int MACHINE = 112;
 const int SAND = 113;
 const int LAVA = 114;
+const int ICE = 115;
+const int PACKED_ICE = 116;
+const int MUD = 117;
+const int COPPER = 118;
+const int PATINA = 119;
+const int CLEAR_GLASS = 120;
 const int LEATHER = 202;
 const int SHELL = 204;
 
@@ -23,12 +29,21 @@ bool woodenGrip(vec3 color) {
     return color.r > color.g * 1.22 && color.g > color.b * 1.19 && color.g < 0.49;
 }
 
+bool metalSurface(int kind) {
+    return kind == METAL || kind == COPPER || kind == PATINA;
+}
+
+bool iceSurface(int kind) {
+    return kind == ICE || kind == PACKED_ICE;
+}
+
 int identifyMaterial(int materialId, vec4 texel) {
+    if (materialId == CLEAR_GLASS) return GLASS;
     if (materialId == 201 || materialId == 213) return METAL;
     if (materialId == 203) return CLOTH;
     if (materialId == 211 || materialId == MACHINE) return woodenGrip(texel.rgb) ? WOOD : METAL;
     if (materialId == 212) return WOOD;
-    if (materialId >= METAL && materialId <= LAVA) return materialId;
+    if (materialId >= METAL && materialId <= PATINA) return materialId;
     if (materialId == LEATHER || materialId == SHELL) return materialId;
 #if defined(NL_TERRAIN)
     if (texel.a < 0.80) return GLASS;
@@ -52,15 +67,21 @@ Response materialResponse(int kind) {
     if (kind == GLOW) return Response(1.0, 0.0, 0.0, 0.0, 0.0);
     if (kind == WATER) return Response(0.115, 0.027, 0.72, 0.05, 0.0);
 #ifdef MATERIAL_REFLECTION
-    if (kind == METAL) return Response(0.235, 0.69, 0.79, 0.90, 0.70);
-    if (kind == GLASS) return Response(0.10, 0.084, 0.75, 0.38, 0.28);
+    if (kind == METAL) return Response(0.26, 0.71, 0.76, 0.86, 0.47);
+    if (kind == COPPER) return Response(0.315, 0.64, 0.71, 0.93, 0.54);
+    if (kind == PATINA) return Response(0.49, 0.285, 0.49, 0.64, 0.64);
+    if (kind == GLASS) return Response(0.105, 0.066, 0.82, 0.13, 0.23);
+    if (kind == ICE) return Response(0.205, 0.101, 0.77, 0.41, 0.13);
+    if (kind == PACKED_ICE) return Response(0.365, 0.126, 0.64, 0.48, 0.14);
     if (kind == CRYSTAL) return Response(0.18, 0.14, 0.61, 0.59, 0.19);
     if (kind == LEATHER) return Response(0.72, 0.036, 0.16, 0.20, 0.40);
     if (kind == SHELL) return Response(0.61, 0.05, 0.21, 0.27, 0.45);
     if (kind == WOOD) return Response(0.77, 0.034, 0.18, 0.15, 0.48);
-    if (kind == SOIL) return Response(0.91, 0.023, 0.11, 0.08, 0.38);
+    if (kind == SOIL) return Response(0.88, 0.023, 0.12, 0.08, 0.48);
+    if (kind == MUD) return Response(0.62, 0.049, 0.29, 0.095, 0.82);
     if (kind == STONE) return Response(0.81, 0.041, 0.20, 0.05, 1.0);
-    if (kind == SAND || kind == SNOW) return Response(0.96, 0.021, 0.04, 0.0, 0.08);
+    if (kind == SAND) return Response(0.935, 0.024, 0.067, 0.0, 0.27);
+    if (kind == SNOW) return Response(0.96, 0.021, 0.04, 0.0, 0.08);
     if (kind == FOLIAGE) return Response(0.76, 0.03, 0.12, 0.11, 0.26);
     return Response(0.93, 0.022, 0.066, 0.07, 0.17);
 #else
@@ -70,8 +91,8 @@ Response materialResponse(int kind) {
 
 float coatedRoughness(Response response, float wet, float pool) {
     float sheen = max(wet, pool);
-    float rough = mix(response.roughness, min(response.roughness, 0.32), sheen);
-    return mix(rough, 0.075, pool);
+    float rough = mix(response.roughness, min(response.roughness, 0.395), sheen);
+    return mix(rough, 0.165, pool);
 }
 
 vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, vec3 toEye,
@@ -86,8 +107,10 @@ vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, v
     vec3 matte = diffuse + vec3(1.0, 0.90, 0.76) * (0.087 * direct * strength * gloss * sheen * sheen);
     reflectionMask = 0.0;
     if (rough >= 0.68) return matte;
-    vec3 hue = albedo / max(0.11, peak(albedo));
-    vec3 tint = mix(vec3(1.0), hue, response.tint);
+    float conductor = smoothstep(0.23, 0.64, response.baseReflectance);
+    vec3 hue = albedo / max(0.092, peak(albedo));
+    vec3 tint = mix(vec3(1.0), hue, response.tint * (1.0 - 0.55 * pool));
+    tint = mix(tint, vec3(1.0), grazing * grazing * (0.23 + 0.44 * wet));
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
     vec3 environment = mix(vec3(0.39, 0.078, 0.017), vec3(0.072, 0.020, 0.025), smoothstep(-0.4, 0.85, reflected.y));
     skylight = 0.94;
@@ -107,12 +130,16 @@ vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, v
     ambient += horizon * (0.075 + 0.48 * rim) * skylight * response.tint;
 #endif
     environment = mix(ambient, environment, skyShare * skylight);
-    float highlight = pow(sheen, 8.0 + 235.0 * gloss * gloss);
-    float coating = (0.041 * wet + 0.117 * pool) * skyShare;
+    float highlight = pow(sheen, 6.0 + 462.0 * gloss * gloss * gloss * gloss);
+    if (conductor > 0.0) {
+        float broad = pow(sheen, 4.0 + 36.0 * gloss * gloss);
+        highlight = mix(highlight, 0.78 * highlight + 0.24 * broad, conductor);
+    }
+    float coating = (0.026 * wet + 0.205 * pool) * skyShare;
     float skyWeight = (fresnel + coating) * strength * (0.14 + 0.82 * gloss);
     reflectionMask = clamp((fresnel + 0.12 * wet + 0.16 * pool + 0.03) * strength * gloss, 0.0, 0.69);
-    vec3 surface = mix(diffuse, environment * tint, min(0.78, skyWeight));
+    vec3 surface = mix(diffuse * (1.0 - 0.24 * conductor), environment * tint, min(0.78, skyWeight));
     vec3 lamp = mix(vec3(0.24, 0.44, 0.85), sunTint(toSun.y), daylight(toSun.y));
-    surface += lamp * tint * (direct * highlight * strength * (0.065 + 2.15 * gloss * gloss));
+    surface += lamp * tint * (direct * highlight * strength * (0.065 + 1.84 * gloss * gloss));
     return mix(matte, surface, smoothstep(0.32, 0.56, gloss));
 }

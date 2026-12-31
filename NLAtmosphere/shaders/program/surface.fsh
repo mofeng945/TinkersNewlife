@@ -17,6 +17,7 @@ in vec2 lightUV;
 in vec2 lightLevel;
 in vec3 relativePos;
 in vec3 worldNormal;
+#include "/lib/relief.glsl"
 #if defined(NL_TERRAIN)
 flat in int blockKind;
 #else
@@ -34,7 +35,7 @@ void shadeSurface() {
 #else
     int materialId = currentRenderedItemId;
     if (materialId == 65535) materialId = 0;
-    if (materialId <= 0 && blockEntityId >= METAL && blockEntityId <= LAVA) materialId = blockEntityId;
+    if (materialId <= 0 && blockEntityId >= METAL && blockEntityId <= CLEAR_GLASS) materialId = blockEntityId;
     base.rgb = mix(base.rgb, linearColor(entityColor.rgb), entityColor.a);
 #endif
     int kind = identifyMaterial(materialId, texel * vertexTint);
@@ -49,8 +50,20 @@ void shadeSurface() {
     Response response = materialResponse(kind);
     float cavity = 1.0;
     float glow = 0.0;
+    bool authored = false;
+    vec3 world = cameraPosition + relativePos;
 #if PBR_SUPPORT == 2 || (PBR_SUPPORT == 1 && defined(MC_TEXTURE_FORMAT_LAB_PBR))
-    readMaterial(baseUV, relativePos, normal, response, cavity, glow);
+    authored = readMaterial(baseUV, relativePos, normal, response, cavity, glow);
+#endif
+#if defined(NL_TERRAIN) && SURFACE_DETAIL > 0
+    surfaceRelief(kind, texel, world, authored, normal, response, cavity);
+#endif
+#if defined(NL_TERRAIN) && defined(NL_TRANSLUCENT) && defined(MATERIAL_REFLECTION) && REFLECTION_QUALITY > 0
+    if (materialId == CLEAR_GLASS && base.a < 0.12) {
+        float pane = 1.0 - smoothstep(0.0, 0.12, base.a);
+        base.rgb = mix(base.rgb, vec3(0.15, 0.205, 0.245), pane);
+        base.a = mix(base.a, 0.115 * vertexTint.a, pane);
+    }
 #endif
     if (base.a < 0.001) discard;
     if (emissive || missingNormal) {
@@ -69,9 +82,9 @@ void shadeSurface() {
     vec3 toSun = worldDirection(sunPosition);
     float exposed = smoothstep(0.957, 0.997, lightLevel.y);
     float openAir = smoothstep(0.38, 0.98, lightLevel.y);
-    vec3 world = cameraPosition + relativePos;
+    float ripple = 0.0;
     if (kind == WATER) {
-        normal = waveNormal(normal, world, distanceToEye, exposed);
+        normal = waveNormal(normal, world, distanceToEye, exposed, ripple);
         if (dot(normal, toEye) < 0.0) normal = -normal;
     }
     float direct;
@@ -85,16 +98,36 @@ void shadeSurface() {
 #endif
     vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind == FOLIAGE, direct);
     vec3 diffuse = base.rgb * irradiance * cavity;
+#if defined(NL_TERRAIN) && defined(MATERIAL_REFLECTION)
+    if (!authored && (kind == GLASS || iceSurface(kind))) {
+        float grazing = 1.0 - clamp(abs(dot(toEye, normal)), 0.0, 1.0);
+        float rim = grazing * grazing;
+        if (kind == GLASS) {
+            diffuse += irradiance * vec3(0.018, 0.031, 0.042) * rim;
+#if defined(NL_TRANSLUCENT)
+            base.a = mix(base.a, 1.0, 0.22 * rim);
+#endif
+        } else {
+            float frost = kind == PACKED_ICE ? 0.26 : 0.095;
+            float vein = smoothstep(0.62, 0.94, texel.g);
+            vec3 interior = vec3(0.19, 0.48, 0.67) * (0.72 + 0.53 * vein);
+            diffuse = mix(diffuse, irradiance * interior, frost);
+            diffuse += irradiance * vec3(0.046, 0.087, 0.106) * rim;
+            response.roughness += (vein - 0.5) * frost * 0.46;
+        }
+    }
+#endif
     float wet = filmAmount() * exposed * response.absorb * smoothstep(-0.5, -0.04, geometric.y);
     float pool = 0.0;
 #if defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)
 #ifdef PUDDLES
-    bool collects = kind == STONE || kind == METAL || kind == SOIL;
+    bool collects = kind == STONE || metalSurface(kind) || kind == SOIL || kind == MUD;
     if (collects && glow < 0.02 && wet > 0.025 && geometric.y > 0.965 && base.a > 0.98 && distanceToEye < 76.0) {
-        float lowSpot = clamp((1.0 - peak(vertexTint.rgb)) * 2.2, 0.0, 1.0);
-        pool = puddleCover(world, filmAmount() * exposed, lowSpot);
+        float lowSpot = clamp((1.0 - peak(vertexTint.rgb)) * 1.75 + (1.0 - cavity) * 1.4, 0.0, 1.0);
+        float drainage = kind == SOIL ? 0.083 : (kind == MUD ? -0.033 : 0.0);
+        pool = puddleCover(world, filmAmount() * exposed, lowSpot, drainage);
         pool *= smoothstep(0.965, 0.995, geometric.y) * (1.0 - smoothstep(50.0, 76.0, distanceToEye));
-        if (kind == SOIL) pool *= 0.32;
+        if (kind == SOIL) pool *= 0.71;
     }
 #endif
 #endif
@@ -105,19 +138,26 @@ void shadeSurface() {
 #endif
     float strength = 0.0;
     float rough = response.roughness;
-    if (allowReflection && response.strength > 0.0) {
 #if defined(NL_TERRAIN)
 #ifndef WALL_REFLECTION
-        wet *= smoothstep(0.25, 0.80, geometric.y);
+    wet *= smoothstep(0.25, 0.80, geometric.y);
 #endif
-        if (wet > 0.01) {
-            float runoff;
-            normal = waterFilmNormal(normal, world, wet, pool, distanceToEye, runoff);
-            float glancing = 1.0 - abs(dot(toEye, normal));
-            diffuse += linearColor(fogColor) * runoff * (0.018 + 0.119 * glancing * glancing);
-            wet *= mix(0.58 + 0.42 * runoff, 1.0, smoothstep(0.0, 0.48, abs(geometric.y)));
-        }
+    if (wet > 0.01 && (allowReflection || pool > 0.02)) {
+        float runoff;
+        if (!authored) normal = normalize(mix(normal, geometric, 0.52 * wet));
+        normal = waterFilmNormal(normal, world, wet, pool, distanceToEye, runoff, ripple);
+        float glancing = 1.0 - abs(dot(toEye, normal));
+        diffuse += linearColor(fogColor) * runoff * (0.018 + 0.119 * glancing * glancing);
+        wet *= mix(0.58 + 0.42 * runoff, 1.0, smoothstep(0.0, 0.48, abs(geometric.y)));
+    }
+    if (pool > 0.001) {
+        float rim = smoothstep(0.04, 0.23, pool) * (1.0 - smoothstep(0.23, 0.53, pool));
+        vec3 waterLight = mix(vec3(0.023, 0.046, 0.082), vec3(0.185, 0.295, 0.39), daylight(toSun.y));
+        diffuse = mix(diffuse, waterLight, pool * 0.21);
+        diffuse *= 1.0 - rim * 0.145;
+    }
 #endif
+    if (allowReflection && response.strength > 0.0) {
         rough = coatedRoughness(response, wet, pool);
 #if defined(NL_OVERWORLD) && WATER_QUALITY > 0
         if (kind == WATER && isEyeInWater == 0) {
@@ -135,11 +175,15 @@ void shadeSurface() {
             strength = 0.085 + 0.62 * edge * edge * edge;
         }
     }
+    if (abs(ripple) > 0.0001) {
+        diffuse = rainHighlight(diffuse, ripple, toSun.y, lightLevel.x);
+        strength *= 1.0 - 0.33 * min(1.0, abs(ripple));
+    }
     int category = GROUND;
     if (wet > 0.045) category = RAIN_FILM;
+    if (kind == GLASS || kind == CRYSTAL || iceSurface(kind)) category = CLEAR_SOLID;
+    if (metalSurface(kind) || response.baseReflectance > 0.45) category = ALLOY;
     if (pool > 0.04) category = BASIN;
-    if (kind == GLASS || kind == CRYSTAL) category = CLEAR_SOLID;
-    if (kind == METAL || response.baseReflectance > 0.45) category = ALLOY;
     if (kind == WATER) category = LIQUID;
 #if defined(NL_ACTOR)
     category = armor ? PLATE : ACTOR;

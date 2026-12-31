@@ -2,7 +2,7 @@
 uniform sampler2D normals;
 uniform sampler2D specular;
 
-void readMaterial(vec2 uv, vec3 position, inout vec3 normal, inout Response response,
+bool readMaterial(vec2 uv, vec3 position, inout vec3 normal, inout Response response,
                   out float occlusion, out float emission) {
     vec4 spec = texture(specular, uv);
     vec4 detail = texture(normals, uv);
@@ -24,6 +24,9 @@ void readMaterial(vec2 uv, vec3 position, inout vec3 normal, inout Response resp
             normal = normalize(normal * sqrt(max(0.001, 1.0 - slopeSq)) + tangentNormal);
         }
         occlusion = mix(0.40, 1.0, detail.b);
+#if defined(NL_TERRAIN) && SURFACE_DETAIL == 2
+        occlusion *= 0.85 + 0.15 * detail.a;
+#endif
     }
     emission = spec.a < 0.998 ? spec.a : 0.0;
 #ifdef MATERIAL_REFLECTION
@@ -35,5 +38,6 @@ void readMaterial(vec2 uv, vec3 position, inout vec3 normal, inout Response resp
         response.strength = mix(0.12, conductor ? 0.91 : 0.64, 1.0 - response.roughness);
     }
 #endif
+    return (slopeSq <= 1.001 && (slopeSq > 0.00005 || min(detail.b, detail.a) < 0.995)) || max(spec.r, spec.g) > 0.001 || emission > 0.001;
 }
 #endif
