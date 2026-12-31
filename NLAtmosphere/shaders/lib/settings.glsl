@@ -13,6 +13,7 @@
 #define PUDDLE_AMOUNT 1.00 // [0.50 0.75 1.00 1.25 1.50]
 #define RIPPLE_STRENGTH 1.00 // [0.50 0.75 1.00 1.25 1.50]
 #define SHADOWS
+#define ROUND_BLOCK_LIGHT
 #define ENTITY_SHADOWS 1 // [0 1]
 #define SHADOW_QUALITY 2 // [1 2 3]
 #define SHADOW_DISTANCE 56.0 // [32.0 40.0 48.0 56.0 64.0 80.0 96.0]

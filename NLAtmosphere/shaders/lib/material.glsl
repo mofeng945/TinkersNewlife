@@ -43,6 +43,7 @@ const int NETHER_CANOPY = 142;
 const int SOUL_MAGMA = 143;
 const int SOUL_RUBY = 144;
 const int FUNGAL_STEM = 145;
+const int DRESSED_STONE = 146;
 const int LEATHER = 202;
 const int SHELL = 204;
 
@@ -72,7 +73,7 @@ int identifyMaterial(int materialId, vec4 texel) {
 #if defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)
     if (materialId == GRASS_BLADES) return FOLIAGE;
     if (materialId == TURF) return SOIL;
-    if (materialId == END_MASONRY || materialId == FORTRESS_BRICK) return STONE;
+    if (materialId == END_MASONRY || materialId == FORTRESS_BRICK || materialId == DRESSED_STONE) return STONE;
     if (materialId >= NETHER_ROCK && materialId <= FUNGAL_STEM) {
         if (materialId == SOUL_EARTH) return SAND;
         if (materialId == NETHER_ALLOY) return METAL;
@@ -150,6 +151,26 @@ float coatedRoughness(Response response, float wet, float pool) {
     float rough = mix(response.roughness, min(response.roughness, 0.395), sheen);
     return mix(rough, 0.165, pool);
 }
+
+#if defined(NL_TERRAIN) && defined(MATERIAL_REFLECTION) && (defined(NL_END) || defined(NL_OVERWORLD))
+float facetGloss(vec3 normal, vec3 toEye, vec3 toLight, float rough, float strength) {
+#if defined(NL_END) || defined(NL_MINING)
+    vec3 axis = vec3(-0.418, 0.820, 0.390);
+#else
+    vec3 axis = normalize(vec3(toLight.x * 0.53, 1.0, toLight.z * 0.53));
+#endif
+    vec3 reflected = reflect(-toEye, normal);
+    float focus = max(0.0, dot(reflected, axis));
+    float gloss = 1.0 - rough;
+    float lobe = smoothstep(0.28 + 0.63 * gloss, 1.0, focus);
+    if (strength > 0.42) {
+        float band = abs(dot(reflected.xz, vec2(0.84, -0.54)) + 0.125);
+        float vault = 1.0 - smoothstep(0.0, 0.18 + 0.48 * rough, band);
+        lobe = 0.32 * lobe + 0.68 * vault * max(0.0, reflected.y);
+    }
+    return lobe * min(0.27, 0.58 * strength * gloss);
+}
+#endif
 
 vec3 reflectSurface(vec3 diffuse, vec3 albedo, Response response, vec3 normal, vec3 toEye,
                     vec3 toLight, vec3 toSun, float skylight, float direct, float wet, float pool,

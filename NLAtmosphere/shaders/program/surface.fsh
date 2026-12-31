@@ -41,7 +41,7 @@ void shadeSurface() {
 #if defined(NL_TERRAIN)
     surfaceTint.a = 1.0;
 #endif
-#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
+#if defined(NL_TERRAIN)
     vec4 base = vec4(linearColor(texel.rgb), texel.a);
     if (any(notEqual(surfaceTint.rgb, vec3(1.0)))) base.rgb *= linearColor(surfaceTint.rgb);
 #else
@@ -74,9 +74,13 @@ void shadeSurface() {
         missingNormal = false;
     }
 #endif
-#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+#if defined(NL_END) || defined(NL_OVERWORLD) || (defined(NL_NETHER) && defined(NETHER_ATMOSPHERE))
     vec3 light = vec3(0.0);
-    if (missingNormal || nightVision > 0.0 || darknessLightFactor > 0.0) {
+    bool needsLightmap = missingNormal || nightVision > 0.0 || darknessLightFactor > 0.0;
+#if defined(NL_OVERWORLD) && !defined(NL_MINING)
+    needsLightmap = needsLightmap || lightLevel.y < 1.0;
+#endif
+    if (needsLightmap) {
         light = linearColor(textureLod(lightmap, clamp(lightUV, 0.03125, 0.96875), 0.0).rgb);
     }
 #else
@@ -84,12 +88,18 @@ void shadeSurface() {
 #endif
     vec3 normal = geometric;
     Response response = materialResponse(kind);
+#if defined(NL_TERRAIN) && defined(MATERIAL_REFLECTION)
+    if (materialId == DRESSED_STONE) response = Response(0.70, 0.051, 0.34, 0.055, 0.94);
+#endif
     float cavity = 1.0;
     float glow = 0.0;
     bool authored = false;
     vec3 world = cameraPosition + relativePos;
 #if PBR_SUPPORT == 2 || (PBR_SUPPORT == 1 && defined(MC_TEXTURE_FORMAT_LAB_PBR))
     authored = readMaterial(baseUV, relativePos, normal, response, cavity, glow);
+#endif
+#if defined(NL_ACTOR) && defined(ARMOR_REFLECTION) && defined(MATERIAL_REFLECTION)
+    if (armor && kind == METAL && !authored) response.roughness = 0.335;
 #endif
 #ifdef NL_NETHER_SURFACES
     if (!authored && materialId >= NETHER_ROCK && materialId <= SOUL_RUBY) {
@@ -102,13 +112,19 @@ void shadeSurface() {
     if (!authored) {
         float attenuation = 1.0 - smoothstep(36.0, 400.0, dot(relativePos, relativePos));
         normal = normalize(mix(geometric, normal, 0.64 * attenuation));
-        cavity = mix(1.0, cavity, 0.60 * attenuation);
+        if (kind == STONE || kind == WOOD || kind == SOIL || kind == SAND || kind == MUD) {
+            float sideLight = dot(normal - geometric, vec3(-0.62, 0.28, 0.51));
+            cavity = mix(1.0, cavity, 0.85 * attenuation) * (1.0 + 0.49 * sideLight);
+        } else {
+            cavity = mix(1.0, cavity, 0.60 * attenuation);
+        }
     }
 #endif
 #endif
     float lampWeight = 1.0;
 #if defined(NL_TERRAIN) && defined(NL_OVERWORLD)
-    lampWeight = lampResponse(relativePos, lightLevel.x, geometric, normal);
+    vec3 lampGradient;
+    lampWeight = lampResponse(relativePos, lightLevel.x, geometric, normal, lampGradient);
 #endif
 #if defined(NL_ENTITY_BODY) && defined(NL_OVERWORLD)
     if (materialId <= 0) {
@@ -195,7 +211,8 @@ void shadeSurface() {
 #endif
 #endif
 #endif
-    vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind, blades, lampWeight, direct);
+    vec3 lamp = blockLight(lightLevel.x) * lampWeight;
+    vec3 irradiance = surfaceLight(light, lightLevel, normal, toEye, toLight, toSun.y, sunlit, kind, blades, lamp, direct);
 #if defined(NL_TERRAIN)
     float occlusion = 1.0 - clamp(vertexTint.a, 0.0, 1.0);
 #if defined(NL_OVERWORLD)
@@ -252,6 +269,13 @@ void shadeSurface() {
 #endif
 #endif
     diffuse *= 1.0 - 0.205 * wet - 0.042 * pool;
+#if defined(NL_SOFT_LAMP) && defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)
+    if (wet > 0.01 && lightLevel.x > 0.32 && !authored) {
+        float sheen = smoothstep(0.32, 0.97, lightLevel.x);
+        float local = sheen * sheen * (0.036 * wet + 0.078 * pool);
+        diffuse += vec3(1.0, 0.50, 0.16) * local * (1.0 - daylight(toSun.y));
+    }
+#endif
     bool allowReflection = kind == WATER ? WATER_REFLECTION > 0 : REFLECTION_QUALITY > 0;
 #ifndef ARMOR_REFLECTION
     allowReflection = allowReflection && !armor;
@@ -295,6 +319,12 @@ void shadeSurface() {
 #endif
         {
             diffuse = reflectSurface(diffuse, base.rgb, response, normal, toEye, toLight, toSun, openAir, direct, wet, pool, rough, strength);
+#if defined(NL_TERRAIN) && defined(MATERIAL_REFLECTION) && (defined(NL_END) || defined(NL_OVERWORLD))
+            if (!authored && (kind == STONE || metalSurface(kind) || iceSurface(kind) || kind == CRYSTAL)) {
+                float gloss = facetGloss(normal, toEye, toLight, rough, response.strength);
+                diffuse += irradiance * gloss * mix(vec3(1.0), base.rgb, response.tint) * (1.0 - 0.55 * pool);
+            }
+#endif
         }
         if (kind == WATER) {
             float edge = 1.0 - max(0.0, dot(normal, toEye));
@@ -355,6 +385,12 @@ void shadeSurface() {
     if (strength == 0.0 && kind != WATER) normal = geometric;
 #endif
     gl_FragData[2] = vec4(packNormal(normal), rough, 1.0);
+#if defined(NL_LAMP_FIELD) && defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)
+    if (lightLevel.x > 0.06 && (category == GROUND || category == MEADOW || category == RAIN_FILM || category == BASIN) && kind != FIXTURE && glow < 0.02 && !authored) {
+        gl_FragData[1].a = (8.0 + lightLevel.x * 240.0) / 255.0;
+        gl_FragData[2].a = lampPlane(geometric, lampGradient, lamp.r, irradiance.r);
+    }
+#endif
 }
 
 void main() {

@@ -26,9 +26,13 @@ float frameMargin(vec2 uv) {
     return min(border.x, border.y);
 }
 
-vec3 metadata(vec2 uv) {
+vec4 surfaceRecord(vec2 uv) {
     ivec2 size = textureSize(colortex1, 0);
-    return texelFetch(colortex1, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).rgb;
+    return texelFetch(colortex1, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0);
+}
+
+vec3 metadata(vec2 uv) {
+    return surfaceRecord(uv).rgb;
 }
 
 vec3 viewAt(vec2 uv, float depth) {

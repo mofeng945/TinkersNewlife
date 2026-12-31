@@ -13,6 +13,15 @@ uniform int isEyeInWater;
 uniform float nlWetness;
 uniform float nlSubmersion;
 
+#if defined(NL_OVERWORLD) && !defined(NL_MINING)
+#ifdef ROUND_BLOCK_LIGHT
+#define NL_SOFT_LAMP 1
+#if SHADOW_QUALITY > 1
+#define NL_LAMP_FIELD 1
+#endif
+#endif
+#endif
+
 vec3 worldDirection(vec3 viewDirection) {
     return normalize(mat3(gbufferModelViewInverse) * viewDirection);
 }

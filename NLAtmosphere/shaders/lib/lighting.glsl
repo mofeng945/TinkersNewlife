@@ -23,32 +23,64 @@ vec3 blockLight(float level) {
 }
 
 #if defined(NL_TERRAIN) && defined(NL_OVERWORLD)
-float lampResponse(vec3 position, float level, vec3 face, vec3 normal) {
+#ifdef NL_LAMP_FIELD
+float lampPlane(vec3 face, vec3 gradient, float energy, float irradiance) {
+    vec3 axis = abs(face);
+    float strength = dot(gradient, gradient);
+    if (energy < 0.003 || strength < 0.012 || max(axis.x, max(axis.y, axis.z)) < 0.995) return 1.0;
+    float plane = axis.y > 0.995 ? 0.0 : (axis.x > 0.995 ? 2.0 : 4.0);
+    vec2 change = plane == 0.0 ? gradient.xz : (plane == 2.0 ? gradient.yz : gradient.xy);
+    plane += float(change.x * change.y < -0.06);
+    float trust = smoothstep(0.012, 0.48, strength) * (1.0 - smoothstep(2.5, 6.0, strength));
+    float local = min(1.0, energy / max(0.045, irradiance));
+    return (plane * 40.0 + 4.0 + 32.0 * trust * local) / 255.0;
+}
+#endif
+
+float lampResponse(vec3 position, float level, vec3 face, vec3 normal, out vec3 gradient) {
     vec3 across = dFdx(position);
     vec3 along = dFdy(position);
     vec2 change = vec2(dFdx(level), dFdy(level)) * 15.0;
+    gradient = vec3(0.0);
     if (level <= 0.06) return 1.0;
     vec3 tangent = cross(along, face);
     float area = dot(across, tangent);
-    vec3 gradient = (change.x * tangent + change.y * cross(face, across)) * sign(area) / max(1e-8, abs(area));
+    gradient = (change.x * tangent + change.y * cross(face, across)) * sign(area) / max(1e-8, abs(area));
     float strength = dot(gradient, gradient);
     float trust = 1.0 - smoothstep(2.4, 7.5, strength);
     trust *= 1.0 - smoothstep(0.04, 0.36, max(dot(across, across), dot(along, along)));
+    float weight = trust * smoothstep(0.06, 0.55, level);
+#if defined(NL_SOFT_LAMP) && !defined(NL_TRANSLUCENT)
+    float tilt = dot(normal, gradient) * inversesqrt(0.48 + strength);
+    float response = 0.86 * tilt - 0.19 * (1.0 - dot(face, normal));
+#ifndef NL_LAMP_FIELD
+    float ridge = max(0.0, 1.0 - abs(1.0 - strength));
+    response -= 0.085 * ridge * (1.0 - smoothstep(0.69, 0.91, level));
+#endif
+    return 1.0 + weight * response;
+#else
     vec3 towardLight = (face + gradient) * inversesqrt(1.0 + strength);
-    return mix(1.0, 0.63 + 0.45 * max(0.0, dot(normal, towardLight)), trust * smoothstep(0.06, 0.55, level));
+    return mix(1.0, 0.63 + 0.45 * max(0.0, dot(normal, towardLight)), weight);
+#endif
 }
 #endif
 
 vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 toLight,
-                  float sunHeight, float visibility, int kind, bool blades, float lampWeight, out float direct) {
+                  float sunHeight, float visibility, int kind, bool blades, vec3 lamp, out float direct) {
     float sky = level.y * level.y;
     float upward = clamp(0.5 + normal.y * 0.5, 0.0, 1.0);
     float incidence = dot(normal, toLight);
     float lit = max(incidence, 0.0) * visibility;
-    vec3 lamp = blockLight(level.x) * lampWeight;
     vec3 result;
 #if defined(NL_OVERWORLD)
     float day = daylight(sunHeight);
+#if defined(NL_SOFT_LAMP) && defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)
+    float ember = sky * (1.0 - day) * smoothstep(0.20, 0.90, level.x);
+#ifndef NL_LAMP_FIELD
+    ember *= 0.62;
+#endif
+    lamp *= vec3(1.0) + vec3(0.67, 0.26, 0.12) * ember;
+#endif
     float dusk = goldenHour(sunHeight);
     float storm = stormCover();
     float sunUp = smoothstep(-0.035, 0.24, sunHeight);

@@ -23,6 +23,9 @@ const int colortex5Format = RGBA8;
 uniform float frameTimeCounter;
 #endif
 #include "/lib/reflections.glsl"
+#ifdef NL_LAMP_FIELD
+#include "/lib/lamp_field.glsl"
+#endif
 #ifdef NL_NETHER_MOTES
 #include "/lib/nether_motes.glsl"
 #endif
@@ -192,11 +195,15 @@ float causticBands(vec3 position) {
 void main() {
     vec2 uv = pixelCenter(screenUV);
     float depth = textureLod(depthtex0, uv, 0.0).r;
-    vec3 surface = metadata(uv);
+    vec4 record = surfaceRecord(uv);
+    vec3 surface = record.rgb;
     int category = surfaceType(surface);
     vec3 origin = viewAt(uv, depth);
     vec4 reflection = vec4(0.0);
     float obscurance = 0.0;
+#ifdef NL_LAMP_FIELD
+    float lampGain = 0.0;
+#endif
 #if defined(NL_OVERWORLD)
     float localEffect = 128.0 / 255.0;
 #else
@@ -207,7 +214,10 @@ void main() {
 #else
     if (depth < 1.0 && category != SKY_OR_FX && category != FIRST_PERSON && category != RADIANT && category != MOLTEN) {
 #endif
-        vec3 geometry = textureLod(colortex2, uv, 0.0).rgb;
+        vec4 geometry = textureLod(colortex2, uv, 0.0);
+#ifdef NL_LAMP_FIELD
+        if (isEyeInWater == 0) lampGain = roundLamp(uv, -origin.z, record.a, geometry.a);
+#endif
         vec3 normal = unpackNormal(geometry.rg);
         if (category != LIQUID && category != CLEAR_SOLID && category != GLAZING) obscurance = ambientContact(uv, origin, inView(normal));
 #if defined(NL_OVERWORLD)
@@ -226,6 +236,10 @@ void main() {
     }
 #if defined(NL_OVERWORLD)
     obscurance *= 0.55 + 0.30 * smoothstep(0.16, 0.95, surface.r);
+#ifdef NL_LAMP_FIELD
+    obscurance -= (1.0 - obscurance) * lampGain;
+    obscurance = 96.0 / 255.0 + 0.65 * obscurance;
+#endif
 #endif
     float scatter = airShaft(uv, origin, depth, surface.r, category);
 #if defined(NL_NETHER) && (defined(LAVA_HEAT_HAZE) || (defined(NETHER_ATMOSPHERE) && defined(LAVA_BOUNCE)))

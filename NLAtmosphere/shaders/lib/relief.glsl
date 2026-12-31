@@ -67,7 +67,7 @@ float neighborHeight(ivec2 pixel, float center) {
 }
 
 vec3 textureSlope(vec4 texel, vec2 texSize, vec2 texDx, vec2 texDy, vec3 posDx, vec3 posDy,
-                  float amount, inout float cavity, inout float roughness) {
+                  float amount, bool chiseled, inout float cavity, inout float roughness) {
     vec2 coord = baseUV * texSize;
     vec2 low = tileBounds.xy * texSize;
     vec2 high = tileBounds.zw * texSize;
@@ -94,18 +94,35 @@ vec3 textureSlope(vec4 texel, vec2 texSize, vec2 texDx, vec2 texDy, vec3 posDx, 
                          neighborHeight(max(first, pixel - ivec2(0, 1)), center));
     vec2 positive = vec2(neighborHeight(min(last, pixel + ivec2(1, 0)), center),
                          neighborHeight(min(last, pixel + ivec2(0, 1)), center));
-    vec2 bevel = (mix(negative, positive, greaterThan(local, vec2(0.0))) - center) * sign(local);
+    vec2 stepHeight = mix(negative, positive, greaterThan(local, vec2(0.0))) - center;
+    vec2 bevel = stepHeight * sign(local);
     vec2 slope = mix(0.23 * (positive - negative), bevel, edge);
     float hollow = dot(negative + positive - 2.0 * center, vec2(0.25));
 #else
     ivec2 stepUV = ivec2(sign(local));
     vec2 adjacent = vec2(neighborHeight(clamp(pixel + ivec2(stepUV.x, 0), first, last), center),
                          neighborHeight(clamp(pixel + ivec2(0, stepUV.y), first, last), center));
-    vec2 heightDelta = (adjacent - center) * edge;
+    vec2 stepHeight = adjacent - center;
+    vec2 heightDelta = stepHeight * edge;
     vec2 slope = heightDelta * vec2(stepUV);
     float hollow = dot(heightDelta, vec2(0.59));
 #endif
     float relief = amount * lodFade;
+    if (chiseled) {
+#if defined(NL_END)
+        float resolved = 1.0 - smoothstep(0.085, 0.32, coverage);
+#else
+        float resolved = 1.0 - smoothstep(0.10, 0.48, coverage);
+#endif
+        vec2 shoulder = edge * edge;
+        vec2 cut = clamp(stepHeight * 4.5, vec2(-1.0), vec2(1.0)) * shoulder;
+        float groove = max(0.0, max(cut.x, cut.y));
+        float lip = max(0.0, -min(cut.x, cut.y));
+        float contrast = 0.30 * lip - 0.46 * groove;
+        cavity *= 1.0 + clamp(contrast * relief * resolved, -0.61, 0.45);
+        slope = mix(slope, stepHeight * sign(local) * shoulder * 1.64, 0.74 * resolved);
+        hollow *= 1.0 - 0.63 * resolved;
+    }
     cavity *= 1.0 - clamp(hollow * 1.34, -0.073, 0.27) * relief;
     roughness += clamp(hollow * 0.49, -0.042, 0.084) * relief;
     slope = clamp(slope * 2.65, vec2(-0.39), vec2(0.39));
@@ -149,6 +166,10 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
     float reliefScale = rugged && !lawn ? RELIEF_STRENGTH : 1.0;
     float intensity = lawn ? 1.0 : reliefGain(kind);
     if (rugged && !lawn) intensity *= 1.22;
+    if (blockKind == DRESSED_STONE) {
+        intensity *= 0.76;
+        reliefScale *= 0.61;
+    }
     vec3 slope = vec3(0.0);
 #ifdef NL_NETHER_SURFACES
     if (blockKind >= NETHER_ROCK && blockKind <= SOUL_RUBY) {
@@ -166,7 +187,7 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
             amount *= 1.44;
         }
 #if SURFACE_DETAIL == 2
-        slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, amount, cavity, response.roughness);
+        slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, amount, false, cavity, response.roughness);
         if (blockKind == BASALT) slope.y *= 0.44;
 #endif
         if (porousRock || metal) {
@@ -193,7 +214,7 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
     if (blockKind == FORTRESS_BRICK) {
 #if SURFACE_DETAIL == 2
-        slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, 1.52 * intensity * nearFade, cavity, response.roughness);
+        slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, 1.52 * intensity * nearFade, false, cavity, response.roughness);
         normal = normalize(normal + slope);
 #else
         float mortar = 1.0 - smoothstep(0.060, 0.116, reliefHeight(texel.rgb));
@@ -203,7 +224,11 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
     }
 #endif
 #if SURFACE_DETAIL == 2
-    slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, intensity * nearFade, cavity, response.roughness);
+    bool chiseled = rugged && !lawn && texel.a > 0.98;
+#if defined(NL_TRANSLUCENT)
+    chiseled = false;
+#endif
+    slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, intensity * nearFade, chiseled, cavity, response.roughness);
 #endif
     if (kind == GLASS || kind == WATER || kind == LAVA || kind == GLOW) {
 #if SURFACE_DETAIL == 1
@@ -272,6 +297,13 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
         float contrast = porous ? 0.33 : 0.16;
         if (kind == SAND) contrast = 0.77;
         if (metal) contrast = 0.28;
+#if !defined(NL_TRANSLUCENT)
+        if (rugged && !lawn) {
+            float pore = smoothstep(0.095, 0.39, -grain.z);
+            contrast += kind == STONE ? 0.28 : 0.11;
+            cavity *= 1.0 + (0.028 - 0.19 * pore) * resolved * intensity;
+        }
+#endif
         cavity *= 1.0 + grain.z * contrast * resolved * intensity;
         response.roughness += grain.z * (metal ? 0.16 : 0.096) * resolved;
         if (kind == SAND) cavity *= 1.0 - 0.26 * smoothstep(0.19, 0.47, grain.x) * resolved;

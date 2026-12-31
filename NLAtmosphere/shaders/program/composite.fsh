@@ -36,6 +36,9 @@ uniform sampler2D noisetex;
 #endif
 
 vec3 localEffects(vec4 sampleData) {
+#ifdef NL_LAMP_FIELD
+    sampleData.r = (sampleData.r - 96.0 / 255.0) / 0.65;
+#endif
 #if defined(NL_OVERWORLD)
     sampleData.b = (sampleData.b - 128.0 / 255.0) * 0.25;
 #endif
@@ -102,6 +105,13 @@ vec3 mergeReflection(vec3 scene, vec4 reflected, float weight, int category) {
         tint = mix(tint, scene / max(0.022, max(scene.r, max(scene.g, scene.b))), 0.55);
     }
     float factor = min(0.78, weight * 1.24);
+    if (category == PLATE) {
+        vec3 difference = reflected.rgb * tint - scene * reflected.a;
+        vec3 change = abs(difference);
+        float limit = (0.14 + 0.68 * max(scene.r, max(scene.g, scene.b))) * reflected.a;
+        float response = limit / (limit + max(change.r, max(change.g, change.b)));
+        return scene + difference * (0.74 * factor * response * smoothstep(0.02, 0.54, reflected.a));
+    }
     if (category == GLAZING) factor = weight;
     if (category == RAIN_FILM) factor *= 0.74;
     if (category == LIQUID) factor = min(0.87, weight * 1.49);
@@ -299,7 +309,8 @@ vec3 bloom(int category, vec3 relativePos) {
 
 void main() {
     vec3 scene = textureLod(colortex0, screenUV, 0.0).rgb;
-    vec3 surface = metadata(screenUV);
+    vec4 record = surfaceRecord(screenUV);
+    vec3 surface = record.rgb;
     int category = surfaceType(surface);
     float depth = textureLod(depthtex0, screenUV, 0.0).r;
     vec3 view = viewAt(screenUV, depth);
@@ -328,6 +339,9 @@ void main() {
     vec3 effects = softenLight(-view.z);
 #endif
     if (depth < 1.0 && category != FIRST_PERSON && category != SKY_OR_FX) {
+#ifdef NL_LAMP_FIELD
+        if (record.a > 0.98 || record.a < 0.125) effects.r = max(0.0, effects.r);
+#endif
 #if defined(NL_OVERWORLD)
         if (category == MEADOW) {
             const vec3 luma = vec3(0.2126, 0.7152, 0.0722);

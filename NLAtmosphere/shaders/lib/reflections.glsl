@@ -30,8 +30,8 @@ vec4 glassEnvironment(vec3 origin, vec3 normal, float sky) {
 }
 #endif
 
-vec3 filteredHit(vec2 uv, float hitZ, float travel, float rough, int quality) {
-    vec3 center = textureLod(colortex0, uv, 0.0).rgb;
+vec3 filteredHit(vec2 uv, float hitZ, float travel, float rough, int quality, bool armor) {
+    vec3 center = textureLod(colortex0, armor ? pixelCenter(uv) : uv, 0.0).rgb;
     float span = clamp(travel / max(hitZ, 0.25), 0.0, 1.5);
     float radius = REFLECTION_BLUR * (0.32 + rough * (6.0 + 20.0 * span));
     radius *= clamp(1.0 / (pixelSize().y * 900.0), 0.67, 1.80);
@@ -40,19 +40,21 @@ vec3 filteredHit(vec2 uv, float hitZ, float travel, float rough, int quality) {
     float depthRange = 0.12 + hitZ * 0.034;
     vec2 axis = vec2(0.934, 0.357);
     int samples = quality == 1 || radius < 1.35 ? 2 : (quality == 2 || radius < 2.6 ? 4 : 6);
+    if (armor) samples = quality == 1 ? 2 : 4;
     float total = 1.35;
     vec3 sum = center * total;
     for (int index = 0; index < 6; ++index) {
         if (index >= samples) break;
         float ring = (float(index) + 0.46) / float(samples);
         vec2 tap = uv + axis * pixelSize() * (radius * sqrt(ring));
+        if (armor) tap = pixelCenter(tap);
         axis = samples == 2 ? -axis : mat2(-0.7374, 0.6755, -0.6755, -0.7374) * axis;
         if (frameMargin(tap) < 0.001) continue;
         float tapZ = eyeDepth(textureLod(depthtex0, tap, 0.0).r);
         float difference = abs(tapZ - hitZ);
         if (difference >= depthRange) continue;
         int source = surfaceType(metadata(tap));
-        if (source == FIRST_PERSON) continue;
+        if (source == FIRST_PERSON || (armor && source == PLATE)) continue;
 #ifndef EFFECT_REFLECTION
         if (source == SKY_OR_FX) continue;
 #endif
@@ -73,7 +75,9 @@ vec4 sceneReflection(vec2 originUV, vec3 origin, vec3 normal, float rough, float
     if (distanceToEye > reach || distanceToEye < 0.12) return vec4(0.0);
     vec3 viewNormal = inView(normal);
     vec3 incoming = origin / distanceToEye;
-    if (dot(incoming, viewNormal) >= -0.015) return vec4(0.0);
+    float facing = -dot(incoming, viewNormal);
+    if (facing <= 0.015) return vec4(0.0);
+    bool armor = category == PLATE;
     vec3 ray = reflect(incoming, viewNormal);
     vec3 start = origin + viewNormal * (0.038 + 0.002 * distanceToEye);
     float previous = 0.0;
@@ -110,7 +114,7 @@ vec4 sceneReflection(vec2 originUV, vec3 origin, vec3 normal, float rough, float
         vec3 hit = viewAt(uv, hitDepth);
         float thickness = min(0.65, 0.095 + abs(point.z) * 0.007 + (travel - previous) * 0.055);
         float mismatch = abs(hit.z - point.z);
-        if (category == LIQUID && quality >= 2 && mismatch > 0.025 && ray.z < -0.05) {
+        if ((armor || (category == LIQUID && quality >= 2)) && mismatch > 0.025 && ray.z < -0.05) {
             float planeTravel = clamp((hit.z - start.z) / ray.z, lower, upper);
             vec3 candidate = start + ray * planeTravel;
             vec2 targetUV = projectView(candidate);
@@ -124,24 +128,35 @@ vec4 sceneReflection(vec2 originUV, vec3 origin, vec3 normal, float rough, float
             }
         }
         if (hitDepth >= 1.0 || mismatch > thickness) break;
-        if (length((uv - originUV) / pixelSize()) < 1.5 || dot(hit - origin, viewNormal) < 0.021) break;
+        float separation = dot(hit - origin, viewNormal);
+        float screenGap = length((uv - originUV) / pixelSize());
+        if (screenGap < 1.5 || separation < 0.021) break;
         vec2 hitUV = pixelCenter(uv);
         int targetKind = surfaceType(metadata(hitUV));
-        if (targetKind == FIRST_PERSON) break;
+        if (targetKind == FIRST_PERSON || (armor && targetKind == PLATE)) break;
+        float incidence = 1.0;
         if (targetKind == SKY_OR_FX) {
 #ifndef EFFECT_REFLECTION
             break;
 #endif
         } else if (targetKind != RADIANT && targetKind != MOLTEN) {
             vec3 hitNormal = inView(unpackNormal(textureLod(colortex2, hitUV, 0.0).rg));
-            if (dot(hitNormal, ray) >= -0.025) break;
+            incidence = -dot(hitNormal, ray);
+            if (incidence <= 0.025) break;
         }
         float confidence = smoothstep(0.003, 0.078, frameMargin(uv));
         confidence *= 1.0 - smoothstep(0.55, 1.0, max(distanceToEye, upper) / reach);
         confidence *= 1.0 - smoothstep(0.45, 1.0, mismatch / thickness);
         confidence *= 1.0 - smoothstep(0.32, 0.56, rough);
+        if (armor) {
+            confidence *= smoothstep(0.025, 0.32, min(facing, incidence)) * smoothstep(1.5, 7.0, screenGap);
+            confidence *= smoothstep(0.021, 0.22, separation) * smoothstep(0.018, 0.15, frameMargin(uv));
+            confidence *= 1.0 - smoothstep(0.28, 0.92, mismatch / thickness);
+            if (targetKind == ACTOR) confidence *= smoothstep(0.40, 1.45, upper);
+            rough = max(0.38, rough);
+        }
         if (confidence < 0.003) break;
-        vec3 color = filteredHit(uv, -hit.z, upper, rough, quality);
+        vec3 color = filteredHit(uv, -hit.z, upper, rough, quality, armor);
 #ifdef EFFECT_REFLECTION
         if (targetKind == RADIANT || targetKind == ACTOR || targetKind == PLATE) color *= 1.26;
 #endif
