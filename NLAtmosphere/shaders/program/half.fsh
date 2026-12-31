@@ -1,5 +1,8 @@
 #include "/lib/settings.glsl"
-#if BLOOM > 0 || CAUSTICS > 0
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && NETHER_PARTICLES > 0
+#define NL_NETHER_MOTES 1
+#endif
+#if BLOOM > 0 || CAUSTICS > 0 || defined(NL_NETHER_MOTES)
 /* DRAWBUFFERS:345 */
 #else
 /* DRAWBUFFERS:34 */
@@ -20,6 +23,9 @@ const int colortex5Format = RGBA8;
 uniform float frameTimeCounter;
 #endif
 #include "/lib/reflections.glsl"
+#ifdef NL_NETHER_MOTES
+#include "/lib/nether_motes.glsl"
+#endif
 
 #if defined(NL_OVERWORLD)
 float meadowShift(vec2 uv, float distanceToEye, float warmth) {
@@ -139,11 +145,17 @@ vec3 brightTap(vec2 uv) {
 vec3 bloomSeed(vec2 uv) {
 #if BLOOM > 0
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+#if BLOOM == 1
+    vec2 spread = vec2(pixelSize().x * 0.85, 0.0);
+    vec3 glow = brightTap(uv + spread) + brightTap(uv - spread);
+    return sqrt(clamp(glow * (1.0 / 6.0), 0.0, 1.0));
+#else
     vec2 radius = pixelSize() * 1.3;
     vec3 glow = brightTap(uv + radius) + brightTap(uv - radius);
     radius.x = -radius.x;
     glow += brightTap(uv + radius) + brightTap(uv - radius);
     return sqrt(clamp(glow * (1.0 / 12.0), 0.0, 1.0));
+#endif
 #else
     vec2 axis = pixelSize() * 1.25;
     vec3 glow = 3.0 * brightTap(uv) + brightTap(uv + axis) + brightTap(uv - axis);
@@ -190,7 +202,11 @@ void main() {
 #else
     float localEffect = 0.0;
 #endif
+#if defined(NL_NETHER) && SSAO == 0
+    if (depth < 1.0 && (surface.g >= 0.022 || category == GLAZING) && category != FIRST_PERSON && category != RADIANT) {
+#else
     if (depth < 1.0 && category != SKY_OR_FX && category != FIRST_PERSON && category != RADIANT && category != MOLTEN) {
+#endif
         vec3 geometry = textureLod(colortex2, uv, 0.0).rgb;
         vec3 normal = unpackNormal(geometry.rg);
         if (category != LIQUID && category != CLEAR_SOLID && category != GLAZING) obscurance = ambientContact(uv, origin, inView(normal));
@@ -219,7 +235,11 @@ void main() {
 #endif
     gl_FragData[0] = reflection;
     gl_FragData[1] = vec4(obscurance, scatter, localEffect, edgeDepth(-origin.z));
-#if BLOOM > 0 || CAUSTICS > 0
-    gl_FragData[2] = vec4(bloomSeed(screenUV), causticBands(origin));
+#if BLOOM > 0 || CAUSTICS > 0 || defined(NL_NETHER_MOTES)
+    float accent = causticBands(origin);
+#ifdef NL_NETHER_MOTES
+    if (isEyeInWater == 0 && depth < 1.0) accent = netherMotes(origin, category);
+#endif
+    gl_FragData[2] = vec4(bloomSeed(screenUV), accent);
 #endif
 }

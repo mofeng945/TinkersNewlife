@@ -23,8 +23,34 @@ const int GRASS_BLADES = 122;
 const int TURF = 123;
 const int END_MASONRY = 124;
 const int FORTRESS_BRICK = 125;
+const int NETHER_ROCK = 126;
+const int BASALT = 127;
+const int CUT_BASALT = 128;
+const int BLACKSTONE = 129;
+const int CUT_BLACKSTONE = 130;
+const int SOUL_EARTH = 131;
+const int DEBRIS = 132;
+const int GILDED = 133;
+const int QUARTZ_VEIN = 134;
+const int MAGMA_CRUST = 135;
+const int WEEPING_GLASS = 136;
+const int NETHER_ALLOY = 137;
+const int SOUL_LAMP = 138;
+const int SOUL_FLAME = 139;
+const int LUMINOUS_FUNGUS = 140;
+const int GLOWSTONE = 141;
+const int NETHER_CANOPY = 142;
+const int SOUL_MAGMA = 143;
+const int SOUL_RUBY = 144;
+const int FUNGAL_STEM = 145;
 const int LEATHER = 202;
 const int SHELL = 204;
+
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
+#ifdef NETHER_MATERIALS
+#define NL_NETHER_SURFACES 1
+#endif
+#endif
 
 float peak(vec3 color) {
     return max(color.r, max(color.g, color.b));
@@ -47,6 +73,18 @@ int identifyMaterial(int materialId, vec4 texel) {
     if (materialId == GRASS_BLADES) return FOLIAGE;
     if (materialId == TURF) return SOIL;
     if (materialId == END_MASONRY || materialId == FORTRESS_BRICK) return STONE;
+    if (materialId >= NETHER_ROCK && materialId <= FUNGAL_STEM) {
+        if (materialId == SOUL_EARTH) return SAND;
+        if (materialId == NETHER_ALLOY) return METAL;
+        if (materialId == SOUL_LAMP) return FIXTURE;
+        if (materialId >= SOUL_FLAME && materialId <= GLOWSTONE) return GLOW;
+        if (materialId == NETHER_CANOPY) return FOLIAGE;
+        if (materialId == FUNGAL_STEM) return WOOD;
+#ifndef NL_NETHER_SURFACES
+        if (materialId == MAGMA_CRUST || materialId == SOUL_MAGMA) return GLOW;
+#endif
+        return STONE;
+    }
 #else
     if (materialId == 201 || materialId == 213) return METAL;
     if (materialId == 203) return CLOTH;

@@ -150,6 +150,46 @@ void surfaceRelief(int kind, vec4 texel, bool authored, inout vec3 normal,
     float intensity = lawn ? 1.0 : reliefGain(kind);
     if (rugged && !lawn) intensity *= 1.22;
     vec3 slope = vec3(0.0);
+#ifdef NL_NETHER_SURFACES
+    if (blockKind >= NETHER_ROCK && blockKind <= SOUL_RUBY) {
+        if (kind == GLOW || kind == FOLIAGE || kind == FIXTURE) return;
+        float height = reliefHeight(texel.rgb);
+        bool porousRock = blockKind == NETHER_ROCK || blockKind == SOUL_EARTH;
+        bool cut = blockKind == CUT_BASALT || blockKind == CUT_BLACKSTONE || blockKind == WEEPING_GLASS;
+        float amount = nearFade * (cut ? 0.42 : (metal ? 0.30 : RELIEF_STRENGTH));
+        if (porousRock) {
+            float hollow = 1.0 - smoothstep(0.12, 0.30, height);
+            cavity *= 1.0 + (0.063 - 0.28 * hollow) * amount;
+        }
+        if (blockKind == BASALT) {
+            cavity *= 1.0 + (smoothstep(0.14, 0.37, height) - 0.5) * 0.34 * amount;
+            amount *= 1.44;
+        }
+#if SURFACE_DETAIL == 2
+        slope = textureSlope(texel, texSize, texDx, texDy, posDx, posDy, amount, cavity, response.roughness);
+        if (blockKind == BASALT) slope.y *= 0.44;
+#endif
+        if (porousRock || metal) {
+            vec2 scale = metal ? vec2(0.5, 5.0) : (blockKind == SOUL_EARTH ? vec2(4.0) : vec2(2.0));
+            float coverage = max(length(texDx * scale), length(texDy * scale));
+            float resolved = amount * (1.0 - smoothstep(0.35, 1.06, coverage));
+            if (resolved > 0.0) {
+                vec2 coord = (baseUV * texSize * scale + 0.5) / vec2(textureSize(noisetex, 0));
+                vec3 grain = textureLod(noisetex, coord, 0.0).rgb - 0.5;
+                if (metal) {
+                    slope += orientedSlope(grain.xy * vec2(0.022, 0.14) * resolved, texDx, texDy, posDx, posDy);
+                    response.roughness += grain.y * 0.30 * resolved;
+                } else {
+                    slope += (grain - normal * dot(normal, grain)) * (0.32 * resolved);
+                }
+                cavity *= 1.0 + grain.z * (blockKind == SOUL_EARTH ? 0.78 : 0.42) * resolved;
+            }
+        }
+        normal = normalize(normal + slope);
+        response.roughness = clamp(response.roughness, 0.08, 0.98);
+        return;
+    }
+#endif
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
     if (blockKind == FORTRESS_BRICK) {
 #if SURFACE_DETAIL == 2

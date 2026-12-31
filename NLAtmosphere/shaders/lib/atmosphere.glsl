@@ -42,10 +42,13 @@ float lightning() {
 }
 
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+#include "/lib/nether_climate.glsl"
+
 vec3 netherReflection(float elevation, float localLight) {
     float underside = 1.0 - smoothstep(-0.64, 0.37, elevation);
-    vec3 vault = vec3(0.066, 0.030, 0.044);
-    vec3 ember = vec3(0.17, 0.042, 0.014) + vec3(0.53, 0.14, 0.021) * (localLight * localLight * LAVA_INTENSITY);
+    vec3 tint = netherTint();
+    vec3 vault = vec3(0.066, 0.030, 0.044) * tint * NETHER_AMBIENT;
+    vec3 ember = vec3(0.17, 0.042, 0.014) * tint + vec3(0.53, 0.14, 0.021) * (localLight * localLight * LAVA_INTENSITY);
     return mix(vault, ember, underside);
 }
 #endif

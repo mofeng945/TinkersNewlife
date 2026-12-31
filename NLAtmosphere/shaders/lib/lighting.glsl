@@ -1,5 +1,8 @@
 uniform float nightVision;
 uniform float darknessLightFactor;
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+uniform ivec2 eyeBrightnessSmooth;
+#endif
 
 #if defined(NL_OVERWORLD)
 const float sunPathRotation = -28.0;
@@ -106,8 +109,12 @@ vec3 surfaceLight(vec3 lightmapRGB, vec2 level, vec3 normal, vec3 toEye, vec3 to
     float underlight = clamp(0.52 - 0.48 * normal.y, 0.0, 1.0);
     vec3 fill = mix(vec3(0.202, 0.113, 0.127), vec3(0.273, 0.218, 0.284), upward);
     fill *= (0.94 + 0.09 * normal.z - 0.055 * normal.x) * mix(0.74, 1.0, visibility);
+    float adaptation = 1.0 + 0.12 * (1.0 - smoothstep(15.0, 182.0, float(eyeBrightnessSmooth.x)));
+    fill *= netherTint() * (NETHER_AMBIENT * adaptation);
     vec3 reflected = vec3(1.06, 0.295, 0.065) * (warmth * underlight * LAVA_INTENSITY);
-    result = fill + reflected + lamp * vec3(0.83, 0.71, 0.61);
+    float cool = (nlValley + 0.30 * nlWarped) * NETHER_BIOME_TINT * (1.0 - smoothstep(0.63, 0.96, level.x));
+    vec3 local = reflected + lamp * vec3(0.83, 0.71, 0.61);
+    result = fill + mix(local, vec3(0.18, 0.64, 0.91) * lamp.r, 0.78 * cool);
     direct = 0.34 * warmth * underlight;
 #elif defined(NL_END)
     float crown = smoothstep(-0.32, 0.92, incidence);

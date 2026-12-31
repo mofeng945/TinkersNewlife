@@ -25,6 +25,9 @@ uniform int blockEntityId;
 uniform vec4 entityColor;
 #endif
 #include "/lib/relief.glsl"
+#ifdef NL_NETHER_SURFACES
+#include "/lib/nether_surface.glsl"
+#endif
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
 #include "/lib/molten.glsl"
 #endif
@@ -38,8 +41,12 @@ void shadeSurface() {
 #if defined(NL_TERRAIN)
     surfaceTint.a = 1.0;
 #endif
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
+    vec4 base = vec4(linearColor(texel.rgb), texel.a);
+    if (any(notEqual(surfaceTint.rgb, vec3(1.0)))) base.rgb *= linearColor(surfaceTint.rgb);
+#else
     vec4 base = vec4(linearColor(texel.rgb) * linearColor(surfaceTint.rgb), texel.a * surfaceTint.a);
-    vec3 light = lightAt(lightmap, lightUV);
+#endif
 #if defined(NL_TERRAIN)
     int materialId = blockKind;
 #else
@@ -67,6 +74,14 @@ void shadeSurface() {
         missingNormal = false;
     }
 #endif
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    vec3 light = vec3(0.0);
+    if (missingNormal || nightVision > 0.0 || darknessLightFactor > 0.0) {
+        light = linearColor(textureLod(lightmap, clamp(lightUV, 0.03125, 0.96875), 0.0).rgb);
+    }
+#else
+    vec3 light = lightAt(lightmap, lightUV);
+#endif
     vec3 normal = geometric;
     Response response = materialResponse(kind);
     float cavity = 1.0;
@@ -75,6 +90,11 @@ void shadeSurface() {
     vec3 world = cameraPosition + relativePos;
 #if PBR_SUPPORT == 2 || (PBR_SUPPORT == 1 && defined(MC_TEXTURE_FORMAT_LAB_PBR))
     authored = readMaterial(baseUV, relativePos, normal, response, cavity, glow);
+#endif
+#ifdef NL_NETHER_SURFACES
+    if (!authored && materialId >= NETHER_ROCK && materialId <= SOUL_RUBY) {
+        netherSurface(materialId, texel.rgb, response, glow);
+    }
 #endif
 #if (defined(NL_TERRAIN) || defined(NL_BLOCK_ENTITY)) && SURFACE_DETAIL > 0
     surfaceRelief(kind, texel, authored, normal, response, cavity);
@@ -118,6 +138,9 @@ void shadeSurface() {
         vec3 emission = base.rgb * energy;
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
         if (kind == LAVA && !authored) emission = moltenSurface(base.rgb, texel.rgb, geometric);
+#ifdef NL_NETHER_SURFACES
+        if (kind == GLOW && !authored) emission = netherEmission(materialId, base.rgb, emission);
+#endif
 #endif
         gl_FragData[0] = vec4(emission, base.a);
         gl_FragData[1] = surfaceData(0.0, 0.0, kind == LAVA ? MOLTEN : RADIANT);
@@ -182,6 +205,9 @@ void shadeSurface() {
     irradiance *= 1.0 - 0.90 * occlusion;
 #endif
     vec3 diffuse = base.rgb * irradiance * cavity;
+#ifdef NL_NETHER_SURFACES
+    if (materialId == NETHER_CANOPY && !authored) diffuse += base.rgb * (0.046 + 0.19 * lightLevel.x);
+#endif
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && defined(NL_TERRAIN)
     if (materialId == FORTRESS_BRICK && !authored) {
         float dark = 1.0 - smoothstep(0.055, 0.22, peak(base.rgb));
@@ -306,6 +332,9 @@ void shadeSurface() {
     if (kind == WATER) base.a = clamp(base.a * 0.34, 0.13, 0.32);
 #endif
     if (glow > 0.85) category = RADIANT;
+#if defined(NL_NETHER_SURFACES) && REFLECTION_QUALITY == 1
+    if (materialId >= NETHER_ROCK && materialId <= SOUL_RUBY && materialId != NETHER_ALLOY && !authored) strength = 0.0;
+#endif
     if (rough > 0.56 || category == FIRST_PERSON || category == RADIANT) strength = 0.0;
     float surfaceValue = strength;
 #if defined(NL_OVERWORLD) && defined(NL_TERRAIN) && !defined(NL_TRANSLUCENT)

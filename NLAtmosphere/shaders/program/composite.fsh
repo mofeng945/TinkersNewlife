@@ -137,7 +137,7 @@ vec3 heatShimmer(vec3 scene, float heat, float depth, int category) {
         vec2 flow = screenUV * vec2(64.0, 29.0) / vec2(textureSize(noisetex, 0));
         flow.y -= frameTimeCounter * (25.0 / 3600.0);
         vec2 noise = textureLod(noisetex, flow, 0.0).rg - 0.5;
-        vec2 offset = noise * vec2(3.0, 1.65) * heat * pixelSize();
+        vec2 offset = noise * vec2(3.0, 1.65) * (heat * HEAT_STRENGTH) * pixelSize();
         vec2 shifted = screenUV + offset;
         float otherDepth = eyeDepth(textureLod(depthtex0, shifted, 0.0).r);
         if (frameMargin(shifted) > 0.0 && abs(otherDepth - depth) < 0.2 + depth * 0.035 && surfaceType(metadata(shifted)) == category) {
@@ -150,13 +150,15 @@ vec3 heatShimmer(vec3 scene, float heat, float depth, int category) {
 }
 
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+flat in vec3 hazeVault;
+flat in vec3 hazeFloor;
+flat in vec3 hazeBank;
+
 vec3 netherMist(vec3 relativePos, out float low) {
     float altitude = cameraPosition.y + 0.62 * relativePos.y;
     low = 1.0 - smoothstep(29.0, 65.0, altitude);
     float bank = 1.0 - smoothstep(0.0, 12.0, abs(cameraPosition.y + relativePos.y - 32.0));
-    vec3 haze = mix(vec3(0.070, 0.031, 0.061), vec3(0.225, 0.054, 0.024), low);
-    haze += vec3(0.109, 0.040, 0.006) * bank;
-    return mix(linearColor(fogColor), haze, 0.68);
+    return mix(hazeVault, hazeFloor, low) + hazeBank * bank;
 }
 #endif
 
@@ -192,9 +194,10 @@ vec3 airPerspective(vec3 scene, vec3 relativePos, float skylight, int category, 
 #ifdef NETHER_ATMOSPHERE
     float low;
     fog = netherMist(relativePos, low);
-    float path = max(0.0, distanceToEye - 6.0);
-    float density = 1.0 - exp2(-path * (0.009 + 0.005 * low) * NETHER_DENSITY);
-    density *= mix(0.26, 1.0, smoothstep(6.0, 54.0, path));
+    float path = max(0.0, distanceToEye - 8.0);
+    float climate = 1.0 + NETHER_BIOME_TINT * (0.28 * nlValley * low + 0.13 * nlCrimson + 0.10 * nlDeltas);
+    float density = 1.0 - exp2(-path * (0.009 + 0.005 * low) * NETHER_DENSITY * climate);
+    density *= mix(0.26, 1.0, smoothstep(5.0, 52.0, path));
     if (category == MOLTEN) density *= 0.62;
     scene = mix(scene, fog, density);
 #endif
@@ -251,7 +254,23 @@ vec3 bloomAt(vec2 uv) {
     return light * light;
 }
 
-vec3 bloom() {
+vec3 bloom(int category, vec3 relativePos) {
+    vec3 radiance = vec3(0.0);
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE) && (BLOOM > 0 || NETHER_PARTICLES > 0)
+    vec4 center = textureLod(colortex5, screenUV, 0.0);
+#if NETHER_PARTICLES > 0
+    if (center.a > 0.002 && isEyeInWater == 0) {
+        float rangeSq = dot(relativePos, relativePos);
+        if (category == MOLTEN && rangeSq > 20.25 && rangeSq < 676.0) {
+            radiance = vec3(1.80, 0.93, 0.22) * center.a;
+        } else if ((category == GROUND || category == ALLOY) && rangeSq > 49.0) {
+            vec3 spores = vec3(0.35, 0.034, 0.047) * nlCrimson + vec3(0.019, 0.31, 0.244) * nlWarped;
+            vec3 ash = vec3(0.13, 0.109, 0.124) * nlDeltas + vec3(0.053, 0.21, 0.38) * nlValley;
+            radiance = (spores + ash) * center.a;
+        }
+    }
+#endif
+#endif
 #if BLOOM > 0
     vec2 radius = pixelSize() * clamp(0.00094 / pixelSize().y, 0.90, 1.35);
 #if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
@@ -259,18 +278,23 @@ vec3 bloom() {
 #endif
     vec2 axis = radius * vec2(1.36, 0.56);
     vec2 perpendicular = radius * vec2(-0.56, 1.36);
+#if defined(NL_NETHER) && defined(NETHER_ATMOSPHERE)
+    vec3 blur = center.rgb * center.rgb + bloomAt(screenUV + axis);
+    blur += bloomAt(screenUV - 0.5 * axis + 0.866 * perpendicular);
+    blur += bloomAt(screenUV - 0.5 * axis - 0.866 * perpendicular);
+#else
     vec3 blur = bloomAt(screenUV + axis) + bloomAt(screenUV - axis);
     blur += bloomAt(screenUV + perpendicular) + bloomAt(screenUV - perpendicular);
+#endif
 #if BLOOM == 2
     blur *= 0.78;
     axis = radius * vec2(3.46, -1.43);
     perpendicular = radius * vec2(1.43, 3.46);
     blur += 0.22 * (bloomAt(screenUV + axis) + bloomAt(screenUV - axis) + bloomAt(screenUV + perpendicular) + bloomAt(screenUV - perpendicular));
 #endif
-    return blur * 0.086;
-#else
-    return vec3(0.0);
+    radiance += blur * 0.086;
 #endif
+    return radiance;
 }
 
 void main() {
@@ -295,6 +319,11 @@ void main() {
 #endif
 #if defined(NL_NETHER) && SSAO == 0 && !defined(LAVA_HEAT_HAZE) && !(defined(NETHER_ATMOSPHERE) && defined(LAVA_BOUNCE))
     vec3 effects = vec3(0.0);
+#elif defined(NL_NETHER)
+    vec3 effects = vec3(0.0);
+    if (depth < 1.0 && category != SKY_OR_FX && category != FIRST_PERSON && category != RADIANT && (category != MOLTEN || -view.z < 26.0)) {
+        effects = softenLight(-view.z);
+    }
 #else
     vec3 effects = softenLight(-view.z);
 #endif
@@ -359,7 +388,7 @@ void main() {
         scene += mix(scatter, effects.g * vec3(0.026, 0.097, 0.115), nlSubmersion);
     }
 #endif
-    scene += bloom();
+    scene += bloom(category, relativePos);
 #if ANTIALIASING == 2
     gl_FragData[0] = temporalResolve(scene, relativePos, -view.z, category, surface.g);
 #else
