@@ -2100,5 +2100,10 @@
   "key.tinkersnewlife.pull_arrow": "Pull Out Arrow",
   "key.categories.tinkersnewlife": "Tinker's Newlife",
   "item.tinkersnewlife.aeonian_order": "Aeonian Order",
+  "effect.tinkersnewlife.aeonian_hook": "Aeonian Hook",
+  "effect.tinkersnewlife.aeonian_mark": "Aeonian Mark",
+  "item.tinkersnewlife.aeonian_marker": "Aeonian Marker",
+  "item.tinkersnewlife.aeonian_skill_marker": "Aeonian Skill Marker",
+  "item.tinkersnewlife.aeonian_chord_marker": "Aeonian Chord Marker",
   "structure.tinkersnewlife.sleepwake_church": "Sleepwake Church"
 }
